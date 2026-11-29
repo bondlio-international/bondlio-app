@@ -82,10 +82,19 @@ export default function EmployersPage() {
     {
       accessorKey: 'id',
       header: 'ID',
-      cell: ({ getValue }) => (
-        <span className="text-xs font-mono" style={{ color: '#9CA3AF' }}>
-          #{getValue() as number}
-        </span>
+      cell: ({ getValue, row }) => (
+        <div className="relative group">
+          <span className="text-xs font-mono cursor-default" style={{ color: '#9CA3AF' }}>
+            #{getValue() as number}
+          </span>
+          {row.original.created_at && (
+            <div className="absolute left-0 top-6 z-10 px-2 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap invisible group-hover:visible"
+              style={{ background: '#1F2937', color: '#fff' }}>
+              {new Date(row.original.created_at).toLocaleDateString('tr-TR')}, {new Date(row.original.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+              <div className="absolute top-[-4px] left-3 w-2 h-2 rotate-45" style={{ background: '#1F2937' }} />
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -106,7 +115,7 @@ export default function EmployersPage() {
       accessorKey: 'country',
       header: L.country,
       cell: ({ row }) => (
-         <div>
+        <div>
           <p className="text-sm" style={{ color: '#4A4A4A' }}>
             {showName(row.original.country, lookups.countries, lang)}
           </p>
@@ -138,12 +147,21 @@ export default function EmployersPage() {
     {
       accessorKey: 'num_kids',
       header: L.children,
-      cell: ({ row }) => (
-        <div>
-          <p className="text-sm" style={{ color: '#4A4A4A' }}>{row.original.num_kids ?? 0}</p>
-          {row.original.kids_ages && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.kids_ages}</p>}
-        </div>
-      ),
+      cell: ({ row }) => {
+        const r = row.original
+        return (
+          <div>
+            <p className="text-sm" style={{ color: '#4A4A4A' }}>
+              {r.num_kids ?? 0} {lang === 'en' ? 'kid' : 'çocuk'}
+            </p>
+            {r.kids_ages && (
+              <p className="text-xs" style={{ color: '#9CA3AF' }}>
+                {lang === 'en' ? "age:" : 'yaş:'}: {r.kids_ages}
+              </p>
+            )}
+          </div>
+        )
+      },
     },
     {
       accessorKey: 'source',
@@ -165,20 +183,6 @@ export default function EmployersPage() {
               fill={i <= Number(getValue() ?? 0) ? '#E8673A' : 'none'}
               color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
           ))}
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'created_at',
-      header: L.added,
-      cell: ({ getValue }) => (
-        <div>
-          <p className="text-xs" style={{ color: '#9CA3AF' }}>
-            {getValue() ? new Date(String(getValue())).toLocaleDateString('tr-TR') : '-'}
-          </p>
-          <p className="text-xs" style={{ color: '#C4C4C4' }}>
-            {getValue() ? new Date(String(getValue())).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''}
-          </p>
         </div>
       ),
     },
@@ -454,7 +458,7 @@ function EmployerModal({ employer, lookups, onClose, onSave }: {
               style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
           </div>
 
-           {/* Telefon + Email + Doğum Tarihi */}
+          {/* Telefon + Email + Doğum Tarihi */}
           <div className="grid grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.phone} </label>
