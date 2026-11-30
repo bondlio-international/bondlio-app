@@ -133,7 +133,7 @@ export default function EmployersPage() {
     },
     {
       id: 'requests',
-      header: tx(lang, 'Talep', 'Request'),
+      header: tx(lang, 'Talep', 'Order'),
       accessorFn: r => r.requests.filter(isOpenRequest).length,
       cell: ({ row }) => {
         const open = row.original.requests.filter(isOpenRequest)

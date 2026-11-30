@@ -18,7 +18,7 @@ import { scoreCandidate, type MatchCandidate } from '@/lib/matching'
 import { notify } from '@/components/Dialogs'
 import {
   C, TINT, tx, Card, Stars, BlacklistMark, LegalDot, Lamp, Pill, StageProgress, Tip, fmtDate, fmtMoney, ageFrom, daysUntil,
-  REQ_LOST, CAND_LOST, isOpenRequest,
+  REQ_LOST, CAND_LOST, isOpenRequest, AgentChips,
 } from '@/components/ui'
 
 type EmpLite = { id: number; full_name: string; city: string | null; blacklist: boolean | null }
@@ -47,6 +47,7 @@ export default function CandidateCardPage() {
   const [placements, setPlacements] = useState<Placement[]>([])
   const [openJobs, setOpenJobs] = useState<JobWithEmp[]>([])
   const [isPlaced, setIsPlaced] = useState(false)
+  const [agents, setAgents] = useState<Map<number, string>>(new Map())
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('jobs')
   const [editing, setEditing] = useState(false)
@@ -54,17 +55,19 @@ export default function CandidateCardPage() {
 
   const load = useCallback(async () => {
     const cid = Number(id)
-    const [{ data: c }, { data: m }, { data: p }, { data: j }] = await Promise.all([
+    const [{ data: c }, { data: m }, { data: p }, { data: j }, { data: ag }] = await Promise.all([
       supabase.from('candidates').select('*').eq('id', cid).single(),
       supabase.from('request_candidates').select('*, requests(*, employers(id, full_name, city, blacklist))').eq('candidate_id', cid).order('updated_at', { ascending: false }),
       supabase.from('matches').select('id, employer_id, request_id, start_date, end_date, status, is_active, salary, salary_currency, service_type, employers(full_name)').eq('candidate_id', cid).order('start_date', { ascending: false }),
       supabase.from('requests').select('*, employers(id, full_name, city, blacklist)').order('created_at', { ascending: false }),
+      supabase.from('agents').select('id, full_name'),
     ])
     setCand(c as Candidate | null)
     setMembers((m ?? []) as unknown as Membership[])
     setPlacements((p ?? []) as unknown as Placement[])
     setOpenJobs(((j ?? []) as unknown as JobWithEmp[]).filter(isOpenRequest))
     setIsPlaced((p ?? []).some(x => x.is_active))
+    setAgents(new Map((ag ?? []).map(a => [a.id, a.full_name])))
     setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -115,8 +118,8 @@ export default function CandidateCardPage() {
   ]
 
   const tabs: { key: Tab; label: string; icon: typeof ClipboardList; count: number }[] = [
-    { key: 'jobs', label: tx(lang, 'İşler', 'Jobs'), icon: ClipboardList, count: members.length },
-    { key: 'fit', label: tx(lang, 'Uygun işler', 'Matching jobs'), icon: Sparkles, count: fits.filter(f => f.score.percent >= 50).length },
+    { key: 'jobs', label: tx(lang, 'Talepler', 'Orders'), icon: ClipboardList, count: members.length },
+    { key: 'fit', label: tx(lang, 'Uygun talepler', 'Matching orders'), icon: Sparkles, count: fits.filter(f => f.score.percent >= 50).length },
     { key: 'placements', label: tx(lang, 'Yerleşmeler', 'Placements'), icon: UserCheck, count: placements.length },
     { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: cand.notes ? 1 : 0 },
   ]
@@ -199,7 +202,7 @@ export default function CandidateCardPage() {
       {/* ---------- İşler: bu adayın sunulduğu işler ---------- */}
       {tab === 'jobs' && (
         members.length === 0
-          ? <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Henüz hiçbir işe sunulmadı. "Uygun işler" sekmesinden ekleyebilirsiniz.', 'Not in any job yet. See "Matching jobs".')}</p></Card>
+          ? <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Henüz hiçbir talebe sunulmadı. "Uygun talepler" sekmesinden ekleyebilirsiniz.', 'Not in any order yet. See "Matching orders".')}</p></Card>
           : members.map(m => {
             const j = m.requests
             const lost = FUNNEL_LOST.includes(m.status)
@@ -217,9 +220,16 @@ export default function CandidateCardPage() {
                       <BlacklistMark on={j?.employers?.blacklist} lang={lang} size={12} />
                       <span className="font-normal" style={{ color: C.muted }}> · {j ? jobTitle(j) : ''}</span>
                     </p>
-                    <p className="text-xs" style={{ color: C.muted }}>
-                      {[j?.city && showName(j.city, lookups.cities, lang), j?.max_salary && `≤ ${fmtMoney(j.max_salary, j.salary_currency)}`, `${tx(lang, 'güncellendi', 'updated')} ${fmtDate(m.updated_at)}`].filter(Boolean).join(' · ')}
+                    <p className="text-xs" style={{ color: C.text }}>
+                      {[j?.city && showName(j.city, lookups.cities, lang), j?.max_salary && fmtMoney(j.max_salary, j.salary_currency), `${tx(lang, 'güncellendi', 'updated')} ${fmtDate(m.updated_at)}`].filter(Boolean).join(' · ')}
                     </p>
+                    {j && (
+                      <div className="mt-1">
+                        <AgentChips lang={lang} compact
+                          employerAgent={j.employer_agent_id ? agents.get(j.employer_agent_id) ?? null : null}
+                          candidateAgent={j.candidate_agent_id ? agents.get(j.candidate_agent_id) ?? null : null} />
+                      </div>
+                    )}
                   </div>
                   {j && <StageProgress stages={lookups.requestStages} current={j.stage} lost={REQ_LOST} lang={lang} compact />}
                   <Pill color={funnelColor(m.status)} solid>{lang === 'en' ? FUNNEL.find(f => f.name === m.status)?.name_en ?? m.status : m.status}</Pill>
@@ -232,13 +242,13 @@ export default function CandidateCardPage() {
 
       {/* ---------- Uygun işler ---------- */}
       {tab === 'fit' && (
-        <Card title={tx(lang, 'Bu adaya uygun açık işler', 'Open jobs that fit this applicant')} icon={<Sparkles size={15} color="#7C3AED" />} tint="#f5f3ff">
+        <Card title={tx(lang, 'Bu adaya uygun açık talepler', 'Open orders that fit this applicant')} icon={<Sparkles size={15} color="#7C3AED" />} tint="#f5f3ff">
           {cand.blacklist || isPlaced ? (
             <p className="p-4 text-sm" style={{ color: C.red }}>
               {cand.blacklist ? tx(lang, 'Kara listede olduğu için önerilmez.', 'Blacklisted — not suggested.') : tx(lang, 'Şu an çalıştığı için önerilmez.', 'Currently working — not suggested.')}
             </p>
           ) : fits.length === 0 ? (
-            <p className="p-4 text-sm" style={{ color: C.muted }}>{tx(lang, 'Açık iş yok.', 'No open jobs.')}</p>
+            <p className="p-4 text-sm" style={{ color: C.muted }}>{tx(lang, 'Açık talep yok.', 'No open orders.')}</p>
           ) : fits.map(({ j, score }) => (
             <div key={j.id} className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: '1px solid #f3f0eb' }}>
               <ScoreBadge percent={score.percent} />
@@ -248,7 +258,7 @@ export default function CandidateCardPage() {
               <span className="text-xs" style={{ color: C.muted }}>{jobTitle(j)}{j.city ? ` · ${showName(j.city, lookups.cities, lang)}` : ''}</span>
               <span className="flex-1" />
               <ScoreLamps score={score} lang={lang} />
-              <Tip label={tx(lang, 'Bu işe aday olarak ekle (Önerildi)', 'Add to this job')}>
+              <Tip label={tx(lang, 'Bu talebe aday olarak ekle (Önerildi)', 'Add to this order')}>
                 <button onClick={() => addToJob(j)} disabled={busy}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ede9fe', color: '#6D28D9' }}>
                   <Plus size={11} /> {tx(lang, 'Ekle', 'Add')}

@@ -69,7 +69,7 @@ export default function EmployerCardPage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
 
-  // En yeni iş üstte; numara açılış sırasına göre (İş 1, İş 2 …)
+  // En yeni talep üstte; numara açılış sırasına göre (Talep 1, Talep 2 …)
   const ordered = useMemo(() => jobs.map((j, i) => ({ j, n: i + 1 })).reverse(), [jobs])
   const openJobs = jobs.filter(isOpenRequest).length
   const activePlacements = placements.filter(p => p.is_active).length
@@ -143,7 +143,7 @@ export default function EmployerCardPage() {
         {/* Özet rozetler + para */}
         <div className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: `1px solid ${C.border}` }}>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.requests, color: '#0E7490' }}>
-            <ClipboardList size={13} /> {openJobs} <span className="font-normal">{tx(lang, 'açık iş', 'open jobs')}</span>
+            <ClipboardList size={13} /> {openJobs} <span className="font-normal">{tx(lang, 'açık talep', 'open orders')}</span>
           </span>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: '#ecfdf5', color: C.green }}>
             <UserCheck size={13} /> {activePlacements} <span className="font-normal">{tx(lang, 'çalışan', 'working')}</span>
@@ -166,7 +166,7 @@ export default function EmployerCardPage() {
       {/* ---------- Sekmeler ---------- */}
       <div className="flex flex-wrap items-center gap-1 bg-white rounded-2xl p-1.5" style={{ border: `1px solid ${C.border}` }}>
         {([
-          { key: 'jobs', label: tx(lang, 'İşler', 'Jobs'), icon: ClipboardList, count: jobs.length },
+          { key: 'jobs', label: tx(lang, 'Talepler', 'Orders'), icon: ClipboardList, count: jobs.length },
           ...(canSeeMoney ? [{ key: 'payments', label: tx(lang, 'Ödemeler', 'Payments'), icon: Wallet, count: placements.filter(p => p.bondlio_fee).length }] : []),
           { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: emp.notes ? 1 : 0 },
         ] as const).map(t => (
@@ -181,7 +181,7 @@ export default function EmployerCardPage() {
         {tab === 'jobs' && (
           <button onClick={() => setJobForm('new')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-white hover:opacity-90" style={{ background: C.brand }}>
-            <Plus size={14} /> {tx(lang, 'Yeni iş', 'New job')}
+            <Plus size={14} /> {tx(lang, 'Yeni talep', 'New order')}
           </button>
         )}
       </div>
@@ -200,7 +200,7 @@ export default function EmployerCardPage() {
                   <UserCheck size={15} color={p.is_active ? C.green : C.muted} />
                   {candidates.get(p.candidate_id ?? -1)?.full_name ?? '—'}
                   <span className="text-xs font-normal" style={{ color: C.muted }}>
-                    {job ? `${tx(lang, 'İş', 'Job')} ${jobs.indexOf(job) + 1} · ` : ''}{showName(p.service_type ?? '', lookups.services, lang)} · {fmtDate(p.start_date) || '—'}
+                    {job ? `${tx(lang, 'Talep', 'Order')} ${jobs.indexOf(job) + 1} · ` : ''}{showName(p.service_type ?? '', lookups.services, lang)} · {fmtDate(p.start_date) || '—'}
                   </span>
                 </p>
                 <Installments placement={p} installments={inst} fee={mny.fee} feeCur={mny.feeCur} remaining={mny.remaining} planned={mny.planned}
@@ -213,7 +213,7 @@ export default function EmployerCardPage() {
 
       {/* ---------- İşler ---------- */}
       {tab === 'jobs' && jobs.length === 0 && (
-        <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Bu işverenin henüz işi yok. "Yeni iş" ile ihtiyacını girin; sistem uygun adayları önerir.', 'No jobs yet. Add one and the system will suggest applicants.')}</p></Card>
+        <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Bu işverenin henüz talebi yok. "Yeni talep" ile ihtiyacını girin; sistem uygun adayları önerir.', 'No orders yet. Add one and the system will suggest applicants.')}</p></Card>
       )}
 
       {tab === 'jobs' && ordered.map(({ j, n }) => {

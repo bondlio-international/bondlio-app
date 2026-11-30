@@ -512,8 +512,8 @@ const labelsEn: typeof labelsTr = {
     requests: {
         title: 'Requests',
         recordCount: 'requests',
-        newRequest: 'New Request',
-        editRequest: 'Edit Request',
+        newRequest: 'New Order',
+        editRequest: 'Edit Order',
         searchPlaceholder: 'Search employer...',
         allStages: 'All Stages',
         employer: 'Employer',

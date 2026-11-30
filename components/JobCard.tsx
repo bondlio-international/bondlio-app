@@ -13,7 +13,7 @@ import { showName } from '@/lib/i18n'
 import { scoreCandidate, isEligible, type MatchCandidate, type CriterionKey, type Score } from '@/lib/matching'
 import type { JobRow } from '@/components/JobForm'
 import {
-  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom,
+  C, TINT, tx, Tip, Pill, StageProgress, AgentChips, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 
@@ -52,6 +52,10 @@ export const FUNNEL_LOST = ['Reddedildi', 'Vazgeçti']
 const JOB_STAGE_FOR: Record<string, string> = { 'Önerildi': 'Aday Aranıyor', 'Sunuldu': 'Adaylar Sunuldu', 'Görüşme': 'Görüşme Yapıldı', 'Seçildi': 'Aday Seçildi', 'Yerleşti': 'Yerleşti' }
 const CAND_AVAIL_FOR: Record<string, string> = { 'Görüşme': 'Görüşme', 'Seçildi': 'Eşleşti', 'Yerleşti': 'Yerleşti' }
 const funnelColor = (s: string) => FUNNEL.find(f => f.name === s)?.color ?? C.muted
+// Çalışma şekli rozet renkleri (belirgin)
+const WORK_COLOR: Record<string, string> = { 'Yatılı': '#0E7490', 'Gündüzlü': '#2563EB', 'Yatılı & Gündüzlü': '#7C3AED' }
+// Aday satırı sütunları: aday · legal · uyum · not · durum · sil
+const FUNNEL_GRID = 'grid grid-cols-[minmax(150px,1.4fr)_minmax(100px,0.9fr)_52px_minmax(140px,2fr)_120px_24px] gap-3'
 
 const CRIT_ICON: Record<CriterionKey, React.ComponentType<{ size?: number; color?: string }>> = {
   service: Briefcase, workType: Home, nationality: Flag, language: Languages, religion: BookOpen, age: Cake,
@@ -157,7 +161,7 @@ export function JobCard({
   }
 
   async function removeRow(row: FunnelRow) {
-    if (!await askConfirm(tx(lang, 'Bu adayı bu işten çıkarayım mı?', 'Remove this applicant from the job?'))) return
+    if (!await askConfirm(tx(lang, 'Bu adayı bu talepten çıkarayım mı?', 'Remove this applicant from the order?'))) return
     await supabase.from('request_candidates').delete().eq('id', row.id)
     onChanged()
   }
@@ -170,12 +174,12 @@ export function JobCard({
 
   async function requestReplacement() {
     if (!placement) return
-    if (!await askConfirm(tx(lang, 'Garanti kapsamında aynı kriterlerle yeni bir iş kartı açılsın mı?', 'Open a new job with the same criteria under guarantee?'))) return
+    if (!await askConfirm(tx(lang, 'Garanti kapsamında aynı kriterlerle yeni bir talep açılsın mı?', 'Open a new order with the same criteria under guarantee?'))) return
     const { id: _id, created_at: _c, legacy_match_id: _l, ...criteria } = job
     void _id; void _c; void _l
     await supabase.from('requests').insert({
       ...criteria, stage: 'Aday Aranıyor', is_active: true, alert_date: null, alert_time: null,
-      notes: tx(lang, `Garanti değişimi — İş #${job.id}, yerleşme #${placement.id}`, `Guarantee replacement — job #${job.id}, placement #${placement.id}`),
+      notes: tx(lang, `Garanti değişimi — Talep #${job.id}, yerleşme #${placement.id}`, `Guarantee replacement — order #${job.id}, placement #${placement.id}`),
     })
     await supabase.from('matches').update({ replacement_requested: true }).eq('id', placement.id)
     onChanged()
@@ -195,15 +199,17 @@ export function JobCard({
   const inGuarantee = gLeft != null && gLeft >= 0 && !!placement?.is_active
   const statusColor = (s: string | null) => lookups.matchStatus.find(x => x.name === s)?.color ?? C.muted
 
-  const chips: string[] = [
-    job.responsibilities?.length ? `+ ${job.responsibilities.map(n => showName(n, lookups.services, lang)).join(', ')}` : '',
+  const agentName = (id: number | null | undefined) => (id ? agents.find(a => a.id === id)?.full_name ?? `#${id}` : null)
+  // Kriter etiketleri (soluk değil, kutu içinde)
+  const tags: string[] = [
     job.city ? showName(job.city, lookups.cities, lang) : '',
     job.desired_nationality?.length ? job.desired_nationality.map(n => showName(n, lookups.nationalities, lang)).join(', ') : '',
     job.language_pref?.length ? job.language_pref.map(n => showName(n, lookups.languages, lang)).join(', ') : '',
     job.min_age || job.max_age ? `${job.min_age ?? '?'}–${job.max_age ?? '?'} ${tx(lang, 'yaş', 'yo')}` : '',
-    job.max_salary ? `≤ ${fmtMoney(job.max_salary, job.salary_currency)}` : '',
     job.desired_start ? `${tx(lang, 'Başlangıç', 'Start')} ${fmtDate(job.desired_start)}` : '',
   ].filter(Boolean)
+  const extraServices = (job.responsibilities ?? []).map(n => showName(n, lookups.services, lang))
+  const workColor = WORK_COLOR[job.work_type ?? ''] ?? '#6B7280'
 
   return (
     <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
@@ -212,18 +218,43 @@ export function JobCard({
         <button onClick={() => setOpen(o => !o)} className="p-0.5 rounded hover:bg-white/60">
           {open ? <ChevronDown size={16} color={C.text} /> : <ChevronRight size={16} color={C.text} />}
         </button>
-        <div className="flex-1 min-w-[200px]">
-          <p className="text-sm font-bold" style={{ color: C.text }}>
-            {tx(lang, 'İş', 'Job')} {index}
-            <span className="font-mono text-[11px] font-normal ml-1.5" style={{ color: C.muted }}>#{job.id}</span>
-            <span className="font-semibold"> · {service || '—'}</span>
-            {job.work_type && <span className="font-normal" style={{ color: C.muted }}> · {showName(job.work_type, lookups.workTypes, lang)}</span>}
-          </p>
-          {chips.length > 0 && <p className="text-xs mt-0.5" style={{ color: C.muted }}>{chips.join(' · ')}</p>}
+        <div className="flex-1 min-w-[240px] space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold" style={{ color: C.text }}>
+              {tx(lang, 'Talep', 'Order')} {index}
+              <span className="font-mono text-[11px] font-normal ml-1.5" style={{ color: C.muted }}>#{job.id}</span>
+              <span> · {service || '—'}</span>
+            </p>
+            {job.work_type && (
+              <span className="px-2 py-0.5 rounded-md text-xs font-bold text-white" style={{ background: workColor }}>
+                {showName(job.work_type, lookups.workTypes, lang)}
+              </span>
+            )}
+            {job.max_salary ? (
+              <Tip label={tx(lang, 'Maaş bütçesi', 'Salary budget')}>
+                <span className="px-2 py-0.5 rounded-md text-xs font-bold" style={{ background: '#DCFCE7', color: '#166534' }}>
+                  {fmtMoney(job.max_salary, job.salary_currency)}
+                </span>
+              </Tip>
+            ) : null}
+          </div>
+          {(extraServices.length > 0 || tags.length > 0) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {extraServices.map(n => (
+                <span key={n} className="px-1.5 py-0.5 rounded-md text-[11px] font-medium" style={{ background: TINT.candidates, color: '#0F766E' }}>+ {n}</span>
+              ))}
+              {tags.map(t => (
+                <span key={t} className="px-1.5 py-0.5 rounded-md text-[11px]" style={{ background: '#fff', border: `1px solid ${C.border}`, color: C.text }}>{t}</span>
+              ))}
+            </div>
+          )}
+          <AgentChips lang={lang}
+            employerAgent={agentName(placement?.employer_agent_id ?? job.employer_agent_id)}
+            candidateAgent={agentName(placement?.candidate_agent_id ?? job.candidate_agent_id)} />
         </div>
         <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
         <div className="flex items-center gap-1">
-          <Tip label={tx(lang, 'İş ilanı', 'Job offer')}>
+          <Tip label={tx(lang, 'İş ilanı', 'Job post')}>
             <Link href="/dashboard/reports" className="p-1.5 rounded-lg hover:bg-white/70 inline-flex"><Megaphone size={15} color="#B45309" /></Link>
           </Tip>
           <Tip label={tx(lang, 'Kriterleri düzenle', 'Edit criteria')}>
@@ -286,46 +317,65 @@ export function JobCard({
               </div>
             )}
 
-            {/* Huni */}
+            {/* Huni: satır satır, aralarında çizgi */}
             {funnel.length === 0 ? (
               <p className="text-xs py-1" style={{ color: C.muted }}>{tx(lang, 'Henüz aday yok. "Öneriler" ile uygun adayları görün.', 'No applicants yet. Use "Suggestions".')}</p>
             ) : (
-              <div className="space-y-1">
+              <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+                <div className={`${FUNNEL_GRID} px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide`} style={{ background: C.bg, color: C.muted }}>
+                  <span>{tx(lang, 'Aday', 'Applicant')}</span>
+                  <span>{tx(lang, 'Legal', 'Legal')}</span>
+                  <span>{tx(lang, 'Uyum', 'Fit')}</span>
+                  <span>{tx(lang, 'Not', 'Note')}</span>
+                  <span>{tx(lang, 'Durum', 'Status')}</span>
+                  <span />
+                </div>
                 {funnel.map(row => {
                   const c = candidates.get(row.candidate_id)
                   const score = c ? scoreCandidate(job, c, legalColor(c.legal_status)) : null
                   const lost = FUNNEL_LOST.includes(row.status)
+                  const age = ageFrom(c?.birth_date ?? null)
                   return (
-                    <div key={row.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg" style={{ background: lost ? '#fafafa' : undefined, opacity: lost ? 0.7 : 1 }}>
-                      <span className="w-3.5"><BlacklistMark on={c?.blacklist} lang={lang} size={13} /></span>
-                      <span className="text-sm font-medium min-w-[140px]" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
-                        <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline">{c?.full_name ?? `#${row.candidate_id}`}</Link>
+                    <div key={row.id} className={`${FUNNEL_GRID} px-3 py-2 items-center`}
+                      style={{ borderTop: `1px solid ${C.border}`, background: lost ? '#fafafa' : '#fff', opacity: lost ? 0.7 : 1 }}>
+                      {/* aday */}
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold flex items-center gap-1.5 truncate" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
+                          <BlacklistMark on={c?.blacklist} lang={lang} size={13} />
+                          <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline truncate">{c?.full_name ?? `#${row.candidate_id}`}</Link>
+                        </p>
+                        <p className="text-[11px]" style={{ color: '#6B7280' }}>
+                          {[showName(c?.nationality ?? '', lookups.nationalities, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+                        </p>
+                      </div>
+                      {/* legal */}
+                      <span className="inline-flex items-center gap-1.5 text-[11px] min-w-0" style={{ color: C.text }}>
+                        {c?.legal_status ? <><LegalDot color={legalColor(c.legal_status)} label={c.legal_status} /><span className="truncate">{showName(c.legal_status, lookups.legalStatus, lang)}</span></> : <span style={{ color: C.faint }}>—</span>}
                       </span>
-                      {c && <LegalDot color={legalColor(c.legal_status)} label={c.legal_status} />}
-                      <span className="text-xs" style={{ color: C.muted }}>{showName(c?.nationality ?? '', lookups.nationalities, lang)}</span>
-                      {score && <Tip label={<ScoreLamps score={score} lang={lang} />}><ScoreBadge percent={score.percent} /></Tip>}
+                      {/* uyum */}
+                      <span>{score && <Tip label={<ScoreLamps score={score} lang={lang} />}><ScoreBadge percent={score.percent} /></Tip>}</span>
                       {/* not */}
                       {editingNote === row.id ? (
-                        <span className="flex items-center gap-1 flex-1 min-w-[160px]">
+                        <span className="flex items-center gap-1 min-w-0">
                           <input autoFocus value={noteText} onChange={e => setNoteText(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') saveNote(row); if (e.key === 'Escape') setEditingNote(null) }}
-                            className="flex-1 px-2 py-0.5 rounded text-xs outline-none" style={{ border: `1px solid ${C.brand}` }}
+                            className="flex-1 min-w-0 px-2 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.brand}` }}
                             placeholder={tx(lang, 'Not (ör. işveren reddetti: Türkçe bilmiyor)', 'Note')} />
-                          <button onClick={() => saveNote(row)}><CheckCircle2 size={14} color={C.green} /></button>
+                          <button onClick={() => saveNote(row)}><CheckCircle2 size={15} color={C.green} /></button>
                         </span>
                       ) : (
                         <button onClick={() => { setEditingNote(row.id); setNoteText(row.note ?? '') }}
-                          className="flex-1 min-w-[120px] text-left text-xs truncate inline-flex items-center gap-1" style={{ color: row.note ? C.text : C.faint }}>
-                          <MessageSquare size={11} /> {row.note || tx(lang, 'not ekle', 'add note')}
+                          className="text-left text-xs inline-flex items-start gap-1 min-w-0" style={{ color: row.note ? C.text : C.muted }}>
+                          <MessageSquare size={12} className="flex-shrink-0 mt-0.5" /> <span className="line-clamp-2">{row.note || tx(lang, 'not ekle', 'add note')}</span>
                         </button>
                       )}
                       {/* durum */}
                       <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy}
-                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
+                        className="w-full px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
                         style={{ background: funnelColor(row.status), color: '#fff', border: 'none' }}>
                         {FUNNEL.map(f => <option key={f.name} value={f.name} style={{ background: '#fff', color: C.text }}>{lang === 'en' ? f.name_en : f.name}</option>)}
                       </select>
-                      <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50" title={tx(lang, 'Çıkar', 'Remove')}><X size={13} color={C.muted} /></button>
+                      <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>
                     </div>
                   )
                 })}
@@ -361,7 +411,7 @@ export function JobCard({
                 )}
                 {placement.status && <Pill color={statusColor(placement.status)} solid>{showName(placement.status, lookups.matchStatus, lang)}</Pill>}
                 {inGuarantee && !placement.replacement_requested && (
-                  <Tip label={tx(lang, 'Garanti değişimi: aynı kriterlerle yeni iş kartı', 'Guarantee replacement')}>
+                  <Tip label={tx(lang, 'Garanti değişimi: aynı kriterlerle yeni talep', 'Guarantee replacement: new order')}>
                     <button onClick={requestReplacement} className="p-1.5 rounded-lg hover:bg-white"><RefreshCw size={14} color="#0EA5E9" /></button>
                   </Tip>
                 )}
