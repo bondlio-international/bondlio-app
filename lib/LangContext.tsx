@@ -10,6 +10,11 @@ type LangContextType = {
   toggleLang: () => void
   t: (item: { name: string; name_en?: string }) => string
   userRole: string
+  userName: string
+  /** admin only: delete, Admin page */
+  isAdmin: boolean
+  /** admin + staff: income, expenses, fees, commissions */
+  canSeeMoney: boolean
 }
 
 // Context default:
@@ -18,6 +23,9 @@ const LangContext = createContext<LangContextType>({
   toggleLang: () => { },
   t: (item) => item.name,
   userRole: '',  // ← 'agent' değil ''
+  userName: '',
+  isAdmin: false,
+  canSeeMoney: false,
 })
 
 
@@ -25,21 +33,24 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
   const supabase = createClient()
   const [lang, setLang] = useState<Lang>('tr')
 
-  const [userRole, setUserRole] = useState<string>('') 
+  const [userRole, setUserRole] = useState<string>('')
+  const [userName, setUserName] = useState<string>('')
 
   useEffect(() => {
     const saved = localStorage.getItem('bondlio_lang') as Lang
     if (saved) setLang(saved)
 
     const fetchRole = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      // getSession: çerezden okur, sunucuya gitmez (proxy zaten doğruladı)
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (user) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('user_role')
+          .select('user_role, full_name')
           .eq('id', user.id)
           .single()
-        if (profile) setUserRole(profile.user_role)
+        if (profile) { setUserRole(profile.user_role); setUserName(profile.full_name ?? '') }
       }
     }
     fetchRole()
@@ -57,7 +68,7 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <LangContext.Provider value={{ lang, toggleLang, t, userRole }}>
+    <LangContext.Provider value={{ lang, toggleLang, t, userRole, userName, isAdmin: userRole === 'admin', canSeeMoney: userRole === 'admin' || userRole === 'staff' }}>
       {children}
     </LangContext.Provider>
   )

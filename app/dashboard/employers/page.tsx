@@ -1,56 +1,38 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import {
-  useReactTable,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
-  getPaginationRowModel,
-  flexRender,
-  type ColumnDef,
-  type SortingState,
-  type ColumnFiltersState,
+  useReactTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, getPaginationRowModel,
+  flexRender, type ColumnDef, type SortingState, type ColumnFiltersState,
 } from '@tanstack/react-table'
 import {
-  Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
-  ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
-  Star, PawPrint, Info
+  Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
+  Pencil, Trash2, DoorClosed, Baby, ClipboardList, UserCheck,
 } from 'lucide-react'
-import { X } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
+import { EmployerModal, type Employer } from '@/components/EmployerForm'
+import {
+  C, TINT, tx, IdCell, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest,
+} from '@/components/ui'
+import { askConfirm, notify } from '@/components/Dialogs'
 
-type Employer = {
-  id: number
-  full_name: string
-  phone: string
-  email: string
-  country: string
-  city: string
-  district: string
-  num_kids: number
-  kids_ages: string
-  source: string
-  blacklist: boolean
-  rank: number
-  notes: string
-  created_at: string
-  birth_date: string
-}
-
+type ReqLite = { id: number; employer_id: number; stage: string | null; is_active: boolean | null; service: string | null; created_at: string }
+type MatchLite = { id: number; employer_id: number; is_active: boolean | null; status: string | null }
+type Row = Employer & { requests: ReqLite[]; matches: MatchLite[] }
 
 export default function EmployersPage() {
   const supabase = createClient()
+  const router = useRouter()
   const { lookups } = useLookups()
-  const { lang } = useLang()
+  const { lang, isAdmin } = useLang()
   const labels = getLabels(lang)
   const L = { ...labels, ...labels.employers }
 
-
-  const [employers, setEmployers] = useState<Employer[]>([])
+  const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
@@ -60,105 +42,85 @@ export default function EmployersPage() {
   const [cityFilter, setCityFilter] = useState('')
   const [sourceFilter, setSourceFilter] = useState('')
 
-  useEffect(() => { fetchEmployers() }, [])
-
-
-  const fetchEmployers = async () => {
-    setLoading(true)
-    const { data } = await supabase.from('employers').select('*').order('created_at', { ascending: false })
-    if (data) setEmployers(data)
+  const fetchEmployers = useCallback(async () => {
+    const [{ data: emps }, { data: reqs }, { data: ms }] = await Promise.all([
+      supabase.from('employers').select('*').order('created_at', { ascending: false }),
+      supabase.from('requests').select('id, employer_id, stage, is_active, service, created_at').order('created_at', { ascending: false }),
+      supabase.from('matches').select('id, employer_id, is_active, status'),
+    ])
+    const byEmp = <T extends { employer_id: number }>(list: T[] | null, id: number) => (list ?? []).filter(x => x.employer_id === id)
+    setRows((emps ?? []).map(e => ({ ...e, requests: byEmp(reqs as ReqLite[], e.id), matches: byEmp(ms as MatchLite[], e.id) })))
     setLoading(false)
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { fetchEmployers() }, [fetchEmployers])
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bu işvereni silmek istediğinizden emin misiniz?')) return
-    await supabase.from('employers').delete().eq('id', id)
+    if (!await askConfirm(tx(lang, 'Bu işvereni silmek istediğinizden emin misiniz?', 'Delete this employer?'))) return
+    const { error } = await supabase.from('employers').delete().eq('id', id)
+    if (error) notify(error.message)
     fetchEmployers()
   }
 
-
-
-  const columns = useMemo<ColumnDef<Employer>[]>(() => [
+  const columns = useMemo<ColumnDef<Row>[]>(() => [
     {
       accessorKey: 'id',
       header: 'ID',
-      cell: ({ getValue, row }) => (
-        <div className="relative group">
-          <span className="text-xs font-mono cursor-default" style={{ color: '#9CA3AF' }}>
-            #{getValue() as number}
-          </span>
-          {row.original.created_at && (
-            <div className="absolute left-0 top-6 z-10 px-2 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap invisible group-hover:visible"
-              style={{ background: '#1F2937', color: '#fff' }}>
-              {new Date(row.original.created_at).toLocaleDateString('tr-TR')}, {new Date(row.original.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
-              <div className="absolute top-[-4px] left-3 w-2 h-2 rotate-45" style={{ background: '#1F2937' }} />
-            </div>
-          )}
-        </div>
-      ),
+      cell: ({ row }) => <IdCell id={row.original.id} createdAt={row.original.created_at} />,
     },
     {
       accessorKey: 'full_name',
       header: L.fullName,
-      cell: ({ row }) => (
-        <div className="flex items-center gap-2">
-          {row.original.blacklist && <AlertCircle size={13} color="#EF4444" />}
-          <div>
-            <p className="text-sm font-medium" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
-            {row.original.phone && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.phone}</p>}
-            {row.original.email && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
-          </div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'country',
-      header: L.country,
-      cell: ({ row }) => (
-        <div>
-          <p className="text-sm" style={{ color: '#4A4A4A' }}>
-            {showName(row.original.country, lookups.countries, lang)}
-          </p>
-          {row.original.birth_date && (
-            <p className="text-xs" style={{ color: '#9CA3AF' }}>
-              {new Date().getFullYear() - new Date(row.original.birth_date).getFullYear()} {lang === 'en' ? 'yo' : 'yaş'}
-            </p>
-          )}
-        </div>
-      ),
-      filterFn: 'equals',
-    },
-    {
-      id: 'city',
-      accessorFn: row => row.city ?? '',
-      header: L.city,
-      filterFn: 'equals',
-      cell: ({ row }) => (
-        <div>
-          <p className="text-sm" style={{ color: '#4A4A4A' }}>
-            {showName(row.original.city, lookups.cities, lang)}
-          </p>
-          {row.original.district && (
-            <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.district}</p>
-          )}
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'num_kids',
-      header: L.children,
       cell: ({ row }) => {
         const r = row.original
         return (
+          <div className="flex items-start gap-2 min-w-[170px]">
+            <div className="pt-0.5 w-3.5"><BlacklistMark on={r.blacklist} lang={lang} /></div>
+            <div>
+              <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
+              {r.phone && <p className="text-xs" style={{ color: C.muted }}>{r.phone}</p>}
+              {r.email && <p className="text-xs" style={{ color: C.muted }}>{r.email}</p>}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
+      id: 'city',
+      accessorFn: r => r.city ?? '',
+      header: tx(lang, 'Konum', 'Location'),
+      filterFn: 'equals',
+      cell: ({ row }) => {
+        const r = row.original
+        const age = ageFrom(r.birth_date)
+        return (
           <div>
-            <p className="text-sm" style={{ color: '#4A4A4A' }}>
-              {r.num_kids ?? 0} {lang === 'en' ? 'kid' : 'çocuk'}
+            <p className="text-sm" style={{ color: C.text }}>
+              {showName(r.city, lookups.cities, lang)}{r.district ? <span style={{ color: C.muted }}> / {r.district}</span> : null}
             </p>
-            {r.kids_ages && (
-              <p className="text-xs" style={{ color: '#9CA3AF' }}>
-                {lang === 'en' ? "age:" : 'yaş:'}: {r.kids_ages}
+            <p className="text-xs" style={{ color: C.muted }}>
+              {[showName(r.country, lookups.countries, lang), age != null && age >= 18 ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+            </p>
+          </div>
+        )
+      },
+    },
+    {
+      accessorKey: 'num_kids',
+      header: tx(lang, 'Aile', 'Family'),
+      cell: ({ row }) => {
+        const r = row.original
+        return (
+          <div className="flex items-center gap-3">
+            <div>
+              <p className="text-sm flex items-center gap-1 whitespace-nowrap" style={{ color: C.text }}>
+                <Baby size={13} color={r.num_kids ? '#EC4899' : C.faint} /> {r.num_kids ?? 0} {tx(lang, 'çocuk', 'kids')}
               </p>
-            )}
+              {r.kids_ages && <p className="text-xs whitespace-nowrap" style={{ color: C.muted }}>{tx(lang, 'yaş', 'age')}: {r.kids_ages}</p>}
+            </div>
+            <Lamp icon={DoorClosed} on={!!r.private_room} color="#0EA5E9" label={r.private_room ? L.privateRoom : L.noPrivateRoom} />
           </div>
         )
       },
@@ -166,64 +128,78 @@ export default function EmployersPage() {
     {
       accessorKey: 'source',
       header: L.source,
-      cell: ({ row }) => (
-        <span className="text-sm" style={{ color: '#4A4A4A' }}>
-          {showName(row.original.source, lookups.sources, lang)}
-        </span>
-      ),
       filterFn: 'equals',
+      cell: ({ row }) => <span className="text-xs" style={{ color: C.text }}>{showName(row.original.source, lookups.sources, lang)}</span>,
+    },
+    {
+      id: 'requests',
+      header: tx(lang, 'Talep', 'Request'),
+      accessorFn: r => r.requests.filter(isOpenRequest).length,
+      cell: ({ row }) => {
+        const open = row.original.requests.filter(isOpenRequest)
+        const latest = open[0] ?? row.original.requests[0]
+        if (!latest) return <span className="text-xs" style={{ color: C.faint }}>—</span>
+        return (
+          <div className="flex items-start gap-2">
+            <StageProgress stages={lookups.requestStages} current={latest.stage} lost={REQ_LOST} lang={lang} compact />
+            {open.length > 1 && (
+              <Tip label={tx(lang, `${open.length} açık talep`, `${open.length} open requests`)}>
+                <span className="text-[11px] font-bold px-1.5 rounded-full" style={{ background: TINT.requests, color: '#0E7490' }}>
+                  <ClipboardList size={10} className="inline -mt-0.5" /> {open.length}
+                </span>
+              </Tip>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'placements',
+      header: tx(lang, 'Yerleşme', 'Placed'),
+      accessorFn: r => r.matches.filter(m => m.is_active).length,
+      cell: ({ row }) => {
+        const active = row.original.matches.filter(m => m.is_active).length
+        const past = row.original.matches.length - active
+        if (!row.original.matches.length) return <span className="text-xs" style={{ color: C.faint }}>—</span>
+        return (
+          <Tip label={tx(lang, `${active} aktif · ${past} geçmiş`, `${active} active · ${past} past`)}>
+            <span className="flex items-center gap-1 text-sm font-semibold" style={{ color: active ? C.green : C.muted }}>
+              <UserCheck size={14} /> {active}
+              {past > 0 && <span className="text-xs font-normal" style={{ color: C.muted }}>+{past}</span>}
+            </span>
+          </Tip>
+        )
+      },
     },
     {
       accessorKey: 'rank',
       header: L.rank,
-      cell: ({ getValue }) => (
-        <div className="flex gap-0.5">
-          {[1, 2, 3, 4, 5].map(i => (
-            <Star key={i} size={12}
-              fill={i <= Number(getValue() ?? 0) ? '#E8673A' : 'none'}
-              color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
-          ))}
-        </div>
-      ),
+      cell: ({ row }) => <Stars value={row.original.rank} />,
     },
     {
       id: 'actions',
       header: '',
       cell: ({ row }) => (
-        <div className="flex gap-1 justify-end items-center">
-          {/* Notlar */}
-          {row.original.notes ? (
-            <div className="relative group">
-              <button className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <Info size={15} color="#4A4A4A" />
-              </button>
-              <div className="absolute right-0 bottom-8 z-10 w-64 p-3 rounded-xl shadow-lg text-xs invisible group-hover:visible"
-                style={{ background: '#1F2937', color: '#fff', lineHeight: '1.5' }}>
-                {row.original.notes}
-                <div className="absolute bottom-[-6px] right-3 w-3 h-3 rotate-45"
-                  style={{ background: '#1F2937' }} />
-              </div>
-            </div>
-          ) : (
-            <span className="p-1.5"><Info size={15} color="#E5E7EB" /></span>
-          )}
-          <button
-            onClick={() => { setEditingEmployer(row.original); setShowModal(true) }}
-            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
+        <div className="flex gap-1 justify-end items-center" onClick={e => e.stopPropagation()}>
+          <NotesTip notes={row.original.notes} />
+          <button onClick={() => { setEditingEmployer(row.original); setShowModal(true) }}
+            className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title={tx(lang, 'Düzenle', 'Edit')}>
             <Pencil size={15} color="#6B7280" />
           </button>
-          <button
-            onClick={() => handleDelete(row.original.id)}
-            className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
-            <Trash2 size={15} color="#EF4444" />
-          </button>
+          {isAdmin && (
+            <button onClick={() => handleDelete(row.original.id)}
+              className="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title={tx(lang, 'Sil', 'Delete')}>
+              <Trash2 size={15} color={C.red} />
+            </button>
+          )}
         </div>
       ),
     },
-  ], [lookups, lang])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [lookups, lang, isAdmin])
 
   const table = useReactTable({
-    data: employers,
+    data: rows,
     columns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
@@ -236,67 +212,45 @@ export default function EmployersPage() {
     initialState: { pagination: { pageSize: 25 } },
   })
 
+  const inputStyle = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
+
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-bold" style={{ color: '#555' }}>{L.title}</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{employers.length} {L.subtitle}</p>
-        </div>
+
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
+          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({rows.length})</span>
+        </h2>
         <button
           onClick={() => { setEditingEmployer(null); setShowModal(true) }}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
-          style={{ background: '#E8673A' }}>
+          className="order-last ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          style={{ background: C.brand }}>
           <Plus size={16} /> {L.addNew}
         </button>
-      </div>
-
-      <div className="bg-white rounded-2xl p-4 mb-4 flex flex-wrap gap-3" style={{ border: '1px solid #ede9e3' }}>
         <div className="relative flex-1 min-w-48">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            value={globalFilter}
-            onChange={e => setGlobalFilter(e.target.value)}
-            placeholder={L.search}
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none"
-            style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}
-          />
+          <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)} placeholder={L.search}
+            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
         </div>
-        <select
-          value={cityFilter}
-          onChange={e => {
-            setCityFilter(e.target.value)
-            table.getColumn('city')?.setFilterValue(e.target.value || undefined)
-          }}
-          className="px-3 py-2 rounded-lg text-sm outline-none"
-          style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+        <select value={cityFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
+          onChange={e => { setCityFilter(e.target.value); table.getColumn('city')?.setFilterValue(e.target.value || undefined) }}>
           <option value="">{L.allCities}</option>
-          {lookups.cities.map(c => (
-            <option key={c.id} value={c.name}> {showName(c.name, lookups.cities, lang)} </option>
-          ))}
+          {lookups.cities.map(c => <option key={c.id} value={c.name}>{showName(c.name, lookups.cities, lang)}</option>)}
         </select>
-        <select
-          value={sourceFilter}
-          onChange={e => {
-            setSourceFilter(e.target.value)
-            table.getColumn('source')?.setFilterValue(e.target.value || undefined)
-          }}
-          className="px-3 py-2 rounded-lg text-sm outline-none"
-          style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+        <select value={sourceFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
+          onChange={e => { setSourceFilter(e.target.value); table.getColumn('source')?.setFilterValue(e.target.value || undefined) }}>
           <option value="">{L.allSources}</option>
-          {lookups.sources.map(s => (
-            <option key={s.id} value={s.name}> {showName(s.name, lookups.sources, lang)} </option>
-          ))}
+          {lookups.sources.map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.sources, lang)}</option>)}
         </select>
         {(globalFilter || columnFilters.length > 0) && (
           <button onClick={() => { setGlobalFilter(''); setColumnFilters([]); setCityFilter(''); setSourceFilter('') }}
-            className="px-3 py-2 rounded-lg text-sm" style={{ color: '#E8673A' }}>
+            className="px-3 py-2 rounded-lg text-sm" style={{ color: C.brand }}>
             {L.clear}
           </button>
         )}
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #ede9e3' }}>
+      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
         <div className="overflow-x-auto">
           {loading ? (
             <div className="p-12 text-center text-gray-400">{L.loading}</div>
@@ -305,7 +259,7 @@ export default function EmployersPage() {
               <table className="w-full">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
-                    <tr key={hg.id} style={{ background: '#f7ede4', borderBottom: '1px solid #ede9e3' }}>
+                    <tr key={hg.id} style={{ background: TINT.employers, borderBottom: `1px solid ${C.border}` }}>
                       {hg.headers.map(header => (
                         <th key={header.id} className="text-left px-4 py-3">
                           {header.isPlaceholder ? null : (
@@ -328,19 +282,17 @@ export default function EmployersPage() {
                 </thead>
                 <tbody>
                   {table.getRowModel().rows.length === 0 ? (
-                    <tr>
-                      <td colSpan={columns.length} className="p-12 text-center text-gray-400">
-                        {L.notFound}
-                      </td>
-                    </tr>
+                    <tr><td colSpan={columns.length} className="p-12 text-center text-gray-400">{L.notFound}</td></tr>
                   ) : (
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
-                        style={{ borderBottom: '1px solid #f3f0eb' }}
+                        className="cursor-pointer"
+                        onClick={() => router.push(`/dashboard/employers/${row.original.id}`)}
+                        style={{ borderBottom: '1px solid #f3f0eb', background: row.original.blacklist ? '#fff5f5' : undefined }}
                         onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                        onMouseLeave={e => e.currentTarget.style.background = row.original.blacklist ? '#fff5f5' : 'transparent'}>
                         {row.getVisibleCells().map(cell => (
-                          <td key={cell.id} className="px-4 py-3">
+                          <td key={cell.id} className="px-4 py-3 align-top">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
                         ))}
@@ -350,30 +302,21 @@ export default function EmployersPage() {
                 </tbody>
               </table>
 
-              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #ede9e3' }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-500">{L.pageSize}:</span>
-                  <select
-                    value={table.getState().pagination.pageSize}
-                    onChange={e => table.setPageSize(Number(e.target.value))}
-                    className="px-2 py-1 rounded text-xs outline-none"
-                    style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                  <select value={table.getState().pagination.pageSize} onChange={e => table.setPageSize(Number(e.target.value))}
+                    className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
                     {[10, 25, 50].map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                   <span className="text-xs text-gray-500">{table.getFilteredRowModel().rows.length} {L.results}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-500">
-                    {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
-                  </span>
+                  <span className="text-xs text-gray-500">{table.getState().pagination.pageIndex + 1} / {table.getPageCount()}</span>
                   <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}
-                    className="p-1 rounded disabled:opacity-30" style={{ color: '#4A4A4A' }}>
-                    <ChevronLeft size={16} />
-                  </button>
+                    className="p-1 rounded disabled:opacity-30" style={{ color: C.text }}><ChevronLeft size={16} /></button>
                   <button onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}
-                    className="p-1 rounded disabled:opacity-30" style={{ color: '#4A4A4A' }}>
-                    <ChevronRight size={16} />
-                  </button>
+                    className="p-1 rounded disabled:opacity-30" style={{ color: C.text }}><ChevronRight size={16} /></button>
                 </div>
               </div>
             </>
@@ -389,224 +332,6 @@ export default function EmployersPage() {
           onSave={() => { setShowModal(false); fetchEmployers() }}
         />
       )}
-    </div>
-  )
-}
-
-function EmployerModal({ employer, lookups, onClose, onSave }: {
-  employer: Employer | null
-  lookups: ReturnType<typeof useLookups>['lookups']
-  onClose: () => void
-  onSave: () => void
-}) {
-  const { lang } = useLang()
-  const labels = getLabels(lang)
-  const L = { ...labels, ...labels.employers }
-
-  const supabase = createClient()
-  const [form, setForm] = useState({
-    full_name: employer?.full_name ?? '',
-    phone: employer?.phone ?? '',
-    email: employer?.email ?? '',
-    country: employer?.country ?? 'Türkiye / Turkey',
-    city: employer?.city ?? '',
-    district: employer?.district ?? '',
-    num_kids: employer?.num_kids ?? 1,
-    kids_ages: employer?.kids_ages ?? '',
-    source: employer?.source ?? '',
-    blacklist: employer?.blacklist ?? false,
-    rank: employer?.rank ?? 3,
-    notes: employer?.notes ?? '',
-    birth_date: employer?.birth_date ?? '',
-  })
-  const [saving, setSaving] = useState(false)
-  const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
-
-
-  const handleSave = async () => {
-    if (!form.full_name) return alert('Ad Soyad zorunludur.')
-    setSaving(true)
-    if (employer) {
-      const { error } = await supabase.from('employers').update(form).eq('id', employer.id)
-      if (error) { alert('Hata: ' + error.message); setSaving(false); return }
-    } else {
-      const { error } = await supabase.from('employers').insert(form)
-      if (error) { alert('Hata: ' + error.message); setSaving(false); return }
-    }
-    setSaving(false)
-    onSave()
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6" style={{ borderBottom: '1px solid #ede9e3' }}>
-          <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
-            {employer ? L.editTitle : L.newTitle}
-          </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="#9CA3AF" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4">
-          {/* Ad Soyad */}
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1"> {L.fullName}  *</label>
-            <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-          </div>
-
-          {/* Telefon + Email + Doğum Tarihi */}
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.phone} </label>
-              <input value={form.phone} onChange={e => set('phone', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.email} </label>
-              <input value={form.email} onChange={e => set('email', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Doğum Tarihi</label>
-              <input type="date" value={form.birth_date}
-                onChange={e => set('birth_date', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-          </div>
-
-          {/* Ülke + Şehir */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.country} </label>
-              <select value={form.country} onChange={e => set('country', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.countries.map(c => (
-                  <option key={c.id} value={c.name}> {showName(c.name, lookups.countries, lang)}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.city} </label>
-              <select value={form.city} onChange={e => set('city', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.cities.map(c => (
-                  <option key={c.id} value={c.name}> {showName(c.name, lookups.cities, lang)}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* İlçe + Kaynak */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.district} </label>
-              <input value={form.district} onChange={e => set('district', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.source} </label>
-              <select value={form.source} onChange={e => set('source', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.sources.map(s => (
-                  <option key={s.id} value={s.name}> {showName(s.name, lookups.sources, lang)}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Çocuk Sayısı + Çocuk Yaşları + Rank */}
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.numKids} </label>
-              <input type="number" min={0} value={form.num_kids}
-                onChange={e => set('num_kids', Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.kidsAges} </label>
-              <input value={form.kids_ages} onChange={e => set('kids_ages', e.target.value)}
-                placeholder="2, 5"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.rank} </label>
-              <div className="flex gap-0.5 mt-1">
-                {[1, 2, 3, 4, 5].map(i => (
-                  <button key={i} type="button" onClick={() => set('rank', i)}>
-                    <Star size={20}
-                      fill={i <= form.rank ? '#E8673A' : 'none'}
-                      color={i <= form.rank ? '#E8673A' : '#D1D5DB'} />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Özellikler */}
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-2"> {L.features} </label>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { field: 'blacklist', trueLabel: L.blacklist, falseLabel: L.notBlacklist },
-              ].map(item => {
-                const checked = !!form[item.field as keyof typeof form]
-                const isBlacklist = item.field === 'blacklist'
-                return (
-                  <button key={item.field} type="button"
-                    onClick={() => set(item.field, !checked)}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors text-left"
-                    style={{
-                      background: checked ? (isBlacklist ? '#1F2937' : '#fdf1ec') : '#F7F6FB',
-                      border: `1px solid ${checked ? (isBlacklist ? '#1F2937' : '#E8673A') : '#ede9e3'}`
-                    }}>
-                    <span className="text-xs" style={{ color: checked ? (isBlacklist ? '#fff' : '#E8673A') : '#6B7280' }}>
-                      {checked ? item.trueLabel : item.falseLabel}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Notlar */}
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
-            <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
-              rows={2}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-          </div>
-        </div>
-
-        <div className="flex gap-3 p-6" style={{ borderTop: '1px solid #ede9e3' }}>
-          <button onClick={onClose}
-            className="flex-1 py-2 rounded-xl text-sm font-medium"
-            style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
-            {L.cancel}
-          </button>
-          <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
-            style={{ background: '#E8673A' }}>
-            {saving ? L.saving : L.save}
-          </button>
-        </div>
-      </div>
     </div>
   )
 }

@@ -120,11 +120,11 @@ export default function ReportsPage() {
         .not('stage', 'in', '("Yerleşti","Anlaşamadılar","Vazgeçti")')
         .eq('is_active', true)
         .order('created_at', { ascending: false }),
-      supabase.from('lookup_nationalities').select('name, name_en'),
-      supabase.from('lookup_languages').select('name, name_en'),
-      supabase.from('lookup_religions').select('name, name_en'),
-      supabase.from('lookup_services').select('name, name_en'),
-      supabase.from('lookup_work_types').select('name, name_en')
+      supabase.from('lookups').select('name, name_en').eq('type', 'nationalities'),
+      supabase.from('lookups').select('name, name_en').eq('type', 'languages'),
+      supabase.from('lookups').select('name, name_en').eq('type', 'religions'),
+      supabase.from('lookups').select('name, name_en').eq('type', 'services'),
+      supabase.from('lookups').select('name, name_en').eq('type', 'work_types')
     ])
     if (data) setRequests(data)
     if (natLookup) setNatLookup(natLookup)
@@ -134,7 +134,7 @@ export default function ReportsPage() {
     if (workLookup) setWorkLookup(workLookup)
     setLoading(false)
 
-    const { data: respData } = await supabase.from('lookup_responsibilities').select('name, name_en')
+    const { data: respData } = await supabase.from('lookups').select('name, name_en').eq('type', 'services')
     if (respData) setRespLookup(respData)
   }
 
@@ -427,7 +427,7 @@ export default function ReportsPage() {
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                 {[...r.responsibilities].sort((a, b) => {
-                  const priority = ['Çocuk Bakımı', 'Yaşlı Bakımı', 'Yeni Doğan']
+                  const priority = ['Çocuk Bakımı', 'Yaşlı Bakımı', 'Yeni Doğan Bakımı']
                   const ai = priority.findIndex(p => a.includes(p))
                   const bi = priority.findIndex(p => b.includes(p))
                   if (ai === -1 && bi === -1) return 0

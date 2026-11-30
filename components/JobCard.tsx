@@ -1,0 +1,826 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
+import {
+  Pencil, Megaphone, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
+  Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
+  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare,
+} from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import type { useLookups } from '@/lib/useLookups'
+import { showName } from '@/lib/i18n'
+import { scoreCandidate, isEligible, type MatchCandidate, type CriterionKey, type Score } from '@/lib/matching'
+import type { JobRow } from '@/components/JobForm'
+import {
+  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom,
+} from '@/components/ui'
+import { askConfirm, notify } from '@/components/Dialogs'
+
+type Lookups = ReturnType<typeof useLookups>['lookups']
+
+export type FunnelRow = { id: number; request_id: number; candidate_id: number; status: string; note: string | null; updated_at: string }
+export type Placement = {
+  id: number; request_id: number | null; candidate_id: number | null; employer_id: number | null
+  start_date: string | null; end_date: string | null; status: string | null; is_active: boolean | null
+  service_type: string | null; work_type: string | null
+  followup_week1: boolean | null; followup_month1: boolean | null; followup_month3: boolean | null
+  replacement_requested: boolean | null; salary: number | null; salary_currency: string | null
+  bondlio_fee: number | null; fee_currency: string | null
+  employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
+  candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
+  notes: string | null
+}
+export type Installment = {
+  id: number; match_id: number; seq: number; amount: number; currency: string; fee_equiv: number | null
+  due_date: string | null; paid: boolean; paid_date: string | null; account: string | null; note: string | null
+}
+export type AgentLite = { id: number; full_name: string; default_rate: number | null }
+
+/** Aday hunisi: her işte aynı aşamalar. */
+export const FUNNEL = [
+  { name: 'Önerildi', name_en: 'Suggested', color: '#94A3B8' },
+  { name: 'Sunuldu', name_en: 'Sent', color: '#3B82F6' },
+  { name: 'Görüşme', name_en: 'Interview', color: '#F59E0B' },
+  { name: 'Seçildi', name_en: 'Selected', color: '#8B5CF6' },
+  { name: 'Yerleşti', name_en: 'Placed', color: '#16A34A' },
+  { name: 'Reddedildi', name_en: 'Rejected', color: '#EF4444' },
+  { name: 'Vazgeçti', name_en: 'Withdrew', color: '#9CA3AF' },
+]
+export const FUNNEL_LOST = ['Reddedildi', 'Vazgeçti']
+// Aday durumu → işin aşaması (ileri gider, geri gitmez) ve adayın genel durumu
+const JOB_STAGE_FOR: Record<string, string> = { 'Önerildi': 'Aday Aranıyor', 'Sunuldu': 'Adaylar Sunuldu', 'Görüşme': 'Görüşme Yapıldı', 'Seçildi': 'Aday Seçildi', 'Yerleşti': 'Yerleşti' }
+const CAND_AVAIL_FOR: Record<string, string> = { 'Görüşme': 'Görüşme', 'Seçildi': 'Eşleşti', 'Yerleşti': 'Yerleşti' }
+const funnelColor = (s: string) => FUNNEL.find(f => f.name === s)?.color ?? C.muted
+
+const CRIT_ICON: Record<CriterionKey, React.ComponentType<{ size?: number; color?: string }>> = {
+  service: Briefcase, workType: Home, nationality: Flag, language: Languages, religion: BookOpen, age: Cake,
+  salary: Wallet, legal: ShieldAlert, smoking: Cigarette, drinking: Wine, pet: PawPrint, swim: Waves,
+  city: MapPin, availability: CalendarCheck,
+}
+const VERDICT_COLOR = { ok: C.green, warn: C.amber, bad: C.red }
+
+const GUARANTEE_MONTHS = 3
+const addMonths = (d: string, m: number) => { const x = new Date(d); x.setMonth(x.getMonth() + m); return x.toISOString().slice(0, 10) }
+const today = () => new Date().toISOString().slice(0, 10)
+
+/** Lamps for a score: each criterion lights green / amber / red, with tooltip. */
+export function ScoreLamps({ score, lang }: { score: Score; lang: string }) {
+  return (
+    <span className="inline-flex items-center gap-1">
+      {score.criteria.map(c => {
+        const Icon = CRIT_ICON[c.key]
+        return <Tip key={c.key} label={lang === 'en' ? c.en : c.tr}><Icon size={13} color={VERDICT_COLOR[c.verdict]} /></Tip>
+      })}
+    </span>
+  )
+}
+
+export function ScoreBadge({ percent }: { percent: number }) {
+  const color = percent >= 75 ? C.green : percent >= 50 ? C.amber : C.red
+  return <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md" style={{ background: `${color}1a`, color }}>%{percent}</span>
+}
+
+export function JobCard({
+  job, index, funnel, placement, installments, candidates, placedIds, agents, lookups, legalColor, lang, canSeeMoney, onEdit, onChanged,
+}: {
+  job: JobRow
+  index: number
+  funnel: FunnelRow[]
+  placement: Placement | null
+  installments: Installment[]
+  candidates: Map<number, MatchCandidate>
+  placedIds: Set<number>
+  agents: AgentLite[]
+  lookups: Lookups
+  legalColor: (name: string | null | undefined) => string | undefined
+  lang: string
+  canSeeMoney: boolean
+  onEdit: () => void
+  onChanged: () => void
+}) {
+  const supabase = createClient()
+  const closed = job.stage === 'Yerleşti' || REQ_LOST.includes(job.stage ?? '')
+  const [open, setOpen] = useState(!closed || (placement?.is_active ?? false))
+  const [showSuggest, setShowSuggest] = useState(false)
+  const [addId, setAddId] = useState('')
+  const [editingNote, setEditingNote] = useState<number | null>(null)
+  const [noteText, setNoteText] = useState('')
+  const [placing, setPlacing] = useState<number | null>(null)   // candidate id being placed
+  const [editPlacement, setEditPlacement] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const inFunnel = useMemo(() => new Set(funnel.map(f => f.candidate_id)), [funnel])
+
+  const suggestions = useMemo(() => {
+    if (!showSuggest) return []
+    return [...candidates.values()]
+      .filter(c => !inFunnel.has(c.id) && isEligible(c, placedIds))
+      .map(c => ({ c, score: scoreCandidate(job, c, legalColor(c.legal_status)) }))
+      .sort((a, b) => b.score.percent - a.score.percent)
+      .slice(0, 8)
+  }, [showSuggest, candidates, inFunnel, placedIds, job, legalColor])
+
+  // ---------- stage helpers ----------
+  const flowStages = lookups.requestStages.filter(s => !REQ_LOST.includes(s.name))
+  const stageIndex = (name: string | null) => flowStages.findIndex(s => s.name === name)
+  async function advanceJob(target: string) {
+    if (REQ_LOST.includes(job.stage ?? '')) return
+    if (stageIndex(target) > stageIndex(job.stage)) await supabase.from('requests').update({ stage: target }).eq('id', job.id)
+  }
+
+  async function addCandidate(candidateId: number, status = 'Önerildi') {
+    setBusy(true)
+    const { error } = await supabase.from('request_candidates').insert({ request_id: job.id, candidate_id: candidateId, status })
+    if (error) notify(error.message)
+    else await advanceJob(JOB_STAGE_FOR[status])
+    setAddId(''); setBusy(false); onChanged()
+  }
+
+  async function setStatus(row: FunnelRow, status: string) {
+    if (status === 'Yerleşti' && !placement) { setPlacing(row.candidate_id); return }
+    setBusy(true)
+    await supabase.from('request_candidates').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id)
+    if (JOB_STAGE_FOR[status]) await advanceJob(JOB_STAGE_FOR[status])
+    const cand = candidates.get(row.candidate_id)
+    if (CAND_AVAIL_FOR[status]) {
+      await supabase.from('candidates').update({ availability: CAND_AVAIL_FOR[status] }).eq('id', row.candidate_id)
+    } else if (FUNNEL_LOST.includes(status) && cand && ['Görüşme', 'Eşleşti'].includes(cand.availability ?? '')) {
+      await supabase.from('candidates').update({ availability: 'Havuzda' }).eq('id', row.candidate_id)
+    }
+    setBusy(false); onChanged()
+  }
+
+  async function saveNote(row: FunnelRow) {
+    await supabase.from('request_candidates').update({ note: noteText || null, updated_at: new Date().toISOString() }).eq('id', row.id)
+    setEditingNote(null); onChanged()
+  }
+
+  async function removeRow(row: FunnelRow) {
+    if (!await askConfirm(tx(lang, 'Bu adayı bu işten çıkarayım mı?', 'Remove this applicant from the job?'))) return
+    await supabase.from('request_candidates').delete().eq('id', row.id)
+    onChanged()
+  }
+
+  async function toggleFollowup(field: 'followup_week1' | 'followup_month1' | 'followup_month3') {
+    if (!placement) return
+    await supabase.from('matches').update({ [field]: !placement[field] }).eq('id', placement.id)
+    onChanged()
+  }
+
+  async function requestReplacement() {
+    if (!placement) return
+    if (!await askConfirm(tx(lang, 'Garanti kapsamında aynı kriterlerle yeni bir iş kartı açılsın mı?', 'Open a new job with the same criteria under guarantee?'))) return
+    const { id: _id, created_at: _c, legacy_match_id: _l, ...criteria } = job
+    void _id; void _c; void _l
+    await supabase.from('requests').insert({
+      ...criteria, stage: 'Aday Aranıyor', is_active: true, alert_date: null, alert_time: null,
+      notes: tx(lang, `Garanti değişimi — İş #${job.id}, yerleşme #${placement.id}`, `Guarantee replacement — job #${job.id}, placement #${placement.id}`),
+    })
+    await supabase.from('matches').update({ replacement_requested: true }).eq('id', placement.id)
+    onChanged()
+  }
+
+  // ---------- money ----------
+  const feeCur = placement?.fee_currency ?? 'USD'
+  const fee = Number(placement?.bondlio_fee ?? 0)
+  const paidEquiv = installments.filter(i => i.paid).reduce((s, i) => s + Number(i.fee_equiv ?? (i.currency === feeCur ? i.amount : 0)), 0)
+  const remaining = fee - paidEquiv
+  const planned = installments.reduce((s, i) => s + Number(i.fee_equiv ?? (i.currency === feeCur ? i.amount : 0)), 0)
+
+  const service = showName(job.service ?? '', lookups.services, lang)
+  const placedCand = placement?.candidate_id ? candidates.get(placement.candidate_id) : undefined
+  const gEnd = placement?.start_date ? addMonths(placement.start_date, GUARANTEE_MONTHS) : null
+  const gLeft = daysUntil(gEnd)
+  const inGuarantee = gLeft != null && gLeft >= 0 && !!placement?.is_active
+  const statusColor = (s: string | null) => lookups.matchStatus.find(x => x.name === s)?.color ?? C.muted
+
+  const chips: string[] = [
+    job.responsibilities?.length ? `+ ${job.responsibilities.map(n => showName(n, lookups.services, lang)).join(', ')}` : '',
+    job.city ? showName(job.city, lookups.cities, lang) : '',
+    job.desired_nationality?.length ? job.desired_nationality.map(n => showName(n, lookups.nationalities, lang)).join(', ') : '',
+    job.language_pref?.length ? job.language_pref.map(n => showName(n, lookups.languages, lang)).join(', ') : '',
+    job.min_age || job.max_age ? `${job.min_age ?? '?'}–${job.max_age ?? '?'} ${tx(lang, 'yaş', 'yo')}` : '',
+    job.max_salary ? `≤ ${fmtMoney(job.max_salary, job.salary_currency)}` : '',
+    job.desired_start ? `${tx(lang, 'Başlangıç', 'Start')} ${fmtDate(job.desired_start)}` : '',
+  ].filter(Boolean)
+
+  return (
+    <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+      {/* ---------- Başlık ---------- */}
+      <div className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ background: TINT.requests }}>
+        <button onClick={() => setOpen(o => !o)} className="p-0.5 rounded hover:bg-white/60">
+          {open ? <ChevronDown size={16} color={C.text} /> : <ChevronRight size={16} color={C.text} />}
+        </button>
+        <div className="flex-1 min-w-[200px]">
+          <p className="text-sm font-bold" style={{ color: C.text }}>
+            {tx(lang, 'İş', 'Job')} {index}
+            <span className="font-mono text-[11px] font-normal ml-1.5" style={{ color: C.muted }}>#{job.id}</span>
+            <span className="font-semibold"> · {service || '—'}</span>
+            {job.work_type && <span className="font-normal" style={{ color: C.muted }}> · {showName(job.work_type, lookups.workTypes, lang)}</span>}
+          </p>
+          {chips.length > 0 && <p className="text-xs mt-0.5" style={{ color: C.muted }}>{chips.join(' · ')}</p>}
+        </div>
+        <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
+        <div className="flex items-center gap-1">
+          <Tip label={tx(lang, 'İş ilanı', 'Job offer')}>
+            <Link href="/dashboard/reports" className="p-1.5 rounded-lg hover:bg-white/70 inline-flex"><Megaphone size={15} color="#B45309" /></Link>
+          </Tip>
+          <Tip label={tx(lang, 'Kriterleri düzenle', 'Edit criteria')}>
+            <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-white/70"><Pencil size={15} color="#6B7280" /></button>
+          </Tip>
+        </div>
+      </div>
+
+      <DateBoxes job={job} lang={lang} onChanged={onChanged} />
+
+      {open && (
+        <div className="divide-y" style={{ borderColor: '#f3f0eb' }}>
+          {/* ---------- Adaylar ---------- */}
+          <div className="px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.muted }}>
+                {tx(lang, 'Adaylar', 'Applicants')} ({funnel.length})
+              </p>
+              <span className="flex-1" />
+              <select value={addId} onChange={e => setAddId(e.target.value)} disabled={busy}
+                className="px-2 py-1 rounded-lg text-xs outline-none max-w-[220px]" style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}>
+                <option value="">{tx(lang, '+ Aday ekle…', '+ Add applicant…')}</option>
+                {[...candidates.values()].filter(c => !inFunnel.has(c.id)).sort((a, b) => a.full_name.localeCompare(b.full_name)).map(c => (
+                  <option key={c.id} value={c.id}>{c.blacklist ? '⚠ ' : ''}{c.full_name}{c.nationality ? ` · ${c.nationality}` : ''}</option>
+                ))}
+              </select>
+              {addId && (
+                <button onClick={() => addCandidate(Number(addId), 'Sunuldu')} disabled={busy}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.brand }}>
+                  <Plus size={12} /> {tx(lang, 'Ekle', 'Add')}
+                </button>
+              )}
+              <button onClick={() => setShowSuggest(s => !s)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold"
+                style={showSuggest ? { background: '#8B5CF6', color: '#fff' } : { background: '#f3efff', color: '#7C3AED' }}>
+                <Sparkles size={12} /> {tx(lang, 'Öneriler', 'Suggestions')}
+              </button>
+            </div>
+
+            {/* 🤖 Öneriler */}
+            {showSuggest && (
+              <div className="mb-3 rounded-xl p-2" style={{ background: '#faf8ff', border: '1px dashed #c4b5fd' }}>
+                {suggestions.length === 0 ? (
+                  <p className="text-xs p-2" style={{ color: C.muted }}>{tx(lang, 'Uygun aday bulunamadı.', 'No eligible applicants.')}</p>
+                ) : suggestions.map(({ c, score }) => (
+                  <div key={c.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white">
+                    <ScoreBadge percent={score.percent} />
+                    <span className="text-sm font-medium min-w-[150px]" style={{ color: C.text }}>{c.full_name}</span>
+                    <span className="text-xs" style={{ color: C.muted }}>
+                      {[showName(c.nationality ?? '', lookups.nationalities, lang), ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+                    </span>
+                    <span className="flex-1" />
+                    <ScoreLamps score={score} lang={lang} />
+                    <button onClick={() => addCandidate(c.id)} disabled={busy}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ede9fe', color: '#6D28D9' }}>
+                      <Plus size={11} /> {tx(lang, 'Ekle', 'Add')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Huni */}
+            {funnel.length === 0 ? (
+              <p className="text-xs py-1" style={{ color: C.muted }}>{tx(lang, 'Henüz aday yok. "Öneriler" ile uygun adayları görün.', 'No applicants yet. Use "Suggestions".')}</p>
+            ) : (
+              <div className="space-y-1">
+                {funnel.map(row => {
+                  const c = candidates.get(row.candidate_id)
+                  const score = c ? scoreCandidate(job, c, legalColor(c.legal_status)) : null
+                  const lost = FUNNEL_LOST.includes(row.status)
+                  return (
+                    <div key={row.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg" style={{ background: lost ? '#fafafa' : undefined, opacity: lost ? 0.7 : 1 }}>
+                      <span className="w-3.5"><BlacklistMark on={c?.blacklist} lang={lang} size={13} /></span>
+                      <span className="text-sm font-medium min-w-[140px]" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
+                        {c?.full_name ?? `#${row.candidate_id}`}
+                      </span>
+                      {c && <LegalDot color={legalColor(c.legal_status)} label={c.legal_status} />}
+                      <span className="text-xs" style={{ color: C.muted }}>{showName(c?.nationality ?? '', lookups.nationalities, lang)}</span>
+                      {score && <Tip label={<ScoreLamps score={score} lang={lang} />}><ScoreBadge percent={score.percent} /></Tip>}
+                      {/* not */}
+                      {editingNote === row.id ? (
+                        <span className="flex items-center gap-1 flex-1 min-w-[160px]">
+                          <input autoFocus value={noteText} onChange={e => setNoteText(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') saveNote(row); if (e.key === 'Escape') setEditingNote(null) }}
+                            className="flex-1 px-2 py-0.5 rounded text-xs outline-none" style={{ border: `1px solid ${C.brand}` }}
+                            placeholder={tx(lang, 'Not (ör. işveren reddetti: Türkçe bilmiyor)', 'Note')} />
+                          <button onClick={() => saveNote(row)}><CheckCircle2 size={14} color={C.green} /></button>
+                        </span>
+                      ) : (
+                        <button onClick={() => { setEditingNote(row.id); setNoteText(row.note ?? '') }}
+                          className="flex-1 min-w-[120px] text-left text-xs truncate inline-flex items-center gap-1" style={{ color: row.note ? C.text : C.faint }}>
+                          <MessageSquare size={11} /> {row.note || tx(lang, 'not ekle', 'add note')}
+                        </button>
+                      )}
+                      {/* durum */}
+                      <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy}
+                        className="px-2 py-0.5 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
+                        style={{ background: funnelColor(row.status), color: '#fff', border: 'none' }}>
+                        {FUNNEL.map(f => <option key={f.name} value={f.name} style={{ background: '#fff', color: C.text }}>{lang === 'en' ? f.name_en : f.name}</option>)}
+                      </select>
+                      <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50" title={tx(lang, 'Çıkar', 'Remove')}><X size={13} color={C.muted} /></button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* ---------- Yerleşme ---------- */}
+          {placement && (
+            <div className="px-4 py-3" style={{ background: '#f6fbfd' }}>
+              <div className="flex flex-wrap items-center gap-3">
+                <UserCheck size={16} color={C.green} />
+                <div className="flex-1 min-w-[180px]">
+                  <p className="text-sm font-semibold" style={{ color: C.text }}>
+                    {placedCand?.full_name ?? '—'}
+                    <span className="font-normal text-xs" style={{ color: C.muted }}> · {fmtDate(placement.start_date) || '—'} → {fmtDate(placement.end_date) || '…'}</span>
+                  </p>
+                  {placement.salary != null && <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Maaş', 'Salary')}: {fmtMoney(placement.salary, placement.salary_currency)}</p>}
+                </div>
+                <span className="inline-flex items-center gap-1.5">
+                  {([['followup_week1', tx(lang, '1. hafta araması', 'Week 1 call')], ['followup_month1', tx(lang, '1. ay araması', 'Month 1 call')], ['followup_month3', tx(lang, '3. ay araması', 'Month 3 call')]] as const).map(([f, label]) => (
+                    <Tip key={f} label={`${label} — ${placement[f] ? tx(lang, 'yapıldı', 'done') : tx(lang, 'tıkla: yapıldı', 'click: done')}`}>
+                      <button onClick={() => toggleFollowup(f)}><PhoneCall size={14} color={placement[f] ? C.green : C.faint} /></button>
+                    </Tip>
+                  ))}
+                </span>
+                {gEnd && (
+                  <Tip label={`${tx(lang, 'Garanti bitişi', 'Guarantee ends')}: ${fmtDate(gEnd)}`}>
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: inGuarantee ? '#0EA5E9' : C.muted }}>
+                      <ShieldCheck size={14} /> {inGuarantee ? tx(lang, `${gLeft} gün`, `${gLeft} days`) : tx(lang, 'bitti', 'over')}
+                    </span>
+                  </Tip>
+                )}
+                {placement.status && <Pill color={statusColor(placement.status)} solid>{showName(placement.status, lookups.matchStatus, lang)}</Pill>}
+                {inGuarantee && !placement.replacement_requested && (
+                  <Tip label={tx(lang, 'Garanti değişimi: aynı kriterlerle yeni iş kartı', 'Guarantee replacement')}>
+                    <button onClick={requestReplacement} className="p-1.5 rounded-lg hover:bg-white"><RefreshCw size={14} color="#0EA5E9" /></button>
+                  </Tip>
+                )}
+                <Tip label={tx(lang, 'Yerleşmeyi düzenle', 'Edit placement')}>
+                  <button onClick={() => setEditPlacement(true)} className="p-1.5 rounded-lg hover:bg-white"><Pencil size={14} color="#6B7280" /></button>
+                </Tip>
+              </div>
+
+              {/* ---------- Ücret ve taksitler ---------- */}
+              {canSeeMoney && (
+                <Installments placement={placement} installments={installments} fee={fee} feeCur={feeCur}
+                  remaining={remaining} planned={planned} lang={lang} accounts={lookups.accounts} currencies={lookups.currencies}
+                  onEditFee={() => setEditPlacement(true)} onChanged={onChanged} />
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {(placing != null || editPlacement) && (
+        <PlacementForm
+          job={job}
+          placement={editPlacement ? placement : null}
+          candidateId={placing ?? placement?.candidate_id ?? null}
+          candidate={candidates.get(placing ?? placement?.candidate_id ?? -1)}
+          agents={agents}
+          lookups={lookups}
+          lang={lang}
+          canSeeMoney={canSeeMoney}
+          onClose={() => { setPlacing(null); setEditPlacement(false) }}
+          onSaved={async () => {
+            if (placing != null) {
+              const row = funnel.find(f => f.candidate_id === placing)
+              if (row) await supabase.from('request_candidates').update({ status: 'Yerleşti', updated_at: new Date().toISOString() }).eq('id', row.id)
+              await supabase.from('candidates').update({ availability: 'Yerleşti' }).eq('id', placing)
+              await supabase.from('requests').update({ stage: 'Yerleşti' }).eq('id', job.id)
+            }
+            setPlacing(null); setEditPlacement(false); onChanged()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/* ====================================================================== */
+
+type BoxKey = 'followup_1' | 'followup_2' | 'followup_3' | 'alert' | 'desired_start'
+
+/**
+ * SMT'deki planlanan / onaylanan / tamamlanan tarih kutuları gibi: her işin üstünde satış takip aramaları,
+ * alarm ve istenen başlangıç. Kutuya tıklayınca tarih girilir; aramalar "yapıldı" diye işaretlenir.
+ */
+function DateBoxes({ job, lang, onChanged }: { job: JobRow; lang: string; onChanged: () => void }) {
+  const supabase = createClient()
+  const [edit, setEdit] = useState<BoxKey | null>(null)
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
+  const [done, setDone] = useState(false)
+
+  const boxes: { key: BoxKey; label: string; date: string | null; time?: string | null; done?: boolean | null; icon: React.ComponentType<{ size?: number; color?: string }> }[] = [
+    { key: 'followup_1', label: tx(lang, '1. arama', '1st call'), date: job.followup_1, done: job.followup_1_done, icon: PhoneCall },
+    { key: 'followup_2', label: tx(lang, '2. arama', '2nd call'), date: job.followup_2, done: job.followup_2_done, icon: PhoneCall },
+    { key: 'followup_3', label: tx(lang, '3. arama', '3rd call'), date: job.followup_3, done: job.followup_3_done, icon: PhoneCall },
+    { key: 'alert', label: tx(lang, 'Alarm', 'Alert'), date: job.alert_date, time: job.alert_time, icon: Bell },
+    { key: 'desired_start', label: tx(lang, 'İstenen başlangıç', 'Wanted start'), date: job.desired_start, icon: CalendarCheck },
+  ]
+
+  function open(b: (typeof boxes)[number]) {
+    setEdit(b.key); setDate(b.date ?? today()); setTime(b.time?.slice(0, 5) ?? ''); setDone(!!b.done)
+  }
+  async function save(clear = false) {
+    if (!edit) return
+    const d = clear ? null : (date || null)
+    const patch: Record<string, unknown> =
+      edit === 'alert' ? { alert_date: d, alert_time: clear ? null : (time || null) }
+        : edit === 'desired_start' ? { desired_start: d }
+          : { [edit]: d, [`${edit}_done`]: clear ? false : done }
+    const { error } = await supabase.from('requests').update(patch).eq('id', job.id)
+    if (error) return notify(error.message)
+    setEdit(null); onChanged()
+  }
+  async function quickDone(b: (typeof boxes)[number]) {
+    await supabase.from('requests').update({ [`${b.key}_done`]: !b.done }).eq('id', job.id)
+    onChanged()
+  }
+
+  const st = { background: '#fff', border: `1px solid ${C.border}`, color: C.text }
+  return (
+    <div className="flex flex-wrap gap-2 px-4 py-2.5" style={{ background: '#fcfeff', borderTop: `1px solid ${C.border}` }}>
+      {boxes.map(b => {
+        const d = daysUntil(b.date)
+        const isCall = b.key.startsWith('followup')
+        // SMT renkleri: 🟠 planlı · ✅ yapıldı · 🔴 geçti · boş = kesikli
+        const state = !b.date ? 'empty' : b.done ? 'done' : d != null && d < 0 ? (isCall || b.key === 'alert' ? 'late' : 'past') : d === 0 ? 'today' : 'planned'
+        const color = { empty: C.muted, done: C.green, late: C.red, past: C.muted, today: '#C2410C', planned: '#D97706' }[state]
+        const bg = { empty: '#fff', done: '#ecfdf5', late: '#fef2f2', past: C.bg, today: '#fff7ed', planned: '#fffbeb' }[state]
+        const Icon = b.icon
+        if (edit === b.key) {
+          return (
+            <div key={b.key} className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-xl" style={{ border: `1px solid ${C.brand}`, background: '#fff' }}>
+              <span className="text-[11px] font-semibold" style={{ color: C.text }}>{b.label}</span>
+              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="px-1.5 py-0.5 rounded text-xs outline-none" style={st} autoFocus />
+              {b.key === 'alert' && <input type="time" value={time} onChange={e => setTime(e.target.value)} className="px-1.5 py-0.5 rounded text-xs outline-none" style={st} />}
+              {isCall && (
+                <label className="inline-flex items-center gap-1 text-[11px]" style={{ color: C.text }}>
+                  <input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} /> {tx(lang, 'yapıldı', 'done')}
+                </label>
+              )}
+              <button onClick={() => save()} title={tx(lang, 'Kaydet', 'Save')}><CheckCircle2 size={15} color={C.green} /></button>
+              {b.date && <button onClick={() => save(true)} title={tx(lang, 'Temizle', 'Clear')}><Trash2 size={13} color={C.red} /></button>}
+              <button onClick={() => setEdit(null)} title={tx(lang, 'Vazgeç', 'Cancel')}><X size={14} color={C.muted} /></button>
+            </div>
+          )
+        }
+        return (
+          <div key={b.key} className="flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-xl min-w-[118px]"
+            style={{ background: bg, border: `1px ${state === 'empty' ? 'dashed' : 'solid'} ${state === 'empty' ? C.border : `${color}55`}` }}>
+            {isCall && b.date ? (
+              <Tip label={b.done ? tx(lang, 'Yapıldı — tıkla: geri al', 'Done — click to undo') : tx(lang, 'Tıkla: arama yapıldı', 'Click: call done')}>
+                <button onClick={() => quickDone(b)}>{b.done ? <CheckCircle2 size={14} color={C.green} /> : <Circle size={14} color={color} />}</button>
+              </Tip>
+            ) : <Icon size={13} color={color} />}
+            <button onClick={() => open(b)} className="text-left leading-tight flex-1">
+              <span className="block text-[10px] uppercase tracking-wide font-semibold" style={{ color: C.muted }}>{b.label}</span>
+              <span className="block text-xs font-semibold" style={{ color }}>
+                {b.date ? `${fmtDate(b.date)}${b.time ? ` ${b.time.slice(0, 5)}` : ''}` : tx(lang, '+ tarih', '+ date')}
+                {state === 'late' && <span className="font-normal"> · {tx(lang, 'geçti', 'overdue')}</span>}
+                {state === 'today' && <span className="font-normal"> · {tx(lang, 'bugün', 'today')}</span>}
+              </span>
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+
+/** Fee, collected (in fee currency), remaining and scheduled for one placement. */
+export function placementMoney(p: Placement, inst: Installment[]) {
+  const feeCur = p.fee_currency ?? 'USD'
+  const fee = Number(p.bondlio_fee ?? 0)
+  const eq = (i: Installment) => Number(i.fee_equiv ?? (i.currency === feeCur ? i.amount : 0))
+  const paid = inst.filter(i => i.paid).reduce((s, i) => s + eq(i), 0)
+  const planned = inst.reduce((s, i) => s + eq(i), 0)
+  return { fee, feeCur, paid, remaining: fee - paid, planned }
+}
+
+type InstForm = { amount: string; currency: string; fee_equiv: string; due_date: string; paid: boolean; paid_date: string; account: string; note: string }
+
+export function Installments({ placement, installments, fee, feeCur, remaining, planned, lang, accounts, currencies, onEditFee, onChanged }: {
+  placement: Placement; installments: Installment[]; fee: number; feeCur: string; remaining: number; planned: number; lang: string
+  accounts: { id: number; name: string }[]; currencies: { id: number; code: string }[]; onEditFee: () => void; onChanged: () => void
+}) {
+  const supabase = createClient()
+  const blank = (): InstForm => ({ amount: '', currency: feeCur, fee_equiv: '', due_date: today(), paid: false, paid_date: '', account: '', note: '' })
+  const [editing, setEditing] = useState<number | 'new' | null>(null)
+  const [form, setForm] = useState<InstForm>(blank())
+  const [busy, setBusy] = useState(false)
+  const set = (k: keyof InstForm, v: string | boolean) => setForm(f => ({ ...f, [k]: v }))
+
+  function startEdit(i: Installment) {
+    setEditing(i.id)
+    setForm({
+      amount: String(i.amount), currency: i.currency, fee_equiv: i.fee_equiv != null ? String(i.fee_equiv) : '',
+      due_date: i.due_date ?? '', paid: i.paid, paid_date: i.paid_date ?? '', account: i.account ?? '', note: i.note ?? '',
+    })
+  }
+  function startNew() { setEditing('new'); setForm(blank()) }
+
+  async function save() {
+    const amount = Number(form.amount)
+    if (!amount) return notify(tx(lang, 'Tutar girin.', 'Enter an amount.'))
+    const sameCur = form.currency === feeCur
+    const row = {
+      amount, currency: form.currency,
+      fee_equiv: sameCur ? amount : (form.fee_equiv ? Number(form.fee_equiv) : null),
+      due_date: form.due_date || null,
+      paid: form.paid, paid_date: form.paid ? (form.paid_date || today()) : null,
+      account: form.account || null, note: form.note || null,
+    }
+    setBusy(true)
+    const { error } = editing === 'new'
+      ? await supabase.from('installments').insert({ ...row, match_id: placement.id, seq: installments.length + 1 })
+      : await supabase.from('installments').update(row).eq('id', editing as number)
+    setBusy(false)
+    if (error) return notify(error.message)
+    setEditing(null); onChanged()
+  }
+
+  async function togglePaid(i: Installment) {
+    const { error } = await supabase.from('installments').update({ paid: !i.paid, paid_date: !i.paid ? today() : null }).eq('id', i.id)
+    if (error) notify(error.message)
+    onChanged()
+  }
+  async function remove(i: Installment) {
+    if (!await askConfirm(tx(lang, `${i.seq}. taksit (${fmtMoney(i.amount, i.currency)}) silinsin mi?`, `Delete instalment ${i.seq}?`))) return
+    const { error } = await supabase.from('installments').delete().eq('id', i.id)
+    if (error) notify(error.message)
+    if (editing === i.id) setEditing(null)
+    onChanged()
+  }
+  /** Ödenmemiş kalanı n eşit aylık taksite böl (ödenmemiş eski planın yerine geçer). */
+  async function split(n: number) {
+    if (!n || remaining <= 0) return
+    const unpaid = installments.filter(i => !i.paid)
+    const msg = unpaid.length
+      ? tx(lang, `Ödenmemiş ${unpaid.length} taksit silinip kalan ${fmtMoney(remaining, feeCur)} ${n} eşit aylık taksite bölünecek. Devam?`, `Replace ${unpaid.length} unpaid instalments with ${n} equal monthly ones?`)
+      : tx(lang, `Kalan ${fmtMoney(remaining, feeCur)} ${n} eşit aylık taksite bölünecek. Devam?`, `Split remaining into ${n} monthly instalments?`)
+    if (!await askConfirm(msg)) return
+    if (unpaid.length) await supabase.from('installments').delete().in('id', unpaid.map(i => i.id))
+    const base = Math.floor((remaining / n) * 100) / 100
+    const start = placement.start_date && placement.start_date > today() ? placement.start_date : today()
+    const paidCount = installments.length - unpaid.length
+    const rows = Array.from({ length: n }, (_, k) => {
+      const amt = k === n - 1 ? Math.round((remaining - base * (n - 1)) * 100) / 100 : base
+      return { match_id: placement.id, seq: paidCount + k + 1, amount: amt, currency: feeCur, fee_equiv: amt, due_date: addMonths(start, k) }
+    })
+    const { error } = await supabase.from('installments').insert(rows)
+    if (error) notify(error.message)
+    onChanged()
+  }
+
+  const inputStyle = { background: '#fff', border: `1px solid ${C.border}`, color: C.text }
+  const editor = (
+    <div className="flex flex-wrap items-center gap-2 p-2 rounded-lg" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+      <input type="number" value={form.amount} onChange={e => set('amount', e.target.value)} placeholder={tx(lang, 'Tutar', 'Amount')}
+        className="w-24 px-2 py-1 rounded text-xs outline-none" style={inputStyle} autoFocus />
+      <select value={form.currency} onChange={e => set('currency', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
+        {currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+      </select>
+      {form.currency !== feeCur && (
+        <Tip label={tx(lang, `Ücret para birimindeki karşılığı (${feeCur}) — kalan bununla hesaplanır`, `Equivalent in ${feeCur}`)}>
+          <input type="number" value={form.fee_equiv} onChange={e => set('fee_equiv', e.target.value)}
+            placeholder={`≈ ${feeCur}`} className="w-20 px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
+        </Tip>
+      )}
+      <Tip label={tx(lang, 'Vade tarihi', 'Due date')}>
+        <input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
+      </Tip>
+      <label className="inline-flex items-center gap-1 text-xs" style={{ color: C.text }}>
+        <input type="checkbox" checked={form.paid} onChange={e => set('paid', e.target.checked)} /> {tx(lang, 'Ödendi', 'Paid')}
+      </label>
+      {form.paid && (
+        <Tip label={tx(lang, 'Ödeme tarihi', 'Paid on')}>
+          <input type="date" value={form.paid_date || today()} onChange={e => set('paid_date', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
+        </Tip>
+      )}
+      <select value={form.account} onChange={e => set('account', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
+        <option value="">{tx(lang, 'Hesap', 'Account')}</option>
+        {accounts.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
+      </select>
+      <input value={form.note} onChange={e => set('note', e.target.value)} placeholder={tx(lang, 'Not', 'Note')}
+        className="flex-1 min-w-[100px] px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
+      <button onClick={save} disabled={busy} className="px-3 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.green }}>{tx(lang, 'Kaydet', 'Save')}</button>
+      <button onClick={() => setEditing(null)} title={tx(lang, 'Vazgeç', 'Cancel')}><X size={14} color={C.muted} /></button>
+    </div>
+  )
+
+  return (
+    <div className="mt-3 rounded-xl p-3" style={{ background: '#fff', border: `1px solid ${C.border}` }}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Wallet size={15} color={C.green} />
+        <Tip label={tx(lang, 'Ücreti düzenle', 'Edit fee')}>
+          <button onClick={onEditFee} className="text-sm inline-flex items-center gap-1 hover:underline" style={{ color: C.text }}>
+            {tx(lang, 'Ücret', 'Fee')}: <b>{fee ? fmtMoney(fee, feeCur) : <span style={{ color: C.red }}>{tx(lang, 'girilmedi', 'not set')}</span>}</b>
+            <Pencil size={11} color={C.muted} />
+          </button>
+        </Tip>
+        {fee > 0 && (
+          <>
+            <span className="text-xs" style={{ color: C.green }}>{tx(lang, 'Tahsil', 'Collected')} {fmtMoney(fee - remaining, feeCur)}</span>
+            <Pill color={remaining > 0 ? '#C2410C' : C.green}>{remaining > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(remaining, feeCur)}` : tx(lang, 'Tamamı ödendi', 'Fully paid')}</Pill>
+            {planned < fee && remaining > 0 && (
+              <span className="text-[11px]" style={{ color: C.amber }}>{tx(lang, `${fmtMoney(fee - planned, feeCur)} taksite bölünmedi`, `${fmtMoney(fee - planned, feeCur)} not scheduled`)}</span>
+            )}
+          </>
+        )}
+        <span className="flex-1" />
+        {fee > 0 && remaining > 0 && (
+          <select value="" onChange={e => split(Number(e.target.value))}
+            className="px-2 py-0.5 rounded-md text-xs font-semibold outline-none cursor-pointer" style={{ background: C.bg, color: C.text, border: 'none' }}
+            title={tx(lang, 'Kalanı eşit aylık taksitlere böl', 'Split remaining into monthly instalments')}>
+            <option value="">{tx(lang, '⇄ Kalanı taksitlere böl…', '⇄ Split remaining…')}</option>
+            {[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => (
+              <option key={n} value={n}>{n === 1 ? tx(lang, 'Tek ödeme', 'Single payment') : tx(lang, `${n} taksit (ayda ${fmtMoney(Math.round(remaining / n), feeCur)})`, `${n} instalments`)}</option>
+            ))}
+          </select>
+        )}
+        <button onClick={startNew} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ecfdf5', color: C.green }}>
+          <Plus size={12} /> {tx(lang, 'Taksit / ödeme ekle', 'Add instalment')}
+        </button>
+      </div>
+
+      {installments.length > 0 && (
+        <div className="mt-2 space-y-1">
+          {installments.map(i => {
+            if (editing === i.id) return <div key={i.id}>{editor}</div>
+            const late = !i.paid && !!i.due_date && (daysUntil(i.due_date) ?? 0) < 0
+            const soon = !i.paid && !late && (daysUntil(i.due_date) ?? 99) <= 7
+            const color = i.paid ? C.green : late ? C.red : C.text
+            return (
+              <div key={i.id} className="flex flex-wrap items-center gap-2 px-2 py-1 rounded-lg text-xs"
+                style={{ background: i.paid ? '#ecfdf5' : late ? '#fef2f2' : soon ? '#fffbeb' : C.bg, color }}>
+                <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
+                  <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={14} /> : <Circle size={14} />}</button>
+                </Tip>
+                <b className="w-5">{i.seq}.</b>
+                <span className="font-semibold min-w-[90px]">{fmtMoney(i.amount, i.currency)}</span>
+                {i.currency !== feeCur && i.fee_equiv != null && <span style={{ color: C.muted }}>≈ {fmtMoney(i.fee_equiv, feeCur)}</span>}
+                <span style={{ color: C.muted }}>{tx(lang, 'vade', 'due')} {fmtDate(i.due_date) || '—'}</span>
+                {i.paid && <span>· {tx(lang, 'ödendi', 'paid')} {fmtDate(i.paid_date)}</span>}
+                {late && <span className="font-semibold">· {tx(lang, 'gecikti', 'overdue')}</span>}
+                {i.account && <span style={{ color: C.muted }}>· {i.account}</span>}
+                {i.note && <span className="truncate max-w-[200px]" style={{ color: C.muted }}>· {i.note}</span>}
+                <span className="flex-1" />
+                <Tip label={tx(lang, 'Düzenle', 'Edit')}>
+                  <button onClick={() => startEdit(i)} className="p-1 rounded hover:bg-white"><Pencil size={12} color="#6B7280" /></button>
+                </Tip>
+                <Tip label={tx(lang, 'Sil', 'Delete')}>
+                  <button onClick={() => remove(i)} className="p-1 rounded hover:bg-white"><Trash2 size={12} color={C.red} /></button>
+                </Tip>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {editing === 'new' && <div className="mt-2">{editor}</div>}
+    </div>
+  )
+}
+
+/* ====================================================================== */
+
+function PlacementForm({ job, placement, candidateId, candidate, agents, lookups, lang, canSeeMoney, onClose, onSaved }: {
+  job: JobRow; placement: Placement | null; candidateId: number | null; candidate?: MatchCandidate
+  agents: AgentLite[]; lookups: Lookups; lang: string; canSeeMoney: boolean; onClose: () => void; onSaved: () => void
+}) {
+  const supabase = createClient()
+  const rateOf = (id: number | null) => agents.find(a => a.id === id)?.default_rate ?? null
+  const [f, setF] = useState({
+    start_date: placement?.start_date ?? today(),
+    end_date: placement?.end_date ?? '',
+    salary: String(placement?.salary ?? candidate?.expected_salary ?? job.max_salary ?? ''),
+    salary_currency: placement?.salary_currency ?? candidate?.salary_currency ?? job.salary_currency ?? 'USD',
+    status: placement?.status ?? 'Devam Ediyor',
+    is_active: placement?.is_active ?? true,
+    bondlio_fee: String(placement?.bondlio_fee ?? ''),
+    fee_currency: placement?.fee_currency ?? 'USD',
+    employer_agent_id: String(placement?.employer_agent_id ?? job.employer_agent_id ?? ''),
+    employer_agent_rate: String(placement?.employer_agent_rate ?? rateOf(job.employer_agent_id) ?? ''),
+    employer_agent_paid: placement?.employer_agent_paid ?? false,
+    candidate_agent_id: String(placement?.candidate_agent_id ?? job.candidate_agent_id ?? ''),
+    candidate_agent_rate: String(placement?.candidate_agent_rate ?? rateOf(job.candidate_agent_id) ?? ''),
+    candidate_agent_paid: placement?.candidate_agent_paid ?? false,
+    notes: placement?.notes ?? '',
+  })
+  const [saving, setSaving] = useState(false)
+  const set = (k: keyof typeof f, v: unknown) => setF(s => ({ ...s, [k]: v }))
+  const num = (v: string) => (v === '' ? null : Number(v))
+
+  async function save() {
+    setSaving(true)
+    const base = {
+      start_date: f.start_date || null, end_date: f.end_date || null,
+      salary: num(f.salary), salary_currency: f.salary_currency, status: f.status, is_active: f.is_active, notes: f.notes || null,
+    }
+    const money = canSeeMoney ? {
+      bondlio_fee: num(f.bondlio_fee), fee_currency: f.fee_currency,
+      employer_agent_id: num(f.employer_agent_id), employer_agent_rate: num(f.employer_agent_rate), employer_agent_paid: f.employer_agent_paid,
+      candidate_agent_id: num(f.candidate_agent_id), candidate_agent_rate: num(f.candidate_agent_rate), candidate_agent_paid: f.candidate_agent_paid,
+    } : {}
+    const { error } = placement
+      ? await supabase.from('matches').update({ ...base, ...money }).eq('id', placement.id)
+      : await supabase.from('matches').insert({
+        ...base, ...money, request_id: job.id, employer_id: job.employer_id, candidate_id: candidateId,
+        service_type: job.service, work_type: job.work_type,
+      })
+    setSaving(false)
+    if (error) return notify(error.message)
+    onSaved()
+  }
+
+  const fee = Number(f.bondlio_fee) || 0
+  const share = (r: string) => Math.round(fee * (Number(r) || 0)) / 100
+  const input = 'w-full px-3 py-2 rounded-lg text-sm outline-none'
+  const st = { border: `1px solid ${C.border}`, color: C.text }
+  const lbl = 'block text-xs font-medium text-gray-500 mb-1'
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }} onMouseDown={onClose}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto" onMouseDown={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${C.border}` }}>
+          <h3 className="font-bold" style={{ color: C.text }}>
+            {placement ? tx(lang, 'Yerleşmeyi düzenle', 'Edit placement') : tx(lang, 'Yerleştir', 'Place')} — {candidate?.full_name ?? ''}
+          </h3>
+          <button onClick={onClose}><X size={18} color={C.muted} /></button>
+        </div>
+        <div className="p-6 space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={lbl}>{tx(lang, 'Başlangıç', 'Start')}</label><input type="date" value={f.start_date} onChange={e => set('start_date', e.target.value)} className={input} style={st} /></div>
+            <div><label className={lbl}>{tx(lang, 'Bitiş', 'End')}</label><input type="date" value={f.end_date} onChange={e => set('end_date', e.target.value)} className={input} style={st} /></div>
+            <div><label className={lbl}>{tx(lang, 'Maaş', 'Salary')}</label>
+              <div className="flex gap-2">
+                <input type="number" value={f.salary} onChange={e => set('salary', e.target.value)} className={input} style={st} />
+                <select value={f.salary_currency} onChange={e => set('salary_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
+                  {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+                </select>
+              </div>
+            </div>
+            <div><label className={lbl}>{tx(lang, 'Durum', 'Status')}</label>
+              <select value={f.status} onChange={e => set('status', e.target.value)} className={input} style={st}>
+                {lookups.matchStatus.map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.matchStatus, lang)}</option>)}
+              </select>
+            </div>
+          </div>
+          <label className="inline-flex items-center gap-2 text-sm" style={{ color: C.text }}>
+            <input type="checkbox" checked={f.is_active} onChange={e => set('is_active', e.target.checked)} /> {tx(lang, 'Aktif (çalışıyor)', 'Active (working)')}
+          </label>
+
+          {canSeeMoney && (
+            <div className="rounded-xl p-3 space-y-3" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.green }}>{tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}</p>
+              <div className="flex gap-2">
+                <input type="number" value={f.bondlio_fee} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className={input} style={st} />
+                <select value={f.fee_currency} onChange={e => set('fee_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
+                  {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+                </select>
+              </div>
+              {(['employer', 'candidate'] as const).map(side => (
+                <div key={side} className="grid grid-cols-[1fr_80px_auto] gap-2 items-center">
+                  <select value={f[`${side}_agent_id`]} onChange={e => { set(`${side}_agent_id`, e.target.value); set(`${side}_agent_rate`, String(rateOf(num(e.target.value)) ?? '')) }}
+                    className={input} style={st}>
+                    <option value="">{side === 'employer' ? tx(lang, 'İşveren tarafı aracı —', 'Employer-side agent —') : tx(lang, 'Aday tarafı aracı —', 'Applicant-side agent —')}</option>
+                    {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+                  </select>
+                  <input type="number" value={f[`${side}_agent_rate`]} onChange={e => set(`${side}_agent_rate`, e.target.value)} placeholder="%" className={input} style={st} />
+                  <label className="inline-flex items-center gap-1 text-xs whitespace-nowrap" style={{ color: C.text }}>
+                    <input type="checkbox" checked={f[`${side}_agent_paid`]} onChange={e => set(`${side}_agent_paid`, e.target.checked)} />
+                    {f[`${side}_agent_id`] ? `${fmtMoney(share(f[`${side}_agent_rate`]), f.fee_currency)} ${tx(lang, 'ödendi', 'paid')}` : tx(lang, 'ödendi', 'paid')}
+                  </label>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div><label className={lbl}>{tx(lang, 'Not', 'Notes')}</label>
+            <textarea rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} className={`${input} resize-none`} style={st} />
+          </div>
+        </div>
+        <div className="flex gap-3 px-6 py-4" style={{ borderTop: `1px solid ${C.border}` }}>
+          <button onClick={onClose} className="flex-1 py-2 rounded-xl text-sm font-medium" style={{ background: C.bg, color: C.text, border: `1px solid ${C.border}` }}>{tx(lang, 'İptal', 'Cancel')}</button>
+          <button onClick={save} disabled={saving} className="flex-1 py-2 rounded-xl text-sm font-medium text-white" style={{ background: C.brand }}>
+            {saving ? '…' : tx(lang, 'Kaydet', 'Save')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

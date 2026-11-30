@@ -1,0 +1,378 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { AlertTriangle, CheckCircle2, Circle, Wallet, Building2, CalendarRange, Handshake, ListChecks } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { useLookups } from '@/lib/useLookups'
+import { useLang } from '@/lib/LangContext'
+import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
+import { notify } from '@/components/Dialogs'
+import { C, TINT, tx, Tip, Pill, fmtDate, fmtMoney, daysUntil } from '@/components/ui'
+
+type M = {
+  id: number; employer_id: number | null; candidate_id: number | null; start_date: string | null; is_active: boolean | null
+  bondlio_fee: number | null; fee_currency: string | null
+  employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
+  candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
+  employers: { full_name: string } | null; candidates: { full_name: string } | null
+}
+type I = { id: number; match_id: number; seq: number; amount: number; currency: string; fee_equiv: number | null; due_date: string | null; paid: boolean; paid_date: string | null; account: string | null }
+type Tab = 'employer' | 'installments' | 'monthly' | 'agents'
+type InstFilter = 'late' | 'week' | 'open' | 'paid' | 'all'
+
+const month = (d: string | null) => (d ? d.slice(0, 7) : '—')
+
+export default function CollectionsPage() {
+  const supabase = createClient()
+  const { lookups } = useLookups()
+  const { lang } = useLang()
+  const [matches, setMatches] = useState<M[]>([])
+  const [inst, setInst] = useState<I[]>([])
+  const [agents, setAgents] = useState<Map<number, string>>(new Map())
+  const [rates, setRates] = useState<ExchangeRate[]>([])
+  const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState<Tab>('employer')
+  const [cur, setCur] = useState('')            // filtre: '' = tümü
+  const [target, setTarget] = useState('TRY')   // tek para biriminde göster
+  const [onlyOpen, setOnlyOpen] = useState(true)
+  const [instFilter, setInstFilter] = useState<InstFilter>('late')
+
+  const load = useCallback(async () => {
+    const [{ data: m }, { data: i }, { data: a }, r] = await Promise.all([
+      supabase.from('matches').select('id, employer_id, candidate_id, start_date, is_active, bondlio_fee, fee_currency, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'),
+      supabase.from('installments').select('id, match_id, seq, amount, currency, fee_equiv, due_date, paid, paid_date, account').order('due_date'),
+      supabase.from('agents').select('id, full_name'),
+      fetchRates(),
+    ])
+    setMatches((m ?? []) as unknown as M[])
+    setInst((i ?? []) as I[])
+    setAgents(new Map((a ?? []).map(x => [x.id, x.full_name])))
+    setRates(r)
+    setLoading(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load() }, [load])
+
+  const byMatch = useMemo(() => new Map(matches.map(m => [m.id, m])), [matches])
+  const feeCurOf = (m?: M) => m?.fee_currency ?? 'USD'
+  const eq = (i: I) => { const fc = feeCurOf(byMatch.get(i.match_id)); return Number(i.fee_equiv ?? (i.currency === fc ? i.amount : 0)) }
+
+  // Yerleşme bazında bakiye
+  const balances = useMemo(() => matches.filter(m => m.bondlio_fee).map(m => {
+    const mi = inst.filter(i => i.match_id === m.id)
+    const paid = mi.filter(i => i.paid).reduce((s, i) => s + eq(i), 0)
+    const late = mi.filter(i => !i.paid && (daysUntil(i.due_date) ?? 0) < 0).reduce((s, i) => s + eq(i), 0)
+    const thisMonth = mi.filter(i => !i.paid && month(i.due_date) === new Date().toISOString().slice(0, 7)).reduce((s, i) => s + eq(i), 0)
+    return { m, cur: feeCurOf(m), fee: Number(m.bondlio_fee), paid, remaining: Number(m.bondlio_fee) - paid, late, thisMonth }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }).filter(b => !cur || b.cur === cur), [matches, inst, cur])
+
+  const totals = useMemo(() => {
+    const by = new Map<string, { fee: number; paid: number; remaining: number; late: number; thisMonth: number }>()
+    for (const b of balances) {
+      const g = by.get(b.cur) ?? { fee: 0, paid: 0, remaining: 0, late: 0, thisMonth: 0 }
+      g.fee += b.fee; g.paid += b.paid; g.remaining += b.remaining; g.late += b.late; g.thisMonth += b.thisMonth
+      by.set(b.cur, g)
+    }
+    return [...by.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [balances])
+
+  const equiv = useMemo(() => {
+    const pick = (k: 'fee' | 'paid' | 'remaining' | 'late') => convertTotals(totals.map(([c, g]) => [c, g[k]] as [string, number]), target, rates)
+    const fee = pick('fee'), paid = pick('paid'), remaining = pick('remaining'), late = pick('late')
+    return { fee: fee.total, paid: paid.total, remaining: remaining.total, late: late.total, missing: [...new Set([...fee.missing, ...remaining.missing])] }
+  }, [totals, target, rates])
+
+  async function togglePaid(i: I) {
+    const { error } = await supabase.from('installments').update({ paid: !i.paid, paid_date: !i.paid ? new Date().toISOString().slice(0, 10) : null }).eq('id', i.id)
+    if (error) return notify(error.message)
+    load()
+  }
+  async function toggleAgentPaid(m: M, side: 'employer' | 'candidate') {
+    const f = `${side}_agent_paid` as const
+    const { error } = await supabase.from('matches').update({ [f]: !m[f] }).eq('id', m.id)
+    if (error) return notify(error.message)
+    load()
+  }
+
+  const th = 'px-3 py-2.5 text-left text-xs font-semibold'
+  const num = 'px-3 py-2 text-right whitespace-nowrap'
+  const empLink = (m?: M) => m?.employer_id
+    ? <Link href={`/dashboard/employers/${m.employer_id}`} className="font-medium hover:underline" style={{ color: C.text }}>{m.employers?.full_name ?? '—'}</Link>
+    : '—'
+  const selectSt = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
+
+  // ----- tab contents -----
+  const employerRows = useMemo(() => {
+    const g = new Map<string, { empId: number | null; name: string; m: M; cur: string; fee: number; paid: number; remaining: number; late: number; n: number }>()
+    for (const b of balances) {
+      const k = `${b.m.employer_id}|${b.cur}`
+      const x = g.get(k) ?? { empId: b.m.employer_id, name: b.m.employers?.full_name ?? '—', m: b.m, cur: b.cur, fee: 0, paid: 0, remaining: 0, late: 0, n: 0 }
+      x.fee += b.fee; x.paid += b.paid; x.remaining += b.remaining; x.late += b.late; x.n++
+      g.set(k, x)
+    }
+    return [...g.values()].filter(x => !onlyOpen || x.remaining > 0.004).sort((a, b) => b.late - a.late || b.remaining - a.remaining)
+  }, [balances, onlyOpen])
+
+  const instRows = useMemo(() => inst.filter(i => {
+    const m = byMatch.get(i.match_id)
+    if (cur && feeCurOf(m) !== cur) return false
+    const d = daysUntil(i.due_date)
+    switch (instFilter) {
+      case 'late': return !i.paid && d != null && d < 0
+      case 'week': return !i.paid && d != null && d >= 0 && d <= 7
+      case 'open': return !i.paid
+      case 'paid': return i.paid
+      default: return true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }).sort((a, b) => (instFilter === 'paid' ? (b.paid_date ?? '').localeCompare(a.paid_date ?? '') : (a.due_date ?? '9').localeCompare(b.due_date ?? '9'))), [inst, instFilter, cur, byMatch])
+
+  const monthly = useMemo(() => {
+    const g = new Map<string, { m: string; cur: string; due: number; collected: number }>()
+    for (const i of inst) {
+      const c = feeCurOf(byMatch.get(i.match_id))
+      if (cur && c !== cur) continue
+      const kDue = `${month(i.due_date)}|${c}`
+      const a = g.get(kDue) ?? { m: month(i.due_date), cur: c, due: 0, collected: 0 }
+      a.due += eq(i); g.set(kDue, a)
+      if (i.paid) {
+        const kPaid = `${month(i.paid_date ?? i.due_date)}|${c}`
+        const b = g.get(kPaid) ?? { m: month(i.paid_date ?? i.due_date), cur: c, due: 0, collected: 0 }
+        b.collected += eq(i); g.set(kPaid, b)
+      }
+    }
+    return [...g.values()].sort((a, b) => b.m.localeCompare(a.m) || a.cur.localeCompare(b.cur))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inst, cur, byMatch])
+
+  const agentRows = useMemo(() => matches.flatMap(m => (['employer', 'candidate'] as const).map(side => {
+    const id = m[`${side}_agent_id`]; const rate = Number(m[`${side}_agent_rate`] ?? 0)
+    if (!id || !rate || !m.bondlio_fee) return null
+    if (cur && feeCurOf(m) !== cur) return null
+    return { m, side, agent: agents.get(id) ?? `#${id}`, agentId: id, rate, share: Math.round(Number(m.bondlio_fee) * rate) / 100, cur: feeCurOf(m), paid: !!m[`${side}_agent_paid`] }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })).filter(Boolean) as { m: M; side: 'employer' | 'candidate'; agent: string; agentId: number; rate: number; share: number; cur: string; paid: boolean }[], [matches, agents, cur])
+
+  const agentTotals = useMemo(() => {
+    const g = new Map<string, { agent: string; cur: string; owed: number; paid: number }>()
+    for (const r of agentRows) {
+      const k = `${r.agentId}|${r.cur}`
+      const x = g.get(k) ?? { agent: r.agent, cur: r.cur, owed: 0, paid: 0 }
+      if (r.paid) x.paid += r.share; else x.owed += r.share
+      g.set(k, x)
+    }
+    return [...g.values()].sort((a, b) => b.owed - a.owed)
+  }, [agentRows])
+
+  const tabs: { key: Tab; label: string; icon: typeof Wallet }[] = [
+    { key: 'employer', label: tx(lang, 'İşverene göre', 'By employer'), icon: Building2 },
+    { key: 'installments', label: tx(lang, 'Taksitler', 'Instalments'), icon: ListChecks },
+    { key: 'monthly', label: tx(lang, 'Aylık', 'Monthly'), icon: CalendarRange },
+    { key: 'agents', label: tx(lang, 'Aracı komisyonları', 'Agent commissions'), icon: Handshake },
+  ]
+
+  return (
+    <div className="space-y-3">
+      {/* başlık + filtreler */}
+      <div className="bg-white rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3" style={{ border: `1px solid ${C.border}` }}>
+        <h2 className="text-lg font-bold" style={{ color: C.text }}>{tx(lang, 'Tahsilat', 'Collections')}</h2>
+        <span className="flex-1" />
+        <select value={cur} onChange={e => setCur(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-none" style={selectSt}>
+          <option value="">{tx(lang, 'Tüm para birimleri', 'All currencies')}</option>
+          {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+        </select>
+      </div>
+
+      {loading ? <p className="p-8 text-center text-sm" style={{ color: C.muted }}>{tx(lang, 'Yükleniyor...', 'Loading...')}</p> : (
+        <>
+          {/* para birimi kartları */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+            {totals.map(([c, g]) => (
+              <div key={c} className="bg-white rounded-2xl p-4" style={{ border: `1px solid ${C.border}` }}>
+                <p className="text-sm font-semibold mb-2" style={{ color: '#4B5563' }}>{c}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  {[
+                    [tx(lang, 'Ücret', 'Fees'), g.fee, C.text],
+                    [tx(lang, 'Tahsil edilen', 'Collected'), g.paid, C.green],
+                    [tx(lang, 'Kalan', 'To collect'), g.remaining, g.remaining > 0 ? '#C2410C' : C.text],
+                    [tx(lang, 'Gecikmiş', 'Overdue'), g.late, g.late > 0 ? C.red : C.muted],
+                    [tx(lang, 'Bu ay vadeli', 'Due this month'), g.thisMonth, '#D97706'],
+                  ].map(([label, v, color]) => (
+                    <div key={label as string}>
+                      <p className="text-[11px]" style={{ color: C.muted }}>{label}</p>
+                      <p className="text-base font-bold" style={{ color: color as string }}>{fmtMoney(v as number, c)}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* tek para biriminde karşılık (kurlar Admin'den) */}
+          <div className="bg-white rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm" style={{ border: `1px solid ${C.border}`, background: TINT.income }}>
+            <span style={{ color: '#4B5563' }}>{tx(lang, 'Toplam karşılığı', 'Total in')}</span>
+            <select value={target} onChange={e => setTarget(e.target.value)} className="px-2 py-1 rounded-lg text-sm font-semibold outline-none" style={{ ...selectSt, background: '#fff' }}>
+              {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+            </select>
+            <span><span style={{ color: C.muted }}>{tx(lang, 'Ücret', 'Fees')}:</span> <b>{fmtMoney(Math.round(equiv.fee), target)}</b></span>
+            <span><span style={{ color: C.green }}>{tx(lang, 'Tahsil', 'Collected')}:</span> <b>{fmtMoney(Math.round(equiv.paid), target)}</b></span>
+            <span><span style={{ color: '#C2410C' }}>{tx(lang, 'Kalan', 'To collect')}:</span> <b>{fmtMoney(Math.round(equiv.remaining), target)}</b></span>
+            {equiv.late > 0 && <span><span style={{ color: C.red }}>{tx(lang, 'Gecikmiş', 'Overdue')}:</span> <b>{fmtMoney(Math.round(equiv.late), target)}</b></span>}
+            {equiv.missing.length > 0 && (
+              <Tip label={tx(lang, 'Admin → Kurlar bölümünden ekleyin', 'Add in Admin → Exchange rates')}>
+                <span className="inline-flex items-center gap-1 text-xs" style={{ color: C.amber }}>
+                  <AlertTriangle size={13} /> {tx(lang, 'Kur eksik', 'Missing rate')}: {equiv.missing.join(', ')} → {target}
+                </span>
+              </Tip>
+            )}
+          </div>
+
+          {/* sekmeler */}
+          <div className="flex flex-wrap gap-1 bg-white rounded-2xl p-1.5" style={{ border: `1px solid ${C.border}` }}>
+            {tabs.map(t => (
+              <button key={t.key} onClick={() => setTab(t.key)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium"
+                style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+                <t.icon size={14} /> {t.label}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'employer' && (
+            <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
+              <div className="px-3 py-2"><label className="inline-flex items-center gap-2 text-xs" style={{ color: C.text }}>
+                <input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} /> {tx(lang, 'Sadece kalanı olanlar', 'Only with balance')}
+              </label></div>
+              <table className="w-full text-sm">
+                <thead><tr style={{ background: TINT.income, color: '#166534' }}>
+                  <th className={th}>{tx(lang, 'İşveren', 'Employer')}</th><th className={th}>{tx(lang, 'Para b.', 'Cur.')}</th>
+                  <th className={`${th} text-right`}>{tx(lang, 'Ücret', 'Fee')}</th><th className={`${th} text-right`}>{tx(lang, 'Tahsil', 'Collected')}</th>
+                  <th className={`${th} text-right`}>{tx(lang, 'Kalan', 'Remaining')}</th><th className={`${th} text-right`}>{tx(lang, 'Gecikmiş', 'Overdue')}</th>
+                </tr></thead>
+                <tbody>
+                  {employerRows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-xs" style={{ color: C.muted }}>{tx(lang, 'Kalan bakiye yok 🎉', 'Nothing to collect 🎉')}</td></tr>}
+                  {employerRows.map(r => (
+                    <tr key={`${r.empId}|${r.cur}`} style={{ borderTop: '1px solid #f3f0eb' }}>
+                      <td className="px-3 py-2">{empLink(r.m)} {r.n > 1 && <span className="text-xs" style={{ color: C.muted }}>({r.n} {tx(lang, 'yerleşme', 'placements')})</span>}</td>
+                      <td className="px-3 py-2">{r.cur}</td>
+                      <td className={num}>{fmtMoney(r.fee, r.cur)}</td>
+                      <td className={num} style={{ color: C.green }}>{fmtMoney(r.paid, r.cur)}</td>
+                      <td className={`${num} font-semibold`} style={{ color: r.remaining > 0 ? '#C2410C' : undefined }}>{fmtMoney(r.remaining, r.cur)}</td>
+                      <td className={num} style={{ color: r.late > 0 ? C.red : C.faint }}>{r.late > 0 ? fmtMoney(r.late, r.cur) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'installments' && (
+            <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
+              <div className="px-3 py-2 flex flex-wrap gap-1">
+                {([['late', tx(lang, 'Gecikmiş', 'Overdue'), C.red], ['week', tx(lang, '7 gün içinde', 'Next 7 days'), '#D97706'], ['open', tx(lang, 'Bekleyen', 'Open'), C.text], ['paid', tx(lang, 'Ödenen', 'Paid'), C.green], ['all', tx(lang, 'Tümü', 'All'), C.muted]] as const).map(([k, label, color]) => (
+                  <button key={k} onClick={() => setInstFilter(k)} className="px-2.5 py-1 rounded-full text-xs font-semibold"
+                    style={instFilter === k ? { background: color, color: '#fff' } : { background: C.bg, color }}>{label}</button>
+                ))}
+              </div>
+              <table className="w-full text-sm">
+                <thead><tr style={{ background: TINT.income, color: '#166534' }}>
+                  <th className={th} /><th className={th}>{tx(lang, 'Vade', 'Due')}</th><th className={th}>{tx(lang, 'İşveren', 'Employer')}</th>
+                  <th className={th}>{tx(lang, 'Aday', 'Applicant')}</th><th className={`${th} text-right`}>{tx(lang, 'Tutar', 'Amount')}</th>
+                  <th className={th}>{tx(lang, 'Durum', 'Status')}</th><th className={th}>{tx(lang, 'Hesap', 'Account')}</th>
+                </tr></thead>
+                <tbody>
+                  {instRows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-xs" style={{ color: C.muted }}>{tx(lang, 'Kayıt yok.', 'Nothing here.')}</td></tr>}
+                  {instRows.map(i => {
+                    const m = byMatch.get(i.match_id)
+                    const d = daysUntil(i.due_date)
+                    const late = !i.paid && d != null && d < 0
+                    return (
+                      <tr key={i.id} style={{ borderTop: '1px solid #f3f0eb', background: late ? '#fff7f7' : undefined }}>
+                        <td className="px-3 py-2">
+                          <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
+                            <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color={late ? C.red : C.muted} />}</button>
+                          </Tip>
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap">{fmtDate(i.due_date) || '—'}</td>
+                        <td className="px-3 py-2">{empLink(m)}</td>
+                        <td className="px-3 py-2 text-xs" style={{ color: C.muted }}>{m?.candidates?.full_name ?? '—'} · {i.seq}.</td>
+                        <td className={`${num} font-semibold`}>{fmtMoney(i.amount, i.currency)}</td>
+                        <td className="px-3 py-2">
+                          {i.paid ? <Pill color={C.green}>{tx(lang, 'Ödendi', 'Paid')} {fmtDate(i.paid_date)}</Pill>
+                            : late ? <Pill color={C.red}>{tx(lang, `${-d!} gün gecikti`, `${-d!} days late`)}</Pill>
+                              : <Pill color="#D97706">{d === 0 ? tx(lang, 'Bugün', 'Today') : tx(lang, `${d} gün`, `${d} days`)}</Pill>}
+                        </td>
+                        <td className="px-3 py-2 text-xs" style={{ color: C.muted }}>{i.account ?? ''}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'monthly' && (
+            <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
+              <table className="w-full text-sm">
+                <thead><tr style={{ background: TINT.income, color: '#166534' }}>
+                  <th className={th}>{tx(lang, 'Ay', 'Month')}</th><th className={th}>{tx(lang, 'Para b.', 'Cur.')}</th>
+                  <th className={`${th} text-right`}>{tx(lang, 'Vadesi gelen', 'Scheduled')}</th><th className={`${th} text-right`}>{tx(lang, 'Tahsil edilen', 'Collected')}</th>
+                </tr></thead>
+                <tbody>
+                  {monthly.map(r => (
+                    <tr key={`${r.m}|${r.cur}`} style={{ borderTop: '1px solid #f3f0eb' }}>
+                      <td className="px-3 py-2 font-medium">{r.m}</td><td className="px-3 py-2">{r.cur}</td>
+                      <td className={num}>{fmtMoney(r.due, r.cur)}</td>
+                      <td className={`${num} font-semibold`} style={{ color: C.green }}>{r.collected ? fmtMoney(r.collected, r.cur) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {tab === 'agents' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-2">
+                {agentTotals.map(a => (
+                  <div key={`${a.agent}|${a.cur}`} className="bg-white rounded-xl px-3 py-2" style={{ border: `1px solid ${C.border}` }}>
+                    <p className="text-xs font-semibold" style={{ color: C.text }}><Handshake size={12} className="inline -mt-0.5" color="#8B5CF6" /> {a.agent}</p>
+                    <p className="text-xs"><span style={{ color: '#C2410C' }}>{tx(lang, 'Borç', 'Owed')} {fmtMoney(a.owed, a.cur)}</span> · <span style={{ color: C.green }}>{tx(lang, 'Ödendi', 'Paid')} {fmtMoney(a.paid, a.cur)}</span></p>
+                  </div>
+                ))}
+              </div>
+              <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
+                <table className="w-full text-sm">
+                  <thead><tr style={{ background: TINT.agents, color: '#5B21B6' }}>
+                    <th className={th} /><th className={th}>{tx(lang, 'Aracı', 'Agent')}</th><th className={th}>{tx(lang, 'Taraf', 'Side')}</th>
+                    <th className={th}>{tx(lang, 'İşveren', 'Employer')}</th><th className={th}>{tx(lang, 'Aday', 'Applicant')}</th>
+                    <th className={`${th} text-right`}>{tx(lang, 'Oran', 'Rate')}</th><th className={`${th} text-right`}>{tx(lang, 'Komisyon', 'Commission')}</th>
+                  </tr></thead>
+                  <tbody>
+                    {agentRows.sort((a, b) => Number(a.paid) - Number(b.paid)).map(r => (
+                      <tr key={`${r.m.id}|${r.side}`} style={{ borderTop: '1px solid #f3f0eb' }}>
+                        <td className="px-3 py-2">
+                          <Tip label={r.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: aracıya ödendi', 'Click: paid to agent')}>
+                            <button onClick={() => toggleAgentPaid(r.m, r.side)}>{r.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color="#C2410C" />}</button>
+                          </Tip>
+                        </td>
+                        <td className="px-3 py-2 font-medium">{r.agent}</td>
+                        <td className="px-3 py-2 text-xs" style={{ color: C.muted }}>{r.side === 'employer' ? tx(lang, 'İşveren tarafı', 'Employer side') : tx(lang, 'Aday tarafı', 'Applicant side')}</td>
+                        <td className="px-3 py-2">{empLink(r.m)}</td>
+                        <td className="px-3 py-2 text-xs" style={{ color: C.muted }}>{r.m.candidates?.full_name ?? '—'}</td>
+                        <td className={num}>%{r.rate}</td>
+                        <td className={`${num} font-semibold`} style={{ color: r.paid ? C.green : '#C2410C' }}>{fmtMoney(r.share, r.cur)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,206 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import { AlertCircle, Info, Star } from 'lucide-react'
+
+/** Bondlio palette used across pages. */
+export const C = {
+  brand: '#E8673A',
+  text: '#4A4A4A',
+  muted: '#9CA3AF',
+  faint: '#E5E7EB',
+  border: '#ede9e3',
+  bg: '#F7F6FB',
+  tipBg: '#1F2937',
+  green: '#16A34A',
+  amber: '#F59E0B',
+  red: '#EF4444',
+}
+
+/** Per-page pastel tints (table headers, menu, cards). */
+export const TINT = {
+  employers: '#f7ede4',
+  candidates: '#d7f5ee',
+  agents: '#d9d3f1',
+  requests: '#e9fdfd',
+  matches: '#bce5f0',
+  income: '#caf3dd',
+  expenses: '#ffccd3',
+}
+
+/** Request stages that mean the request fell out of the funnel, and the "placed" stage. */
+export const REQ_LOST = ['Anlaşamadılar', 'Vazgeçti']
+export const REQ_DONE = 'Yerleşti'
+export const isOpenRequest = (r: { stage: string | null; is_active?: boolean | null }) =>
+  r.is_active !== false && !REQ_LOST.includes(r.stage ?? '') && r.stage !== REQ_DONE
+
+/** Tiny bilingual helper for new screens: tx(lang, 'Türkçe', 'English'). */
+export const tx = (lang: string, tr: string, en: string) => (lang === 'en' ? en : tr)
+
+/** Dark hover tooltip (Bondlio pattern). */
+export function Tip({ label, children, side = 'top', wide }: { label: ReactNode; children: ReactNode; side?: 'top' | 'bottom'; wide?: boolean }) {
+  return (
+    <span className="relative group inline-flex">
+      {children}
+      <span
+        className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 px-2 py-1 rounded-lg shadow-lg text-xs invisible group-hover:visible ${wide ? 'w-64 whitespace-pre-wrap' : 'whitespace-nowrap'} ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+        style={{ background: C.tipBg, color: '#fff', lineHeight: 1.5 }}
+      >
+        {label}
+      </span>
+    </span>
+  )
+}
+
+/** Icon that "lights up" (coloured) when on, greyed when off, with a tooltip. */
+export function Lamp({ icon: Icon, on, color, label, size = 14 }: {
+  icon: React.ComponentType<{ size?: number; color?: string }>; on: boolean; color: string; label: string; size?: number
+}) {
+  return (
+    <Tip label={label}>
+      <Icon size={size} color={on ? color : C.faint} />
+    </Tip>
+  )
+}
+
+export function Stars({ value, size = 12 }: { value: number | null | undefined; size?: number }) {
+  const v = Number(value ?? 0)
+  return (
+    <div className="flex gap-0.5">
+      {[1, 2, 3, 4, 5].map(i => (
+        <Star key={i} size={size} fill={i <= v ? C.brand : 'none'} color={i <= v ? C.brand : '#D1D5DB'} />
+      ))}
+    </div>
+  )
+}
+
+/** "#12" with the created date on hover. */
+export function IdCell({ id, createdAt }: { id: number; createdAt?: string | null }) {
+  const label = createdAt
+    ? `${new Date(createdAt).toLocaleDateString('tr-TR')}, ${new Date(createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`
+    : ''
+  const el = <span className="text-xs font-mono cursor-default" style={{ color: C.muted }}>#{id}</span>
+  return createdAt ? <Tip label={label} side="bottom">{el}</Tip> : el
+}
+
+/** "i" icon that shows notes on hover; faded when empty. */
+export function NotesTip({ notes }: { notes?: string | null }) {
+  if (!notes?.trim()) return <span className="p-1.5 inline-flex"><Info size={15} color={C.faint} /></span>
+  return (
+    <Tip label={notes} wide>
+      <span className="p-1.5 rounded-lg hover:bg-gray-100 inline-flex cursor-default"><Info size={15} color={C.text} /></span>
+    </Tip>
+  )
+}
+
+/** Red exclamation for blacklisted people. */
+export function BlacklistMark({ on, lang, size = 14 }: { on?: boolean | null; lang: string; size?: number }) {
+  if (!on) return null
+  return (
+    <Tip label={tx(lang, 'Kara listede!', 'Blacklisted!')}>
+      <AlertCircle size={size} color={C.red} fill="#FEE2E2" />
+    </Tip>
+  )
+}
+
+/** Coloured circle for legal status (green / amber / red). */
+export function LegalDot({ color, label, size = 10 }: { color?: string | null; label?: string | null; size?: number }) {
+  if (!label) return null
+  return (
+    <Tip label={label}>
+      <span className="inline-block rounded-full flex-shrink-0" style={{ width: size, height: size, background: color ?? C.faint }} />
+    </Tip>
+  )
+}
+
+/** Small pill with a colour. */
+export function Pill({ color, children, solid }: { color: string; children: ReactNode; solid?: boolean }) {
+  return (
+    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
+      style={solid ? { background: color, color: '#fff' } : { background: `${color}1f`, color }}>
+      {children}
+    </span>
+  )
+}
+
+/**
+ * Stage progress bar: one segment per stage, filled up to the current one.
+ * `lost` stages (e.g. "Vazgeçti") are shown as a grey bar with a red label.
+ */
+export function StageProgress({ stages, current, lost = [], lang, compact }: {
+  stages: { name: string; name_en?: string; color?: string }[]
+  current: string | null | undefined
+  lost?: string[]
+  lang: string
+  compact?: boolean
+}) {
+  const flow = stages.filter(s => !lost.includes(s.name))
+  const idx = flow.findIndex(s => s.name === current)
+  const isLost = !!current && lost.includes(current)
+  const cur = stages.find(s => s.name === current)
+  const label = cur ? (lang === 'en' ? cur.name_en || cur.name : cur.name) : (current || '—')
+  const color = isLost ? C.red : cur?.color || C.brand
+  return (
+    <div className={compact ? 'min-w-[120px]' : 'min-w-[160px]'}>
+      <div className="flex gap-0.5">
+        {flow.map((s, i) => (
+          <Tip key={s.name} label={lang === 'en' ? s.name_en || s.name : s.name}>
+            <span className="block h-1.5 rounded-full" style={{
+              width: compact ? 10 : 14,
+              background: isLost ? '#D1D5DB' : i <= idx ? color : '#EDEBF0',
+            }} />
+          </Tip>
+        ))}
+      </div>
+      <p className="text-[11px] font-semibold mt-1" style={{ color }}>
+        {label}{!isLost && idx >= 0 && <span className="font-normal" style={{ color: C.muted }}> · {idx + 1}/{flow.length}</span>}
+      </p>
+    </div>
+  )
+}
+
+/** White rounded card with optional title row. */
+export function Card({ title, icon, action, children, tint, className = '' }: {
+  title?: ReactNode; icon?: ReactNode; action?: ReactNode; children: ReactNode; tint?: string; className?: string
+}) {
+  return (
+    <div className={`bg-white rounded-2xl ${className}`} style={{ border: `1px solid ${C.border}` }}>
+      {title && (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-t-2xl" style={{ borderBottom: `1px solid ${C.border}`, background: tint }}>
+          {icon}
+          <p className="text-sm font-semibold flex-1" style={{ color: C.text }}>{title}</p>
+          {action}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="text-xs p-4" style={{ color: C.muted }}>{children}</p>
+}
+
+export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('tr-TR') : '')
+
+export const fmtMoney = (v: number | null | undefined, cur?: string | null) =>
+  v == null ? '—' : `${Number(v).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${cur ?? ''}`.trim()
+
+export function ageFrom(birth?: string | null): number | null {
+  if (!birth) return null
+  const b = new Date(birth); const n = new Date()
+  let a = n.getFullYear() - b.getFullYear()
+  if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--
+  return a
+}
+
+/** Days from today to `d` (negative = past). */
+export function daysUntil(d?: string | null): number | null {
+  if (!d) return null
+  const t = new Date(); t.setHours(0, 0, 0, 0)
+  const x = new Date(d); x.setHours(0, 0, 0, 0)
+  return Math.round((x.getTime() - t.getTime()) / 86400000)
+}
+
+/** Candidate availability stages that are out of the normal flow. */
+export const CAND_LOST = ['Elendi', 'Müsait Değil']

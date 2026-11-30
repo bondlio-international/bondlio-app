@@ -1,25 +1,22 @@
-import { useEffect, useState } from 'react'
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
-type LookupItem = {
+/** One row of the single `lookups` table (name = Turkish, stored on records). */
+export type LookupRow = {
   id: number
+  type: string
   name: string
-  name_en?: string
+  name_en?: string | null
+  parent_id?: number | null
+  color?: string | null
+  code?: string | null
+  symbol?: string | null
+  active: boolean
+  sort_order: number
 }
 
-type LookupItemWithColor = {
-  id: number
-  name: string
-  color?: string
-  name_en?: string
-}
-
-type CurrencyItem = {
-  id: number
-  code: string
-  name: string
-  symbol: string
-}
+type LookupItem = { id: number; name: string; name_en?: string; color?: string; parent_id?: number | null }
+type CurrencyItem = { id: number; code: string; name: string; symbol: string }
 
 type Lookups = {
   countries: LookupItem[]
@@ -29,110 +26,115 @@ type Lookups = {
   services: LookupItem[]
   categories: LookupItem[]
   currencies: CurrencyItem[]
-  availability: LookupItemWithColor[]
+  availability: LookupItem[]
   legalStatus: LookupItem[]
   workTypes: LookupItem[]
   religions: LookupItem[]
   languages: LookupItem[]
   accounts: LookupItem[]
-  requestStages: LookupItemWithColor[]
-  matchStages: LookupItemWithColor[]
+  requestStages: LookupItem[]
+  matchStages: LookupItem[]
   departureReasons: LookupItem[]
-  matchStatus: LookupItemWithColor[]
+  matchStatus: LookupItem[]
   responsibilities: LookupItem[]
 }
 
-export function useLookups() {
-  const supabase = createClient()
-  const [lookups, setLookups] = useState<Lookups>({
-    countries: [],
-    cities: [],
-    sources: [],
-    nationalities: [],
-    services: [],
-    categories: [],
-    currencies: [],
-    availability: [],
-    legalStatus: [],
-    workTypes: [],
-    religions: [],
-    languages: [],
-    accounts: [],
-    requestStages: [],
-    matchStages: [],
-    departureReasons: [],
-    matchStatus: [],
-    responsibilities: []
-  })
+// lookups.type → key used by the pages
+const TYPE_KEYS: Record<string, keyof Lookups> = {
+  countries: 'countries',
+  cities: 'cities',
+  sources: 'sources',
+  nationalities: 'nationalities',
+  services: 'services',
+  categories: 'categories',
+  currencies: 'currencies',
+  availability: 'availability',
+  legal_status: 'legalStatus',
+  work_types: 'workTypes',
+  religions: 'religions',
+  languages: 'languages',
+  accounts: 'accounts',
+  request_stages: 'requestStages',
+  match_stages: 'matchStages',
+  departure_reasons: 'departureReasons',
+  match_status: 'matchStatus',
+  responsibilities: 'responsibilities',
+}
+
+const empty = (): Lookups => ({
+  countries: [], cities: [], sources: [], nationalities: [], services: [], categories: [], currencies: [],
+  availability: [], legalStatus: [], workTypes: [], religions: [], languages: [], accounts: [],
+  requestStages: [], matchStages: [], departureReasons: [], matchStatus: [], responsibilities: [],
+})
+
+/** Cities of a country (by its stored Turkish name), plus country-less ones such as "Diğer". No country → all cities. */
+export function citiesFor(lookups: Pick<Lookups, 'countries' | 'cities'>, countryName: string | null | undefined) {
+  const country = lookups.countries.find(c => c.name === countryName)
+  if (!country) return lookups.cities
+  return lookups.cities.filter(c => c.parent_id == null || c.parent_id === country.id)
+}
+
+export async function fetchLookupRows(): Promise<LookupRow[]> {
+  const { data } = await createClient()
+    .from('lookups')
+    .select('id, type, name, name_en, parent_id, color, code, symbol, active, sort_order')
+    .order('sort_order')
+    .order('name')
+  return (data ?? []) as LookupRow[]
+}
+
+function useLookupsState() {
+  const [rows, setRows] = useState<LookupRow[]>([])
   const [loading, setLoading] = useState(true)
 
+  const reload = useCallback(async () => { setRows(await fetchLookupRows()); setLoading(false) }, [])
+
   useEffect(() => {
-    const fetchLookups = async () => {
-      const [
-        { data: countries },
-        { data: cities },
-        { data: sources },
-        { data: nationalities },
-        { data: services },
-        { data: categories },
-        { data: currencies },
-        { data: availability },
-        { data: legalStatus },
-        { data: workTypes },
-        { data: religions },
-        { data: languages },
-        { data: accounts },
-        { data: requestStages },
-        { data: matchStages },
-        { data: departureReasons },
-        { data: matchStatus },
-        { data: responsibilities },
-      ] = await Promise.all([
-        supabase.from('lookup_countries').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_cities').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_sources').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_nationalities').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_services').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_categories').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_currencies').select('id, code, name, symbol').eq('active', true).order('sort_order'),
-        supabase.from('lookup_availability').select('id, name, color, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_legal_status').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_work_types').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_religions').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_languages').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_accounts').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_request_stages').select('id, name, name_en, color').eq('active', true).order('sort_order'),
-        supabase.from('lookup_match_stages').select('id, name, name_en, color').eq('active', true).order('sort_order'),
-        supabase.from('lookup_departure_reasons').select('id, name, name_en').eq('active', true).order('sort_order'),
-        supabase.from('lookup_match_status').select('id, name, name_en, color').eq('active', true).order('sort_order'),
-        supabase.from('lookup_responsibilities').select('id, name, name_en').eq('active', true).order('sort_order'),
-      ])
-
-      setLookups({
-        countries: countries ?? [],
-        cities: cities ?? [],
-        sources: sources ?? [],
-        nationalities: nationalities ?? [],
-        services: services ?? [],
-        categories: categories ?? [],
-        currencies: currencies ?? [],
-        availability: availability ?? [],
-        legalStatus: legalStatus ?? [],
-        workTypes: workTypes ?? [],
-        religions: religions ?? [],
-        languages: languages ?? [],
-        accounts: accounts ?? [],
-        requestStages: requestStages ?? [],
-        matchStages: matchStages ?? [],
-        departureReasons: departureReasons ?? [],
-        matchStatus: matchStatus ?? [],
-        responsibilities: responsibilities ?? [],
-      })
+    let alive = true
+    fetchLookupRows().then(r => {
+      if (!alive) return
+      setRows(r)
       setLoading(false)
-    }
-
-    fetchLookups()
+    })
+    return () => { alive = false }
   }, [])
+  const lookups = useMemo(() => {
+    const out = empty()
+    for (const r of rows) {
+      const key = TYPE_KEYS[r.type]
+      if (!key || !r.active) continue
+      if (key === 'currencies') {
+        out.currencies.push({ id: r.id, code: r.code ?? '', name: r.name, symbol: r.symbol ?? '' })
+      } else {
+        (out[key] as LookupItem[]).push({
+          id: r.id, name: r.name, name_en: r.name_en ?? undefined, color: r.color ?? undefined, parent_id: r.parent_id,
+        })
+      }
+    }
+    return out
+  }, [rows])
 
-  return { lookups, loading }
+  /** Cities of a country (by its stored Turkish name), plus country-less ones such as "Diğer". */
+  const citiesOf = useMemo(() => (countryName: string | null | undefined) => citiesFor(lookups, countryName), [lookups])
+
+  /** Colour of a legal status (green / amber / red), or undefined. */
+  const legalColor = useMemo(() => (name: string | null | undefined) =>
+    lookups.legalStatus.find(l => l.name === name)?.color, [lookups])
+
+  return useMemo(() => ({ lookups, loading, citiesOf, legalColor, reload }), [lookups, loading, citiesOf, legalColor, reload])
+}
+
+type LookupsCtx = ReturnType<typeof useLookupsState>
+const LookupsContext = createContext<LookupsCtx | null>(null)
+
+/** Loads all lookups ONCE for the whole dashboard (pages no longer refetch on every navigation). */
+export function LookupsProvider({ children }: { children: ReactNode }) {
+  const value = useLookupsState()
+  return createElement(LookupsContext.Provider, { value }, children)
+}
+
+export function useLookups(): LookupsCtx {
+  const ctx = useContext(LookupsContext)
+  if (!ctx) throw new Error('useLookups must be used inside LookupsProvider')
+  return ctx
 }

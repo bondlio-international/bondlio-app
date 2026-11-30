@@ -1,12 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Users, Building2, Handshake, Link2, Bell, AlertTriangle, Clock, TrendingUp, TrendingDown, FileText } from 'lucide-react'
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { useLang } from '@/lib/LangContext'
+import Link from 'next/link'
 
 export default function DashboardPage() {
   const supabase = createClient()
+  const { canSeeMoney } = useLang()
   const [loading, setLoading] = useState(true)
   const [counts, setCounts] = useState({
     candidates: 0,
@@ -24,13 +26,14 @@ export default function DashboardPage() {
   const [replacements, setReplacements] = useState<any[]>([])
   const [recentMatches, setRecentMatches] = useState<any[]>([])
   const [openRequests, setOpenRequests] = useState<any[]>([])
-  const [availabilityStats, setAvailabilityStats] = useState<Record<string, number>>({})
-  const [nationalityStats, setNationalityStats] = useState<Record<string, number>>({})
-  const [expenseCategoryStats, setExpenseCategoryStats] = useState<Record<string, Record<string, number>>>({})
 
-  useEffect(() => { fetchAll() }, [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { fetchAll() }, [canSeeMoney])
 
+  // Rol yüklenince tekrar çekilir; geç dönen eski isteğin sonucu yenisini ezmesin
+  const fetchSeq = useRef(0)
   const fetchAll = async () => {
+    const seq = ++fetchSeq.current
     setLoading(true)
     const twoDaysLater = new Date()
     twoDaysLater.setDate(twoDaysLater.getDate() + 2)
@@ -47,15 +50,13 @@ export default function DashboardPage() {
       { count: requests_open },
       { count: replacement },
       { count: pending_commission },
-      { data: incomeData },
+      { data: feeData },
+      { data: instData },
       { data: expenseData },
       { data: alertData },
       { data: replacementData },
       { data: matchData },
       { data: requestData },
-      { data: availData },
-      { data: natData },
-      { data: expCatData },
     ] = await Promise.all([
       supabase.from('candidates').select('*', { count: 'exact', head: true }),
       supabase.from('employers').select('*', { count: 'exact', head: true }),
@@ -65,24 +66,26 @@ export default function DashboardPage() {
       supabase.from('requests').select('*', { count: 'exact', head: true }).not('stage', 'in', '("Yerleşti","Anlaşamadılar","Vazgeçti")'),
       supabase.from('matches').select('*', { count: 'exact', head: true }).eq('replacement_requested', true),
       supabase.from('matches').select('*', { count: 'exact', head: true }).or('employer_agent_paid.eq.false,candidate_agent_paid.eq.false').eq('is_active', true),
-      supabase.from('income').select('total_amount, paid_amount, currency'),
+      supabase.from('matches').select('id, bondlio_fee, fee_currency').not('bondlio_fee', 'is', null),
+      // agent için boş döner (RLS)
+      supabase.from('installments').select('match_id, amount, currency, fee_equiv, paid').eq('paid', true),
       supabase.from('expenses').select('amount, currency'),
-      supabase.from('requests').select('id, employers(full_name), alert_date, stage').lte('alert_date', twoDaysStr).gte('alert_date', todayStr).order('alert_date'),
-      supabase.from('matches').select('id, employers(full_name), candidates(full_name)').eq('replacement_requested', true).limit(5),
-      supabase.from('matches').select('id, employers(full_name), candidates(full_name), status, start_date, bondlio_fee, fee_currency').order('created_at', { ascending: false }).limit(5),
-      supabase.from('requests').select('id, employers(full_name), service, stage, desired_start').not('stage', 'in', '("Yerleşti","Anlaşamadılar","Vazgeçti")').order('created_at', { ascending: false }).limit(5),
-      supabase.from('candidates').select('availability'),
-      supabase.from('candidates').select('nationality'),
-      supabase.from('expenses').select('category, amount, currency'),
+      supabase.from('requests').select('id, employer_id, employers(full_name), alert_date, stage').lte('alert_date', twoDaysStr).gte('alert_date', todayStr).order('alert_date'),
+      supabase.from('matches').select('id, employer_id, employers(full_name), candidates(full_name)').eq('replacement_requested', true).limit(5),
+      supabase.from('matches').select('id, employer_id, employers(full_name), candidates(full_name), status, start_date, bondlio_fee, fee_currency').order('created_at', { ascending: false }).limit(5),
+      supabase.from('requests').select('id, employer_id, employers(full_name), service, stage, desired_start').not('stage', 'in', '("Yerleşti","Anlaşamadılar","Vazgeçti")').order('created_at', { ascending: false }).limit(5),
     ])
 
     // Gelir özeti
+    if (seq !== fetchSeq.current) return
+    // Gelir = yerleşmelerdeki ücret (bir kez girilir) ve ödenen taksitler (ücret para biriminde)
     const inc: Record<string, { total: number; paid: number }> = {}
-    incomeData?.forEach(i => {
-      const cur = i.currency || 'USD'
+    if (canSeeMoney) feeData?.forEach(m => {
+      const cur = m.fee_currency || 'USD'
       if (!inc[cur]) inc[cur] = { total: 0, paid: 0 }
-      inc[cur].total += i.total_amount || 0
-      inc[cur].paid += i.paid_amount || 0
+      inc[cur].total += Number(m.bondlio_fee) || 0
+      inc[cur].paid += (instData ?? []).filter(i => i.match_id === m.id)
+        .reduce((sum, i) => sum + Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0)), 0)
     })
 
     // Gider özeti
@@ -109,32 +112,6 @@ export default function DashboardPage() {
     setReplacements(replacementData ?? [])
     setRecentMatches(matchData ?? [])
     setOpenRequests(requestData ?? [])
-    // Availability dağılımı
-    const avail: Record<string, number> = {}
-    availData?.forEach(c => {
-      const a = c.availability || 'Belirtilmemiş'
-      avail[a] = (avail[a] || 0) + 1
-    })
-    setAvailabilityStats(avail)
-
-    // Uyruk dağılımı
-    const nat: Record<string, number> = {}
-    natData?.forEach(c => {
-      const n = c.nationality?.split('/')[0].trim() || 'Belirtilmemiş'
-      nat[n] = (nat[n] || 0) + 1
-    })
-    setNationalityStats(nat)
-
-    // Kategori bazlı gider
-    const expCat: Record<string, Record<string, number>> = {}
-    expCatData?.forEach(e => {
-      const cat = e.category?.split('/')[0].trim() || 'Diğer'
-      const cur = e.currency || 'USD'
-      if (!expCat[cat]) expCat[cat] = {}
-      if (!expCat[cat][cur]) expCat[cat][cur] = 0
-      expCat[cat][cur] += e.amount || 0
-    })
-    setExpenseCategoryStats(expCat)
     setLoading(false)
   }
 
@@ -156,126 +133,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
-
-      {/* İstatistikler */}
-      <div className="grid grid-cols-3 gap-4">
-
-        {/* Aday Durumları — Pie */}
-        <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
-          <div className="px-4 py-3" style={{ borderBottom: '1px solid #ede9e3' }}>
-            <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Aday Durumları</p>
-          </div>
-          <div className="p-4 flex items-center gap-4">
-            <div className="flex-shrink-0">
-              <PieChart width={140} height={140}>
-                <Pie
-                  data={Object.entries(availabilityStats).map(([name, value]) => ({ name: name.split('/')[0].trim(), value }))}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={40}
-                  outerRadius={60}
-                  paddingAngle={3}
-                  dataKey="value">
-                  {Object.keys(availabilityStats).map((_, i) => (
-                    <Cell key={i} fill={['#E8673A', '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'][i % 6]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value, name) => [value, name]}
-                  contentStyle={{ background: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '12px' }}
-                />
-              </PieChart>
-            </div>
-            <div className="flex-1 space-y-1.5">
-              {Object.entries(availabilityStats).sort((a, b) => b[1] - a[1]).map(([status, count], i) => (
-                <div key={status} className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full flex-shrink-0"
-                      style={{ background: ['#E8673A', '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899'][i % 6] }} />
-                    <span className="text-xs" style={{ color: '#4A4A4A' }}>{status.split('/')[0].trim()}</span>
-                  </div>
-                  <span className="text-xs font-medium" style={{ color: '#4A4A4A' }}>{count}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Uyruk Dağılımı — Pie */}
-        <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
-          <div className="px-4 py-3" style={{ borderBottom: '1px solid #ede9e3' }}>
-            <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Uyruk Dağılımı</p>
-          </div>
-          <div className="p-4 flex items-center gap-4">
-            <div className="flex-shrink-0">
-              <PieChart width={140} height={140}>
-                <Pie
-                  data={Object.entries(nationalityStats).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([name, value]) => ({ name: name.split('/')[0].trim(), value }))}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={40}
-                  outerRadius={60}
-                  paddingAngle={3}
-                  dataKey="value">
-                  {Object.keys(nationalityStats).slice(0, 7).map((_, i) => (
-                    <Cell key={i} fill={['#3B82F6', '#10B981', '#F59E0B', '#E8673A', '#8B5CF6', '#EC4899', '#06B6D4'][i % 7]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value, name) => [value, name]}
-                  contentStyle={{ background: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '12px' }}
-                />
-              </PieChart>
-            </div>
-            <div className="flex-1 space-y-1.5">
-              {Object.entries(nationalityStats).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([nat, count], i) => (
-                <div key={nat} className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full flex-shrink-0"
-                      style={{ background: ['#3B82F6', '#10B981', '#F59E0B', '#E8673A', '#8B5CF6', '#EC4899', '#06B6D4'][i % 7] }} />
-                    <span className="text-xs" style={{ color: '#4A4A4A' }}>{nat.split('/')[0].trim()}</span>
-                  </div>
-                  <span className="text-xs font-medium" style={{ color: '#4A4A4A' }}>{count}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Gider Kalemleri — Bar */}
-        <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
-          <div className="px-4 py-3" style={{ borderBottom: '1px solid #ede9e3' }}>
-            <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Gider Kalemleri</p>
-          </div>
-          <div className="p-4">
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart
-                layout="vertical"
-                data={Object.entries(expenseCategoryStats)
-                  .map(([cat, byCur]) => ({
-                    name: cat.split('/')[0].trim(),
-                    ...byCur
-                  }))
-                  .sort((a, b) => {
-                    const aTotal = Object.values(a).filter(v => typeof v === 'number').reduce((s: number, v) => s + (v as number), 0)
-                    const bTotal = Object.values(b).filter(v => typeof v === 'number').reduce((s: number, v) => s + (v as number), 0)
-                    return bTotal - aTotal
-                  })
-                  .slice(0, 7)}
-                margin={{ top: 0, right: 10, left: 0, bottom: 0 }}>
-                <XAxis type="number" tick={{ fontSize: 10, fill: '#9CA3AF' }} />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 10, fill: '#4A4A4A' }} width={80} />
-                <Tooltip
-                  contentStyle={{ background: '#1F2937', border: 'none', borderRadius: '8px', color: '#fff', fontSize: '12px' }}
-                />
-                <Bar dataKey="USD" fill="#EF4444" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="TRY" fill="#F97316" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-      </div>
 
       {/* Üst 4 kart */}
       <div className="grid grid-cols-4 gap-4">
@@ -309,7 +166,7 @@ export default function DashboardPage() {
           { label: 'Açık Talep', value: counts.requests_open, icon: FileText, color: '#6B7280' },
           { label: 'Pasif Eşleşme', value: counts.matches_passive, icon: Clock, color: '#9CA3AF' },
           { label: 'Değişim Talebi', value: counts.replacement, icon: AlertTriangle, color: counts.replacement > 0 ? '#EF4444' : '#9CA3AF' },
-          { label: 'Bekleyen Komisyon', value: counts.pending_commission, icon: Bell, color: counts.pending_commission > 0 ? '#F59E0B' : '#9CA3AF' },
+          ...(canSeeMoney ? [{ label: 'Bekleyen Komisyon', value: counts.pending_commission, icon: Bell, color: counts.pending_commission > 0 ? '#F59E0B' : '#9CA3AF' }] : []),
         ].map(card => {
           const Icon = card.icon
           return (
@@ -351,7 +208,7 @@ export default function DashboardPage() {
               <div key={a.id} className="flex items-center justify-between px-4 py-2.5"
                 style={{ borderBottom: '1px solid #f3f0eb' }}>
                 <div>
-                  <p className="text-sm" style={{ color: '#4A4A4A' }}>{a.employers?.full_name ?? '-'}</p>
+                  <p className="text-sm" style={{ color: '#4A4A4A' }}><Link href={`/dashboard/employers/${a.employer_id}`} className="hover:underline">{a.employers?.full_name ?? '-'}</Link></p>
                   <p className="text-xs" style={{ color: '#9CA3AF' }}>{a.stage}</p>
                 </div>
                 <span className="text-xs font-medium" style={{ color: '#EF4444' }}>
@@ -377,7 +234,7 @@ export default function DashboardPage() {
               <div key={r.id} className="flex items-center justify-between px-4 py-2.5"
                 style={{ borderBottom: '1px solid #f3f0eb' }}>
                 <p className="text-sm" style={{ color: '#4A4A4A' }}>
-                  {r.employers?.full_name ?? '-'} → {r.candidates?.full_name ?? '-'}
+                  <Link href={`/dashboard/employers/${r.employer_id}`} className="hover:underline">{r.employers?.full_name ?? '-'}</Link> → {r.candidates?.full_name ?? '-'}
                 </p>
                 <span className="text-xs px-2 py-0.5 rounded-full"
                   style={{ background: '#FEF2F2', color: '#EF4444' }}>⚠️ Değişim</span>
@@ -386,6 +243,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {canSeeMoney && (<>
         {/* Mali Özet */}
         <div className="space-y-4">
 
@@ -464,6 +322,7 @@ export default function DashboardPage() {
 
 
         </div>
+        </>)}
       </div>
 
       {/* Alt — Son eşleşmeler + Açık talepler */}
@@ -482,11 +341,11 @@ export default function DashboardPage() {
               style={{ borderBottom: i < recentMatches.length - 1 ? '1px solid #f3f0eb' : 'none' }}>
               <div>
                 <p className="text-sm" style={{ color: '#4A4A4A' }}>
-                  {m.employers?.full_name ?? '-'} → {m.candidates?.full_name ?? '-'}
+                  <Link href={`/dashboard/employers/${m.employer_id}`} className="hover:underline">{m.employers?.full_name ?? '-'}</Link> → {m.candidates?.full_name ?? '-'}
                 </p>
                 <p className="text-xs" style={{ color: '#9CA3AF' }}>
                   {m.start_date ? new Date(m.start_date).toLocaleDateString('tr-TR') : '-'}
-                  {m.bondlio_fee ? ` · ${m.bondlio_fee} ${m.fee_currency}` : ''}
+                  {canSeeMoney && m.bondlio_fee ? ` · ${m.bondlio_fee} ${m.fee_currency}` : ''}
                 </p>
               </div>
               {m.status && (
@@ -511,7 +370,7 @@ export default function DashboardPage() {
             <div key={r.id} className="flex items-center justify-between px-4 py-2.5"
               style={{ borderBottom: i < openRequests.length - 1 ? '1px solid #f3f0eb' : 'none' }}>
               <div>
-                <p className="text-sm" style={{ color: '#4A4A4A' }}>{r.employers?.full_name ?? '-'}</p>
+                <p className="text-sm" style={{ color: '#4A4A4A' }}><Link href={`/dashboard/employers/${r.employer_id}`} className="hover:underline">{r.employers?.full_name ?? '-'}</Link></p>
                 <p className="text-xs" style={{ color: '#9CA3AF' }}>
                   {r.service?.split('/')[0].trim() ?? '-'}
                   {r.desired_start ? ` · ${new Date(r.desired_start).toLocaleDateString('tr-TR')}` : ''}

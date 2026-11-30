@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useLookups } from '@/lib/useLookups'
+import { useLookups, citiesFor } from '@/lib/useLookups'
 import {
   useReactTable,
   getCoreRowModel,
@@ -22,6 +22,8 @@ import {
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
+import { C, TINT, tx, Tip, LegalDot, StageProgress, CAND_LOST } from '@/components/ui'
+import { askConfirm, notify } from '@/components/Dialogs'
 
 
 type Candidate = {
@@ -38,6 +40,7 @@ type Candidate = {
   rank: number
   blacklist: boolean
   origin_city: string
+  origin_country: string
   current_country: string
   current_city: string
   work_type: string
@@ -62,12 +65,12 @@ type Candidate = {
 }
 
 export default function CandidatesPage() {
-  const { lang } = useLang()
+  const { lang, isAdmin } = useLang()
   const labels = getLabels(lang)
   const L = { ...labels, ...labels.candidates }
 
   const supabase = createClient()
-  const { lookups } = useLookups()
+  const { lookups, legalColor } = useLookups()
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [loading, setLoading] = useState(true)
   const [sorting, setSorting] = useState<SortingState>([])
@@ -91,7 +94,7 @@ export default function CandidatesPage() {
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Bu adayı silmek istediğinizden emin misiniz?')) return
+    if (!await askConfirm('Bu adayı silmek istediğinizden emin misiniz?')) return
     await supabase.from('candidates').delete().eq('id', id)
     fetchCandidates()
   }
@@ -192,41 +195,42 @@ export default function CandidatesPage() {
     },
     {
       accessorKey: 'skills',
-      header: L.features,
+      header: tx(lang, 'Hizmet', 'Service'),
       cell: ({ getValue }) => {
-        const skills = getValue() as string[]
-        if (!skills?.length) return <span className="text-gray-400">-</span>
+        const skills = (getValue() as string[]) ?? []
+        if (!skills.length) return <span style={{ color: C.faint }}>—</span>
+        const names = skills.map(s => showName(s, lookups.services, lang))
         return (
-          <p className="text-xs" style={{ color: '#4A4A4A', maxWidth: '150px', lineHeight: '1.5' }}>
-            {skills.map(s => showName(s, lookups.services, lang)).join(', ')}
-          </p>
+          <Tip label={names.join(', ')} wide>
+            <div className="flex flex-wrap gap-1 max-w-[160px]">
+              {names.slice(0, 2).map(n => (
+                <span key={n} className="px-1.5 py-0.5 rounded-md text-[11px] whitespace-nowrap" style={{ background: TINT.candidates, color: '#0F766E' }}>{n}</span>
+              ))}
+              {names.length > 2 && <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold" style={{ background: C.bg, color: C.muted }}>+{names.length - 2}</span>}
+            </div>
+          </Tip>
         )
       },
     },
     {
       accessorKey: 'legal_status',
       header: L.legal,
-      cell: ({ getValue }) => (
-        <span className="text-xs" style={{ color: '#4A4A4A' }}>
-          {showName(String(getValue() ?? ''), lookups.legalStatus, lang) || '-'}
-        </span>
-      ),
+      cell: ({ getValue }) => {
+        const v = String(getValue() ?? '')
+        if (!v) return <span style={{ color: C.faint }}>—</span>
+        return (
+          <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap" style={{ color: C.text }}>
+            <LegalDot color={legalColor(v)} label={showName(v, lookups.legalStatus, lang)} />
+            {showName(v, lookups.legalStatus, lang)}
+          </span>
+        )
+      },
       filterFn: 'equals',
     },
     {
       accessorKey: 'availability',
       header: L.status,
-      cell: ({ row }) => {
-        const val = row.original.availability ?? ''
-        const found = lookups.availability.find(a => a.name === val)
-        const color = found?.color ?? '#6B7280'
-        return val ? (
-          <span className="px-2 py-1 rounded-full text-xs font-medium text-white"
-            style={{ background: color }}>
-            {showName(val, lookups.availability, lang)}
-          </span>
-        ) : <span className="text-gray-400">-</span>
-      },
+      cell: ({ row }) => <StageProgress stages={lookups.availability} current={row.original.availability} lost={CAND_LOST} lang={lang} compact />,
       filterFn: 'equals',
     },
     {
@@ -320,18 +324,20 @@ export default function CandidatesPage() {
           </button>
 
           {/* Sil */}
-          <button
-            onClick={() => handleDelete(row.original.id)}
-            className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"
-            title="Sil">
-            <Trash2 size={15} color="#EF4444" />
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => handleDelete(row.original.id)}
+              className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"
+              title="Sil">
+              <Trash2 size={15} color="#EF4444" />
+            </button>
+          )}
 
         </div>
       ),
     },
 
-  ], [lookups, lang])
+  ], [lookups, lang, isAdmin, legalColor])
 
   const table = useReactTable({
     data: candidates,
@@ -353,20 +359,17 @@ export default function CandidatesPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-bold" style={{ color: '#4A4A4A' }}>{L.title}</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{candidates.length} {L.subtitle}</p>
-        </div>
+
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
+          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({candidates.length})</span>
+        </h2>
         <button
           onClick={() => { setEditingCandidate(null); setShowModal(true) }}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          className="order-last ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
           style={{ background: '#E8673A' }}>
           <Plus size={16} /> {L.addNew}
         </button>
-      </div>
-
-      <div className="bg-white rounded-2xl p-4 mb-4 flex flex-wrap gap-3" style={{ border: '1px solid #ede9e3' }}>
         <div className="relative flex-1 min-w-48">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
@@ -551,6 +554,7 @@ function CandidateModal({ candidate, lookups, onClose, onSave }: {
     availability: candidate?.availability ?? '',
     skills: candidate?.skills ?? [],
     work_type: candidate?.work_type ?? '',
+    origin_country: candidate?.origin_country ?? '',
     origin_city: candidate?.origin_city ?? '',
     current_country: candidate?.current_country ?? '',
     current_city: candidate?.current_city ?? '',
@@ -576,6 +580,13 @@ function CandidateModal({ candidate, lookups, onClose, onSave }: {
   })
   const [saving, setSaving] = useState(false)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
+  // Ülke değişince, o ülkeye ait olmayan şehri temizle
+  const setCountry = (countryField: 'origin_country' | 'current_country', cityField: 'origin_city' | 'current_city', value: string) =>
+    setForm(f => ({
+      ...f,
+      [countryField]: value,
+      [cityField]: citiesFor(lookups, value).some(c => c.name === f[cityField]) ? f[cityField] : '',
+    }))
 
   const toggleArray = (field: 'skills' | 'languages', value: string) => {
     setForm(f => ({
@@ -587,7 +598,7 @@ function CandidateModal({ candidate, lookups, onClose, onSave }: {
   }
 
   const handleSave = async () => {
-    if (!form.full_name) return alert('Ad Soyad zorunludur.')
+    if (!form.full_name) return notify('Ad Soyad zorunludur.')
     setSaving(true)
     const payload = {
       ...form,
@@ -595,13 +606,20 @@ function CandidateModal({ candidate, lookups, onClose, onSave }: {
       num_children: Number(form.num_children),
       available_from: form.available_from || null,
       birth_date: form.birth_date || null,
+      origin_country: form.origin_country || null,
+      origin_city: form.origin_city || null,
+      current_country: form.current_country || null,
+      current_city: form.current_city || null,
+      legal_status: form.legal_status || null,
+      religion: form.religion || null,
+      work_type: form.work_type || null,
     }
     if (candidate) {
       const { error } = await supabase.from('candidates').update(payload).eq('id', candidate.id)
-      if (error) { alert('Hata: ' + error.message); setSaving(false); return }
+      if (error) { notify('Hata: ' + error.message); setSaving(false); return }
     } else {
       const { data, error } = await supabase.from('candidates').insert(payload).select().single()
-      if (error) { alert('Hata: ' + error.message); setSaving(false); return }
+      if (error) { notify('Hata: ' + error.message); setSaving(false); return }
 
       // Yeni aday → Drive klasörü oluştur
       if (data) {
@@ -688,10 +706,26 @@ function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.originCity}</label>
-                  <input value={form.origin_city} onChange={e => set('origin_city', e.target.value)}
+                  <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Home Country' : 'Memleket Ülkesi'}</label>
+                  <select value={form.origin_country} onChange={e => setCountry('origin_country', 'origin_city', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    <option value="">{labels.select}</option>
+                    {lookups.countries.map(c => (
+                      <option key={c.id} value={c.name}>{lang === 'en' ? (c.name_en || c.name) : c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.originCity}</label>
+                  <select value={form.origin_city} onChange={e => set('origin_city', e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    <option value="">{labels.select}</option>
+                    {citiesFor(lookups, form.origin_country).map(c => (
+                      <option key={c.id} value={c.name}>{lang === 'en' ? (c.name_en || c.name) : c.name}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.legalStatus}</label>
@@ -706,7 +740,7 @@ function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCountry}</label>
-                  <select value={form.current_country} onChange={e => set('current_country', e.target.value)}
+                  <select value={form.current_country} onChange={e => setCountry('current_country', 'current_city', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
                     <option value="">{labels.select}</option>
@@ -721,7 +755,7 @@ function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
                     <option value="">{L.select}</option>
-                    {lookups.cities?.map(c => (
+                    {citiesFor(lookups, form.current_country).map(c => (
                       <option key={c.id} value={c.name}>
                         {lang === 'en' ? (c.name_en || c.name) : c.name}
                       </option>

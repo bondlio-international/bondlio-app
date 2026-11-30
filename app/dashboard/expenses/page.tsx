@@ -20,6 +20,7 @@ import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, Info, X
 } from 'lucide-react'
+import { askConfirm, notify } from '@/components/Dialogs'
 
 type Expense = {
   id: number
@@ -38,7 +39,7 @@ type Expense = {
 export default function ExpensesPage() {
   const supabase = createClient()
   const { lookups } = useLookups()
-  const { lang } = useLang()
+  const { lang, isAdmin } = useLang()
   const labels = getLabels(lang)
   const L = { ...labels, ...labels.expenses }
 
@@ -66,7 +67,7 @@ export default function ExpensesPage() {
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm(L.deleteConfirm)) return
+    if (!await askConfirm(L.deleteConfirm)) return
     await supabase.from('expenses').delete().eq('id', id)
     fetchAll()
   }
@@ -155,15 +156,17 @@ export default function ExpensesPage() {
             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
             <Pencil size={15} color="#6B7280" />
           </button>
-          <button
-            onClick={() => handleDelete(row.original.id)}
-            className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
-            <Trash2 size={15} color="#EF4444" />
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => handleDelete(row.original.id)}
+              className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
+              <Trash2 size={15} color="#EF4444" />
+            </button>
+          )}
         </div>
       ),
     },
-  ], [lookups, lang])
+  ], [lookups, lang, isAdmin])
 
   const table = useReactTable({
     data: expenses,
@@ -191,18 +194,6 @@ export default function ExpensesPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-bold" style={{ color: '#4A4A4A' }}>{L.title}</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{expenses.length} {L.recordCount}</p>
-        </div>
-        <button
-          onClick={() => { setEditingExpense(null); setShowModal(true) }}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
-          style={{ background: '#E8673A' }}>
-          <Plus size={16} /> {L.newExpense}
-        </button>
-      </div>
 
       <div className="bg-white rounded-2xl p-4 mb-4" style={{ border: '1px solid #ede9e3' }}>
         <div className="flex flex-wrap gap-6">
@@ -217,7 +208,16 @@ export default function ExpensesPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-4 mb-4 flex flex-wrap gap-3" style={{ border: '1px solid #ede9e3' }}>
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
+          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({expenses.length})</span>
+        </h2>
+        <button
+          onClick={() => { setEditingExpense(null); setShowModal(true) }}
+          className="order-last ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          style={{ background: '#E8673A' }}>
+          <Plus size={16} /> {L.newExpense}
+        </button>
         <div className="relative flex-1 min-w-48">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
@@ -385,10 +385,10 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
     }
     if (expense) {
       const { error } = await supabase.from('expenses').update(payload).eq('id', expense.id)
-      if (error) { alert(L.errorPrefix + error.message); setSaving(false); return }
+      if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
     } else {
       const { error } = await supabase.from('expenses').insert(payload)
-      if (error) { alert(L.errorPrefix + error.message); setSaving(false); return }
+      if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
     }
     setSaving(false)
     onSave()

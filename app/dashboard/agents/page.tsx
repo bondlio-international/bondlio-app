@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useLookups } from '@/lib/useLookups'
+import { useLookups, citiesFor } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import {
@@ -19,6 +19,7 @@ import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, Info, X, Star
 } from 'lucide-react'
+import { askConfirm, notify } from '@/components/Dialogs'
 
 type Agent = {
   id: number
@@ -37,7 +38,7 @@ type Agent = {
 export default function AgentsPage() {
   const supabase = createClient()
   const { lookups } = useLookups()
-  const { lang } = useLang()
+  const { lang, isAdmin } = useLang()
   const labels = getLabels(lang)
   const L = { ...labels, ...labels.agents }
 
@@ -58,7 +59,7 @@ export default function AgentsPage() {
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm(L.deleteConfirm)) return
+    if (!await askConfirm(L.deleteConfirm)) return
     await supabase.from('agents').delete().eq('id', id)
     fetchAgents()
   }
@@ -161,15 +162,17 @@ export default function AgentsPage() {
             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
             <Pencil size={15} color="#6B7280" />
           </button>
-          <button
-            onClick={() => handleDelete(row.original.id)}
-            className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
-            <Trash2 size={15} color="#EF4444" />
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => handleDelete(row.original.id)}
+              className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
+              <Trash2 size={15} color="#EF4444" />
+            </button>
+          )}
         </div>
       ),
     },
-  ], [lookups, lang])
+  ], [lookups, lang, isAdmin])
 
   const table = useReactTable({
     data: agents,
@@ -186,21 +189,18 @@ export default function AgentsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-bold" style={{ color: '#4A4A4A' }}>{L.title}</h2>
-          <p className="text-sm text-gray-500 mt-0.5">{agents.length} {L.recordCount}</p>
-        </div>
+
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
+          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({agents.length})</span>
+        </h2>
         <button
           onClick={() => { setEditingAgent(null); setShowModal(true) }}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          className="order-last ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
           style={{ background: '#E8673A' }}>
           <Plus size={16} /> {L.newAgent}
         </button>
-      </div>
-
-      <div className="bg-white rounded-2xl p-4 mb-4" style={{ border: '1px solid #ede9e3' }}>
-        <div className="relative">
+        <div className="relative flex-1 min-w-48">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             value={globalFilter}
@@ -335,15 +335,19 @@ function AgentModal({ agent, lookups, lang, onClose, onSave }: {
   const [saving, setSaving] = useState(false)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
 
+  // Ülke değişince, o ülkeye ait olmayan şehri temizle
+  const setCountry = (value: string) =>
+    setForm(f => ({ ...f, country: value, city: citiesFor(lookups, value).some(c => c.name === f.city) ? f.city : '' }))
+
   const handleSave = async () => {
-    if (!form.full_name) return alert(L.nameRequired)
+    if (!form.full_name) return notify(L.nameRequired)
     setSaving(true)
     if (agent) {
       const { error } = await supabase.from('agents').update(form).eq('id', agent.id)
-      if (error) { alert(L.errorPrefix + error.message); setSaving(false); return }
+      if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
     } else {
       const { error } = await supabase.from('agents').insert(form)
-      if (error) { alert(L.errorPrefix + error.message); setSaving(false); return }
+      if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
     }
     setSaving(false)
     onSave()
@@ -404,7 +408,7 @@ function AgentModal({ agent, lookups, lang, onClose, onSave }: {
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.country}</label>
-              <select value={form.country} onChange={e => set('country', e.target.value)}
+              <select value={form.country} onChange={e => setCountry(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
                 <option value="">{L.select}</option>
@@ -417,9 +421,14 @@ function AgentModal({ agent, lookups, lang, onClose, onSave }: {
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.city}</label>
-              <input value={form.city} onChange={e => set('city', e.target.value)}
+              <select value={form.city} onChange={e => set('city', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                <option value="">{lang === 'en' ? 'Select' : 'Seçiniz'}</option>
+                {citiesFor(lookups, form.country).map(c => (
+                  <option key={c.id} value={c.name}>{showName(c.name, lookups.cities, lang)}</option>
+                ))}
+              </select>
             </div>
           </div>
 

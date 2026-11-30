@@ -1,0 +1,264 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useParams, useRouter } from 'next/navigation'
+import {
+  ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
+  UserCheck, Wallet, StickyNote, MessageCircle, Plus,
+} from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { useLookups } from '@/lib/useLookups'
+import { useLang } from '@/lib/LangContext'
+import { showName } from '@/lib/i18n'
+import { EmployerModal, type Employer } from '@/components/EmployerForm'
+import { JobForm, type JobRow } from '@/components/JobForm'
+import { JobCard, Installments, placementMoney, type FunnelRow, type Placement, type Installment, type AgentLite } from '@/components/JobCard'
+import { MATCH_CANDIDATE_COLUMNS, type MatchCandidate } from '@/lib/matching'
+import { C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, fmtMoney, ageFrom, isOpenRequest } from '@/components/ui'
+
+export default function EmployerCardPage() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const supabase = createClient()
+  const { lookups, legalColor } = useLookups()
+  const { lang, canSeeMoney } = useLang()
+
+  const [emp, setEmp] = useState<Employer | null>(null)
+  const [jobs, setJobs] = useState<JobRow[]>([])
+  const [funnel, setFunnel] = useState<FunnelRow[]>([])
+  const [placements, setPlacements] = useState<Placement[]>([])
+  const [installments, setInstallments] = useState<Installment[]>([])
+  const [candidates, setCandidates] = useState<Map<number, MatchCandidate>>(new Map())
+  const [placedIds, setPlacedIds] = useState<Set<number>>(new Set())
+  const [agents, setAgents] = useState<AgentLite[]>([])
+  const [loading, setLoading] = useState(true)
+  const [editing, setEditing] = useState(false)
+  const [jobForm, setJobForm] = useState<JobRow | 'new' | null>(null)
+  const [tab, setTab] = useState<'jobs' | 'payments' | 'notes'>('jobs')
+
+  const load = useCallback(async () => {
+    const empId = Number(id)
+    const [{ data: e }, { data: j }, { data: m }, { data: c }, { data: act }, { data: a }] = await Promise.all([
+      supabase.from('employers').select('*').eq('id', empId).single(),
+      supabase.from('requests').select('*').eq('employer_id', empId).order('created_at', { ascending: true }),
+      supabase.from('matches').select('*').eq('employer_id', empId),
+      supabase.from('candidates').select(MATCH_CANDIDATE_COLUMNS).order('full_name'),
+      supabase.from('matches').select('candidate_id').eq('is_active', true),
+      supabase.from('agents').select('id, full_name, default_rate').order('full_name'),
+    ])
+    const jobIds = (j ?? []).map(x => x.id)
+    const matchIds = (m ?? []).map(x => x.id)
+    const [{ data: f }, { data: inst }] = await Promise.all([
+      jobIds.length ? supabase.from('request_candidates').select('*').in('request_id', jobIds).order('created_at') : Promise.resolve({ data: [] }),
+      // agent rolü için boş döner (RLS)
+      matchIds.length ? supabase.from('installments').select('*').in('match_id', matchIds).order('seq') : Promise.resolve({ data: [] }),
+    ])
+    setEmp(e as Employer | null)
+    setJobs((j ?? []) as JobRow[])
+    setPlacements((m ?? []) as Placement[])
+    setFunnel((f ?? []) as FunnelRow[])
+    setInstallments((inst ?? []) as Installment[])
+    setCandidates(new Map(((c ?? []) as unknown as MatchCandidate[]).map(x => [x.id, x])))
+    setPlacedIds(new Set((act ?? []).map(x => x.candidate_id).filter(Boolean) as number[]))
+    setAgents((a ?? []) as AgentLite[])
+    setLoading(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load() }, [load])
+
+  // En yeni iş üstte; numara açılış sırasına göre (İş 1, İş 2 …)
+  const ordered = useMemo(() => jobs.map((j, i) => ({ j, n: i + 1 })).reverse(), [jobs])
+  const openJobs = jobs.filter(isOpenRequest).length
+  const activePlacements = placements.filter(p => p.is_active).length
+
+  // Para birimi bazında: ücret / tahsil / kalan
+  const money = useMemo(() => {
+    const by = new Map<string, { fee: number; paid: number }>()
+    for (const p of placements) {
+      if (!p.bondlio_fee) continue
+      const cur = p.fee_currency ?? 'USD'
+      const paid = installments.filter(i => i.match_id === p.id && i.paid)
+        .reduce((s, i) => s + Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0)), 0)
+      const g = by.get(cur) ?? { fee: 0, paid: 0 }
+      g.fee += Number(p.bondlio_fee); g.paid += paid
+      by.set(cur, g)
+    }
+    return [...by.entries()]
+  }, [placements, installments])
+
+  if (loading) return <div className="p-12 text-center text-gray-400">{tx(lang, 'Yükleniyor...', 'Loading...')}</div>
+  if (!emp) return (
+    <div className="p-12 text-center text-gray-400">
+      {tx(lang, 'İşveren bulunamadı.', 'Employer not found.')} <Link href="/dashboard/employers" className="underline">{tx(lang, 'Listeye dön', 'Back to list')}</Link>
+    </div>
+  )
+
+  const age = ageFrom(emp.birth_date)
+  const waPhone = emp.phone?.replace(/[^\d]/g, '')
+
+  return (
+    <div className="space-y-3">
+      {/* ---------- Kimlik ---------- */}
+      <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${emp.blacklist ? '#FCA5A5' : C.border}` }}>
+        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: emp.blacklist ? '#fff1f1' : TINT.employers }}>
+          <button onClick={() => router.push('/dashboard/employers')} className="p-1 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
+            <ArrowLeft size={18} color={C.text} />
+          </button>
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
+            style={{ background: emp.blacklist ? C.red : C.brand }}>
+            {emp.full_name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}
+          </div>
+          <div className="flex-1 min-w-[220px]">
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold" style={{ color: C.text }}>{emp.full_name}</h2>
+              <BlacklistMark on={emp.blacklist} lang={lang} size={16} />
+              {emp.blacklist && <Pill color={C.red} solid>{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</Pill>}
+              <Stars value={emp.rank} size={12} />
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
+              {emp.phone && <a href={`tel:${emp.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color={C.brand} /> {emp.phone}</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp</a>}
+              {emp.email && <a href={`mailto:${emp.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {emp.email}</a>}
+              <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
+                {[showName(emp.city, lookups.cities, lang), emp.district, showName(emp.country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}
+              </span>
+              <span className="inline-flex items-center gap-1"><Baby size={12} color={emp.num_kids ? '#EC4899' : C.faint} /> {emp.num_kids ?? 0}{emp.kids_ages ? ` (${emp.kids_ages})` : ''}</span>
+              <Tip label={emp.private_room ? tx(lang, 'Özel oda var', 'Private room') : tx(lang, 'Özel oda yok', 'No private room')}>
+                <DoorClosed size={12} color={emp.private_room ? '#0EA5E9' : C.faint} />
+              </Tip>
+              <span className="inline-flex items-center gap-1" style={{ color: C.muted }}><Megaphone size={12} /> {showName(emp.source, lookups.sources, lang)}</span>
+              {age != null && age >= 18 && <span style={{ color: C.muted }}>{age} {tx(lang, 'yaş', 'yo')}</span>}
+            </div>
+          </div>
+          <button onClick={() => setEditing(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium bg-white hover:opacity-90"
+            style={{ border: `1px solid ${C.border}`, color: C.text }}>
+            <Pencil size={13} /> {tx(lang, 'Düzenle', 'Edit')}
+          </button>
+        </div>
+
+        {/* Özet rozetler + para */}
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: `1px solid ${C.border}` }}>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.requests, color: '#0E7490' }}>
+            <ClipboardList size={13} /> {openJobs} <span className="font-normal">{tx(lang, 'açık iş', 'open jobs')}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: '#ecfdf5', color: C.green }}>
+            <UserCheck size={13} /> {activePlacements} <span className="font-normal">{tx(lang, 'çalışan', 'working')}</span>
+          </span>
+          {canSeeMoney && money.map(([cur, g]) => (
+            <Tip key={cur} label={`${tx(lang, 'Ücret', 'Fee')} ${fmtMoney(g.fee, cur)} · ${tx(lang, 'Tahsil', 'Collected')} ${fmtMoney(g.paid, cur)}`}>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
+                style={{ background: g.fee - g.paid > 0 ? '#fff7ed' : '#ecfdf5', color: g.fee - g.paid > 0 ? '#C2410C' : C.green }}>
+                <Wallet size={13} /> {g.fee - g.paid > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(g.fee - g.paid, cur)}` : `${fmtMoney(g.fee, cur)} ✓`}
+              </span>
+            </Tip>
+          ))}
+          <span className="flex-1" />
+          <span className="inline-flex items-center gap-1 text-xs" style={{ color: C.muted }}>
+            <CalendarClock size={12} /> {tx(lang, 'Kayıt', 'Since')} {fmtDate(emp.created_at)}
+          </span>
+        </div>
+      </div>
+
+      {/* ---------- Sekmeler ---------- */}
+      <div className="flex flex-wrap items-center gap-1 bg-white rounded-2xl p-1.5" style={{ border: `1px solid ${C.border}` }}>
+        {([
+          { key: 'jobs', label: tx(lang, 'İşler', 'Jobs'), icon: ClipboardList, count: jobs.length },
+          ...(canSeeMoney ? [{ key: 'payments', label: tx(lang, 'Ödemeler', 'Payments'), icon: Wallet, count: placements.filter(p => p.bondlio_fee).length }] : []),
+          { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: emp.notes ? 1 : 0 },
+        ] as const).map(t => (
+          <button key={t.key} onClick={() => setTab(t.key as typeof tab)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors"
+            style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+            <t.icon size={14} /> {t.label}
+            {t.count > 0 && <span className="text-[11px] px-1.5 rounded-full" style={{ background: tab === t.key ? 'rgba(255,255,255,0.25)' : '#F3F0EB' }}>{t.count}</span>}
+          </button>
+        ))}
+        <span className="flex-1" />
+        {tab === 'jobs' && (
+          <button onClick={() => setJobForm('new')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-white hover:opacity-90" style={{ background: C.brand }}>
+            <Plus size={14} /> {tx(lang, 'Yeni iş', 'New job')}
+          </button>
+        )}
+      </div>
+
+      {/* ---------- Ödemeler ---------- */}
+      {tab === 'payments' && canSeeMoney && (
+        placements.length === 0
+          ? <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Henüz yerleşme yok.', 'No placements yet.')}</p></Card>
+          : placements.slice().sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '')).map(p => {
+            const inst = installments.filter(i => i.match_id === p.id)
+            const mny = placementMoney(p, inst)
+            const job = jobs.find(j => j.id === p.request_id)
+            return (
+              <div key={p.id} className="bg-white rounded-2xl p-3" style={{ border: `1px solid ${C.border}` }}>
+                <p className="text-sm font-semibold flex flex-wrap items-center gap-2" style={{ color: C.text }}>
+                  <UserCheck size={15} color={p.is_active ? C.green : C.muted} />
+                  {candidates.get(p.candidate_id ?? -1)?.full_name ?? '—'}
+                  <span className="text-xs font-normal" style={{ color: C.muted }}>
+                    {job ? `${tx(lang, 'İş', 'Job')} ${jobs.indexOf(job) + 1} · ` : ''}{showName(p.service_type ?? '', lookups.services, lang)} · {fmtDate(p.start_date) || '—'}
+                  </span>
+                </p>
+                <Installments placement={p} installments={inst} fee={mny.fee} feeCur={mny.feeCur} remaining={mny.remaining} planned={mny.planned}
+                  lang={lang} accounts={lookups.accounts} currencies={lookups.currencies}
+                  onEditFee={() => { setTab('jobs') }} onChanged={load} />
+              </div>
+            )
+          })
+      )}
+
+      {/* ---------- İşler ---------- */}
+      {tab === 'jobs' && jobs.length === 0 && (
+        <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Bu işverenin henüz işi yok. "Yeni iş" ile ihtiyacını girin; sistem uygun adayları önerir.', 'No jobs yet. Add one and the system will suggest applicants.')}</p></Card>
+      )}
+
+      {tab === 'jobs' && ordered.map(({ j, n }) => {
+        const placement = placements.find(p => p.request_id === j.id) ?? null
+        return (
+          <JobCard
+            key={j.id}
+            job={j}
+            index={n}
+            funnel={funnel.filter(f => f.request_id === j.id)}
+            placement={placement}
+            installments={placement ? installments.filter(i => i.match_id === placement.id) : []}
+            candidates={candidates}
+            placedIds={placedIds}
+            agents={agents}
+            lookups={lookups}
+            legalColor={legalColor}
+            lang={lang}
+            canSeeMoney={canSeeMoney}
+            onEdit={() => setJobForm(j)}
+            onChanged={load}
+          />
+        )
+      })}
+
+      {/* ---------- Notlar ---------- */}
+      {tab === 'notes' && <Card title={tx(lang, 'Notlar', 'Notes')} icon={<StickyNote size={15} color={C.amber} />}
+        action={<button className="text-xs" style={{ color: C.brand }} onClick={() => setEditing(true)}>{tx(lang, 'Düzenle', 'Edit')}</button>}>
+        <p className="px-4 py-3 text-sm whitespace-pre-wrap" style={{ color: emp.notes ? C.text : C.muted }}>{emp.notes || tx(lang, 'Not yok.', 'No notes.')}</p>
+      </Card>}
+
+      {editing && (
+        <EmployerModal employer={emp} lookups={lookups} onClose={() => setEditing(false)} onSave={() => { setEditing(false); load() }} />
+      )}
+      {jobForm && (
+        <JobForm
+          request={jobForm === 'new' ? null : jobForm}
+          employerId={emp.id}
+          agents={agents}
+          lookups={lookups}
+          lang={lang}
+          onClose={() => setJobForm(null)}
+          onSave={() => { setJobForm(null); load() }}
+        />
+      )}
+    </div>
+  )
+}

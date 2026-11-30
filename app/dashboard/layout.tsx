@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -9,65 +9,67 @@ import {
   Building2,
   Users,
   Handshake,
-  ClipboardList,
-  Link2,
-  TrendingUp,
   TrendingDown,
-  List,
+  Megaphone,
+  Wallet,
   LogOut,
   Menu,
   Settings,
   X,
 } from 'lucide-react'
 import { LangProvider } from '@/lib/LangContext'
+import { LookupsProvider } from '@/lib/useLookups'
+import { DialogHost } from '@/components/Dialogs'
 import { useLang } from '@/lib/LangContext'
 
 
-const menuItems = [
-  { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'DashBoard', icon: LayoutDashboard },
-  { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2 },
-  { href: '/dashboard/candidates', labelTr: 'Adaylar', labelEn: 'Applicants', icon: Users },
-  { href: '/dashboard/agents', labelTr: 'Aracılar', labelEn: 'Agents', icon: Handshake },
-  { href: '/dashboard/requests', labelTr: 'Talepler', labelEn: 'Requests', icon: ClipboardList },
-  { href: '/dashboard/matches', labelTr: 'Eşleşmeler', labelEn: 'Matches', icon: Link2 },
-  { href: '/dashboard/income', labelTr: 'Gelirler', labelEn: 'Income', icon: TrendingUp },
-  { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown },
-  { href: '/dashboard/reports', labelTr: 'İş İlanları', labelEn: 'Job Offers', icon: List  },
-  { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings },
+type MenuItem = { href: string; labelTr: string; labelEn: string; icon: typeof LayoutDashboard; tint: string }
+
+// Her sayfanın kendi pastel rengi (tablo başlıklarıyla aynı)
+const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
+  { tr: 'Çalışma', en: 'Work', items: [
+    { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: '#fde7dc' },
+  ] },
+  { tr: 'Kişiler', en: 'People', items: [
+    { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2, tint: '#f7ede4' },
+    { href: '/dashboard/candidates', labelTr: 'Adaylar', labelEn: 'Applicants', icon: Users, tint: '#d7f5ee' },
+    { href: '/dashboard/agents', labelTr: 'Aracılar', labelEn: 'Agents', icon: Handshake, tint: '#d9d3f1' },
+  ] },
+  { tr: 'Para', en: 'Money', items: [
+    { href: '/dashboard/collections', labelTr: 'Tahsilat', labelEn: 'Collections', icon: Wallet, tint: '#caf3dd' },
+    { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown, tint: '#ffccd3' },
+  ] },
+  { tr: 'İçerik', en: 'Content', items: [
+    { href: '/dashboard/reports', labelTr: 'İş İlanları', labelEn: 'Job Offers', icon: Megaphone, tint: '#fff3c4' },
+  ] },
+  { tr: 'Ayarlar', en: 'Settings', items: [
+    { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings, tint: '#eceaf0' },
+  ] },
 ]
+
+const ROLE_LABEL: Record<string, { tr: string; en: string; color: string }> = {
+  admin: { tr: 'Admin', en: 'Admin', color: '#E8673A' },
+  staff: { tr: 'Personel', en: 'Staff', color: '#0EA5E9' },
+  agent: { tr: 'Aracı', en: 'Agent', color: '#8B5CF6' },
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <LangProvider>
-      <DashboardInner>{children}</DashboardInner>
+      <LookupsProvider>
+        <DashboardInner>{children}</DashboardInner>
+      </LookupsProvider>
     </LangProvider>
   )
 }
 
 function DashboardInner({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
   const router = useRouter()
   const supabase = createClient()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
-  const { lang, toggleLang, userRole } = useLang()
+  const { lang, toggleLang, userRole, userName, isAdmin, canSeeMoney } = useLang()
 
-  const [userName, setUserName] = useState('')
-
-  useEffect(() => {
-    const fetchUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('full_name')
-          .eq('id', user.id)
-          .single()
-        if (profile) setUserName(profile.full_name)
-      }
-    }
-    fetchUser()
-  }, [])
 
   useEffect(() => {
     const checkMobile = () => {
@@ -89,12 +91,17 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
     if (isMobile) setSidebarOpen(false)
   }
 
-  const visibleMenuItems = menuItems.filter(item => {
-    if (userRole === 'agent') {
-      return !['/dashboard/income', '/dashboard/expenses', '/dashboard/admin'].includes(item.href)
-    }
+  // Para sayfaları sadece admin + personel, Admin sayfası sadece admin
+  const canOpen = (href: string) => {
+    if (!canSeeMoney && ['/dashboard/collections', '/dashboard/expenses'].includes(href)) return false
+    if (!isAdmin && href === '/dashboard/admin') return false
     return true
-  })
+  }
+  const visibleGroups = menuGroups
+    .map(g => ({ ...g, items: g.items.filter(i => canOpen(i.href)) }))
+    .filter(g => g.items.length > 0)
+  const role = ROLE_LABEL[userRole]
+  const initials = (userName || 'B').split(/s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
   return (
     <div className="flex h-screen w-screen overflow-hidden" style={{ background: '#F7F6FB' }}>
@@ -132,39 +139,10 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Menu */}
         <nav className="flex-1 py-4 overflow-y-auto">
-          {visibleMenuItems.map((item) => {
-            const isActive = pathname === item.href
-
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={closeSidebar}
-                className="flex items-center gap-3 px-4 py-2.5 mx-2 rounded-xl mb-0.5 transition-all"
-                style={isActive ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}
-                onMouseEnter={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.background = '#fdf1ec'
-                    e.currentTarget.style.color = '#E8673A'
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isActive) {
-                    e.currentTarget.style.background = 'transparent'
-                    e.currentTarget.style.color = '#4A4A4A'
-                  }
-                }}
-              >
-                <Icon size={18} className="flex-shrink-0" />
-                {sidebarOpen && (
-                  <span className="text-sm font-medium whitespace-nowrap">
-                    {lang === 'tr' ? item.labelTr : item.labelEn}
-                  </span>
-                )}
-              </Link>
-            )
-          })}
+          {/* usePathname() is dynamic on [id] routes, so the menu streams in behind a boundary. */}
+          <Suspense fallback={null}>
+            <NavGroups groups={visibleGroups} sidebarOpen={sidebarOpen} lang={lang} onNavigate={closeSidebar} roleReady={!!userRole} />
+          </Suspense>
         </nav>
 
         {/* Logout */}
@@ -206,9 +184,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
             {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
 
-          <h1 className="font-semibold text-sm flex-1 truncate" style={{ color: '#e78f29' }}>
-            <span style={{ color: '#868686' }}>Bondlio User:</span> {userName || 'Bondlio'}
-          </h1>
+          <div className="flex-1" />
 
           <div className="flex items-center gap-1 p-1 rounded-lg flex-shrink-0"
             style={{ background: '#F7F6FB', border: '1px solid #ede9e3' }}>
@@ -231,13 +207,86 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
               EN
             </button>
           </div>
+
+          {/* Giriş yapan kullanıcı */}
+          <div className="flex items-center gap-2.5 pl-3 ml-1 flex-shrink-0" style={{ borderLeft: '1px solid #ede9e3' }}>
+            <div className="hidden sm:block text-right leading-tight">
+              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{userName || '—'}</p>
+              {role && (
+                <p className="text-[11px] font-semibold" style={{ color: role.color }}>{lang === 'tr' ? role.tr : role.en}</p>
+              )}
+            </div>
+            <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white"
+              style={{ background: role?.color ?? '#9CA3AF' }}>
+              {initials}
+            </div>
+          </div>
         </header>
 
         {/* Content */}
+        <DialogHost lang={lang} />
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-4">
           {children}
         </main>
       </div>
     </div>
+  )
+}
+
+function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
+  groups: { tr: string; en: string; items: MenuItem[] }[]
+  sidebarOpen: boolean
+  lang: string
+  onNavigate: () => void
+  roleReady: boolean
+}) {
+  const pathname = usePathname()
+  const router = useRouter()
+  // Rolün göremediği bir sayfaya adresten girilirse dashboard'a dön (veri zaten RLS ile korunuyor)
+  useEffect(() => {
+    if (!roleReady) return
+    const allowed = new Set(groups.flatMap(g => g.items.map(i => i.href)))
+    const hidden = menuGroups.flatMap(g => g.items.map(i => i.href)).filter(h => h !== '/dashboard' && !allowed.has(h))
+    if (hidden.some(h => pathname.startsWith(h))) router.replace('/dashboard')
+  }, [roleReady, groups, pathname, router])
+  const isActiveHref = (href: string) => href === '/dashboard' ? pathname === href : pathname.startsWith(href)
+  return (
+    <>
+      {groups.map(group => (
+        <div key={group.tr} className="mb-3">
+          {sidebarOpen && (
+            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>
+              {lang === 'tr' ? group.tr : group.en}
+            </p>
+          )}
+          {group.items.map(item => {
+            const isActive = isActiveHref(item.href)
+            const Icon = item.icon
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onNavigate}
+                title={sidebarOpen ? undefined : (lang === 'tr' ? item.labelTr : item.labelEn)}
+                className="flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all"
+                style={isActive ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}
+                onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = item.tint }}
+                onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = 'transparent' }}
+              >
+                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                  style={{ background: isActive ? 'rgba(255,255,255,0.18)' : item.tint }}>
+                  <Icon size={16} />
+                </span>
+                {sidebarOpen && (
+                  <span className="text-sm font-medium whitespace-nowrap">
+                    {lang === 'tr' ? item.labelTr : item.labelEn}
+                  </span>
+                )}
+              </Link>
+            )
+          })}
+        </div>
+      ))}
+    </>
   )
 }

@@ -5,6 +5,9 @@ import { createClient } from '@/lib/supabase/client'
 import { Plus, Trash2, Check, X, Palette, Pencil } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { getLabels } from '@/lib/i18n'
+import { useLookups } from '@/lib/useLookups'
+import { ExchangeRates } from '@/components/ExchangeRates'
+import { askConfirm, notify } from '@/components/Dialogs'
 
 type LookupRow = {
     id: number
@@ -15,13 +18,17 @@ type LookupRow = {
     symbol?: string
     active?: boolean
     sort_order?: number
+    parent_id?: number | null
 }
 
 type TableConfig = {
     key: string
     label: string
     labelEn: string
-    table: string
+    /** lookups.type */
+    type: string
+    /** rows belong to a parent of this type (cities → countries) */
+    parentType?: string
     hasColor?: boolean
     hasCode?: boolean
     hasSymbol?: boolean
@@ -29,28 +36,37 @@ type TableConfig = {
 }
 
 const TABLES: TableConfig[] = [
-    { key: 'countries', label: 'Ülkeler', labelEn: 'Countries', table: 'lookup_countries', hasNameEn: true },
-    { key: 'cities', label: 'Şehirler', labelEn: 'Cities', table: 'lookup_cities', hasNameEn: true },
-    { key: 'nationalities', label: 'Uyruklar', labelEn: 'Nationalities', table: 'lookup_nationalities', hasNameEn: true },
-    { key: 'sources', label: 'Kaynaklar', labelEn: 'Sources', table: 'lookup_sources', hasNameEn: true },
-    { key: 'services', label: 'Hizmetler', labelEn: 'Services', table: 'lookup_services', hasNameEn: true },
-    { key: 'categories', label: 'Kategoriler', labelEn: 'Categories', table: 'lookup_categories', hasNameEn: true },
-    { key: 'currencies', label: 'Para Birimleri', labelEn: 'Currencies', table: 'lookup_currencies', hasCode: true, hasSymbol: true },
-    { key: 'availability', label: 'Müsaitlik', labelEn: 'Availability', table: 'lookup_availability', hasColor: true, hasNameEn: true },
-    { key: 'legal_status', label: 'Yasal Durum', labelEn: 'Legal Status', table: 'lookup_legal_status', hasNameEn: true },
-    { key: 'work_types', label: 'Çalışma Şekli', labelEn: 'Work Types', table: 'lookup_work_types', hasNameEn: true },
-    { key: 'religions', label: 'Dinler', labelEn: 'Religions', table: 'lookup_religions', hasNameEn: true },
-    { key: 'languages', label: 'Diller', labelEn: 'Languages', table: 'lookup_languages', hasNameEn: true },
-    { key: 'accounts', label: 'Hesaplar', labelEn: 'Accounts', table: 'lookup_accounts', hasNameEn: true },
-    { key: 'request_stages', label: 'Talep Aşamaları', labelEn: 'Request Stages', table: 'lookup_request_stages', hasColor: true, hasNameEn: true },
-    { key: 'match_stages', label: 'Eşleşme Aşamaları', labelEn: 'Match Stages', table: 'lookup_match_stages', hasColor: true, hasNameEn: true },
-    { key: 'match_status', label: 'Eşleşme Durumu', labelEn: 'Match Status', table: 'lookup_match_status', hasColor: true, hasNameEn: true },
-    { key: 'departure_reasons', label: 'Ayrılma Sebepleri', labelEn: 'Departure Reasons', table: 'lookup_departure_reasons', hasNameEn: true },
+    { key: 'countries', label: 'Ülkeler', labelEn: 'Countries', type: 'countries', hasNameEn: true },
+    { key: 'cities', label: 'Şehirler', labelEn: 'Cities', type: 'cities', hasNameEn: true, parentType: 'countries' },
+    { key: 'nationalities', label: 'Uyruklar', labelEn: 'Nationalities', type: 'nationalities', hasNameEn: true },
+    { key: 'sources', label: 'Kaynaklar', labelEn: 'Sources', type: 'sources', hasNameEn: true },
+    { key: 'services', label: 'Hizmetler', labelEn: 'Services', type: 'services', hasNameEn: true },
+    { key: 'categories', label: 'Kategoriler', labelEn: 'Categories', type: 'categories', hasNameEn: true },
+    { key: 'currencies', label: 'Para Birimleri', labelEn: 'Currencies', type: 'currencies', hasCode: true, hasSymbol: true },
+    { key: 'availability', label: 'Müsaitlik', labelEn: 'Availability', type: 'availability', hasColor: true, hasNameEn: true },
+    { key: 'legal_status', label: 'Yasal Durum', labelEn: 'Legal Status', type: 'legal_status', hasColor: true, hasNameEn: true },
+    { key: 'work_types', label: 'Çalışma Şekli', labelEn: 'Work Types', type: 'work_types', hasNameEn: true },
+    { key: 'religions', label: 'Dinler', labelEn: 'Religions', type: 'religions', hasNameEn: true },
+    { key: 'languages', label: 'Diller', labelEn: 'Languages', type: 'languages', hasNameEn: true },
+    { key: 'accounts', label: 'Hesaplar', labelEn: 'Accounts', type: 'accounts', hasNameEn: true },
+    { key: 'request_stages', label: 'Talep Aşamaları', labelEn: 'Request Stages', type: 'request_stages', hasColor: true, hasNameEn: true },
+    { key: 'match_stages', label: 'Eşleşme Aşamaları', labelEn: 'Match Stages', type: 'match_stages', hasColor: true, hasNameEn: true },
+    { key: 'match_status', label: 'Eşleşme Durumu', labelEn: 'Match Status', type: 'match_status', hasColor: true, hasNameEn: true },
+    { key: 'responsibilities', label: 'Sorumluluklar', labelEn: 'Responsibilities', type: 'responsibilities', hasNameEn: true },
+    { key: 'departure_reasons', label: 'Ayrılma Sebepleri', labelEn: 'Departure Reasons', type: 'departure_reasons', hasNameEn: true },
+]
+
+// Sol menüdeki gruplar ('rates' = Kurlar sekmesi)
+const GROUPS: { tr: string; en: string; keys: string[] }[] = [
+    { tr: 'Kişi & Konum', en: 'People & Place', keys: ['countries', 'cities', 'nationalities', 'languages', 'religions', 'legal_status'] },
+    { tr: 'İş & Eşleşme', en: 'Jobs & Matching', keys: ['services', 'work_types', 'availability', 'request_stages', 'match_stages', 'match_status', 'departure_reasons', 'sources'] },
+    { tr: 'Para', en: 'Money', keys: ['currencies', 'rates', 'categories', 'accounts'] },
 ]
 
 export default function AdminPage() {
     const supabase = createClient()
     const { lang } = useLang()
+    const { reload: reloadLookups } = useLookups()
     const labels = getLabels(lang)
     const L = { ...labels, ...labels.admin }
     const [activeTab, setActiveTab] = useState(TABLES[0].key)
@@ -60,75 +76,109 @@ export default function AdminPage() {
     const [editForm, setEditForm] = useState<Partial<LookupRow>>({})
     const [newForm, setNewForm] = useState<Partial<LookupRow>>({})
     const [showNew, setShowNew] = useState(false)
+    const [parents, setParents] = useState<LookupRow[]>([])
+    const [counts, setCounts] = useState<Record<string, number>>({})
+
+    const loadCounts = async () => {
+        const { data: all } = await supabase.from('lookups').select('type')
+        const c: Record<string, number> = {}
+        for (const x of all ?? []) c[x.type] = (c[x.type] ?? 0) + 1
+        setCounts(c)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
+    useEffect(() => { loadCounts() }, [])
 
     const activeConfig = TABLES.find(t => t.key === activeTab)!
 
     useEffect(() => {
-        if (!data[activeTab]) fetchTable(activeTab)
+        if (activeTab !== 'rates' && !data[activeTab]) fetchTable(activeTab)
     }, [activeTab])
 
     const fetchTable = async (key: string) => {
         const config = TABLES.find(t => t.key === key)!
         setLoading(l => ({ ...l, [key]: true }))
         const { data: rows } = await supabase
-            .from(config.table)
-            .select('*')
+            .from('lookups')
+            .select('id, name, name_en, color, code, symbol, active, sort_order, parent_id')
+            .eq('type', config.type)
             .order('sort_order', { ascending: true })
+            .order('name', { ascending: true })
         if (rows) setData(d => ({ ...d, [key]: rows }))
+        if (config.parentType) {
+            const { data: p } = await supabase.from('lookups').select('id, name, name_en, sort_order')
+                .eq('type', config.parentType).eq('active', true).order('sort_order').order('name')
+            if (p) setParents(p)
+        }
         setLoading(l => ({ ...l, [key]: false }))
     }
 
     const handleSaveEdit = async (row: LookupRow) => {
-        const { id, ...updateData } = editForm
-        await supabase.from(activeConfig.table).update(updateData).eq('id', row.id)
+        const { name, name_en, color, code, symbol, sort_order, parent_id, active } = editForm
+        const { error } = await supabase.from('lookups').update({ name, name_en, color, code, symbol, sort_order, parent_id: parent_id ?? null, active: active ?? true }).eq('id', row.id)
+        if (error) return notify(error.message)
         setEditingId(null)
         fetchTable(activeTab)
+
+        reloadLookups()
+        loadCounts()
     }
 
     const handleDelete = async (id: number) => {
-        if (!confirm(L.deleteConfirm)) return
-        await supabase.from(activeConfig.table).delete().eq('id', id)
+        if (!await askConfirm(L.deleteConfirm)) return
+        await supabase.from('lookups').delete().eq('id', id)
         fetchTable(activeTab)
+
+        reloadLookups()
+        loadCounts()
     }
 
     const handleAdd = async () => {
-        if (!newForm.name) return alert(L.nameRequired)
+        if (!newForm.name) return notify(L.nameRequired)
         const maxOrder = Math.max(0, ...(data[activeTab] ?? []).map(r => r.sort_order ?? 0))
-        await supabase.from(activeConfig.table).insert({ ...newForm, sort_order: maxOrder + 1, active: true })
+        await supabase.from('lookups').insert({ ...newForm, type: activeConfig.type, sort_order: newForm.sort_order ?? maxOrder + 1, active: true })
         setNewForm({})
         setShowNew(false)
         fetchTable(activeTab)
+
+        reloadLookups()
+        loadCounts()
     }
 
-    const handleToggleActive = async (row: LookupRow) => {
-        await supabase.from(activeConfig.table).update({ active: !row.active }).eq('id', row.id)
-        fetchTable(activeTab)
-    }
 
     const rows = data[activeTab] ?? []
 
     return (
         <div>
-            <div className="mb-6">
-                <h2 className="text-xl font-bold" style={{ color: '#4A4A4A' }}> {L.title}</h2>
-                <p className="text-sm text-gray-500 mt-0.5"> {L.subtitle}</p>
+            <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
+                <h2 className="text-lg font-bold" style={{ color: '#4A4A4A' }}>{L.title}</h2>
+                <span className="text-sm text-gray-400">{L.subtitle}</span>
             </div>
 
-            {/* Tab listesi */}
-            <div className="bg-white rounded-2xl p-2 mb-4 flex flex-wrap gap-1" style={{ border: '1px solid #ede9e3' }}>
-                {TABLES.map(t => (
-                    <button key={t.key} onClick={() => { setActiveTab(t.key); setShowNew(false); setEditingId(null) }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
-                        style={{
-                            background: activeTab === t.key ? '#E8673A' : 'transparent',
-                            color: activeTab === t.key ? '#fff' : '#6B7280',
-                        }}>
-                        {lang === 'en' ? t.labelEn : t.label}
-                    </button>
+            <div className="flex gap-3 items-start">
+            {/* Sol: tablo listesi (SMT gibi) */}
+            <nav className="bg-white rounded-2xl p-2 w-56 flex-shrink-0 sticky top-0" style={{ border: '1px solid #ede9e3' }}>
+                {GROUPS.map(g => (
+                    <div key={g.tr} className="mb-2 last:mb-0">
+                        <p className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{lang === 'en' ? g.en : g.tr}</p>
+                        {g.keys.map(k => {
+                            const t = TABLES.find(x => x.key === k)
+                            const label = k === 'rates' ? (lang === 'en' ? 'Exchange Rates' : 'Kurlar') : (lang === 'en' ? t!.labelEn : t!.label)
+                            const on = activeTab === k
+                            return (
+                                <button key={k} onClick={() => { setActiveTab(k); setShowNew(false); setEditingId(null) }}
+                                    className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm transition-colors"
+                                    style={on ? { background: '#fdf1ec', color: '#E8673A', fontWeight: 600 } : { color: '#4B5563' }}>
+                                    <span className="truncate">{label}</span>
+                                    {k !== 'rates' && <span className="text-xs" style={{ color: '#9CA3AF' }}>{counts[t!.type] ?? ''}</span>}
+                                </button>
+                            )
+                        })}
+                    </div>
                 ))}
-            </div>
+            </nav>
 
-            {/* İçerik */}
+            <div className="flex-1 min-w-0">
+            {activeTab === 'rates' ? <ExchangeRates lang={lang} /> : (
             <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #ede9e3' }}>
                 <div className="overflow-x-auto">
 
@@ -168,6 +218,16 @@ export default function AdminPage() {
                                     className="flex-1 px-3 py-1.5 rounded-lg text-sm outline-none"
                                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
                                 />
+                            )}
+                            {activeConfig.parentType && (
+                                <select
+                                    value={newForm.parent_id ?? ''}
+                                    onChange={e => setNewForm(f => ({ ...f, parent_id: e.target.value ? Number(e.target.value) : null }))}
+                                    className="w-40 px-3 py-1.5 rounded-lg text-sm outline-none"
+                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                                    <option value="">{lang === 'en' ? 'All countries' : 'Tüm ülkeler'}</option>
+                                    {parents.map(pr => <option key={pr.id} value={pr.id}>{lang === 'en' ? (pr.name_en || pr.name) : pr.name}</option>)}
+                                </select>
                             )}
                             {activeConfig.hasCode && (
                                 <input
@@ -229,6 +289,7 @@ export default function AdminPage() {
                                     {activeConfig.hasCode && <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.code} </th>}
                                     {activeConfig.hasSymbol && <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.symbol} </th>}
                                     {activeConfig.hasNameEn && (<th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.english} </th>)}
+                                    {activeConfig.parentType && <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide">{lang === 'en' ? 'Country' : 'Ülke'}</th>}
                                     {activeConfig.hasColor && <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.color} </th>}
                                     <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.active} </th>
                                     <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.order} </th>
@@ -274,6 +335,24 @@ export default function AdminPage() {
                                                     />
                                                 ) : (
                                                     <span className="text-xs" style={{ color: '#9CA3AF' }}>{row.name_en ?? '—'}</span>
+                                                )}
+                                            </td>
+                                        )}
+                                        {activeConfig.parentType && (
+                                            <td className="px-4 py-2.5">
+                                                {editingId === row.id ? (
+                                                                                    <select
+                                    value={editForm.parent_id ?? ''}
+                                    onChange={e => setEditForm(f => ({ ...f, parent_id: e.target.value ? Number(e.target.value) : null }))}
+                                    className="px-2 py-1 rounded-lg text-sm outline-none"
+                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                                    <option value="">{lang === 'en' ? 'All countries' : 'Tüm ülkeler'}</option>
+                                    {parents.map(pr => <option key={pr.id} value={pr.id}>{lang === 'en' ? (pr.name_en || pr.name) : pr.name}</option>)}
+                                </select>
+                                                ) : (
+                                                    <span className="text-xs" style={{ color: '#6B7280' }}>
+                                                        {(() => { const pr = parents.find(x => x.id === row.parent_id); return pr ? (lang === 'en' ? (pr.name_en || pr.name) : pr.name) : (lang === 'en' ? 'All countries' : 'Tüm ülkeler') })()}
+                                                    </span>
                                                 )}
                                             </td>
                                         )}
@@ -323,14 +402,22 @@ export default function AdminPage() {
                                             </td>
                                         )}
                                         <td className="px-4 py-2.5">
-                                            <button onClick={() => handleToggleActive(row)}
-                                                className="px-2 py-0.5 rounded-full text-xs"
-                                                style={{
-                                                    background: row.active ? '#dcfce7' : '#F7F6FB',
-                                                    color: row.active ? '#16a34a' : '#9CA3AF'
-                                                }}>
-                                                {row.active ? L.active : L.passive}
-                                            </button>
+                                            {/* Aktif/Pasif sadece düzenleme modunda değişir (yanlış tıklamaya karşı) */}
+                                            {editingId === row.id ? (
+                                                <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: '#4A4A4A' }}>
+                                                    <input type="checkbox" checked={editForm.active ?? true}
+                                                        onChange={e => setEditForm(f => ({ ...f, active: e.target.checked }))} />
+                                                    {(editForm.active ?? true) ? L.active : L.passive}
+                                                </label>
+                                            ) : (
+                                                <span className="px-2 py-0.5 rounded-full text-xs"
+                                                    style={{
+                                                        background: row.active ? '#dcfce7' : '#F7F6FB',
+                                                        color: row.active ? '#16a34a' : '#9CA3AF'
+                                                    }}>
+                                                    {row.active ? L.active : L.passive}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-4 py-2.5">
                                             {editingId === row.id ? (
@@ -379,6 +466,9 @@ export default function AdminPage() {
                         </table>
                     )}
                 </div>
+            </div>
+            )}
+            </div>
             </div>
         </div>
     )
