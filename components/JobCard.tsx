@@ -299,7 +299,7 @@ export function JobCard({
                     <div key={row.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg" style={{ background: lost ? '#fafafa' : undefined, opacity: lost ? 0.7 : 1 }}>
                       <span className="w-3.5"><BlacklistMark on={c?.blacklist} lang={lang} size={13} /></span>
                       <span className="text-sm font-medium min-w-[140px]" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
-                        {c?.full_name ?? `#${row.candidate_id}`}
+                        <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline">{c?.full_name ?? `#${row.candidate_id}`}</Link>
                       </span>
                       {c && <LegalDot color={legalColor(c.legal_status)} label={c.legal_status} />}
                       <span className="text-xs" style={{ color: C.muted }}>{showName(c?.nationality ?? '', lookups.nationalities, lang)}</span>

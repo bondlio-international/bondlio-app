@@ -1,0 +1,137 @@
+'use client'
+
+// Dashboard para özeti (SMT'deki tasarım): her para birimi için bir kart + tüm para birimlerinin tek para biriminde karşılığı.
+// Kazanılan = yerleşmelerdeki Bondlio ücreti · Tahsil edilen = ödenen taksitler (ücret para biriminde)
+// Tahsil edilecek = kalan · Gecikmiş = vadesi geçmiş ödenmemiş taksitler · Giderler · Net = tahsil − gider
+
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { useLookups } from '@/lib/useLookups'
+import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
+import { C, tx, Tip, daysUntil } from '@/components/ui'
+
+type Totals = { earned: number; collected: number; toCollect: number; overdue: number; expenses: number; net: number }
+const KEYS: (keyof Totals)[] = ['earned', 'collected', 'toCollect', 'overdue', 'expenses', 'net']
+
+export function FinanceCards({ lang }: { lang: string }) {
+  const { lookups } = useLookups()
+  const [byCur, setByCur] = useState<[string, Totals][] | null>(null)
+  const [rates, setRates] = useState<ExchangeRate[]>([])
+  const [target, setTarget] = useState('TRY')
+
+  useEffect(() => {
+    let alive = true
+    const sb = createClient()
+    Promise.all([
+      sb.from('matches').select('id, bondlio_fee, fee_currency').not('bondlio_fee', 'is', null),
+      sb.from('installments').select('match_id, amount, currency, fee_equiv, paid, due_date'),
+      sb.from('expenses').select('amount, currency'),
+      fetchRates(),
+    ]).then(([{ data: m }, { data: inst }, { data: exp }, r]) => {
+      if (!alive) return
+      const map = new Map<string, Totals>()
+      const get = (c: string) => { if (!map.has(c)) map.set(c, { earned: 0, collected: 0, toCollect: 0, overdue: 0, expenses: 0, net: 0 }); return map.get(c)! }
+      for (const p of m ?? []) {
+        const cur = p.fee_currency || 'USD'
+        const g = get(cur)
+        const mi = (inst ?? []).filter(i => i.match_id === p.id)
+        const eq = (i: { amount: number; currency: string; fee_equiv: number | null }) => Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0))
+        const paid = mi.filter(i => i.paid).reduce((s, i) => s + eq(i), 0)
+        g.earned += Number(p.bondlio_fee)
+        g.collected += paid
+        g.toCollect += Number(p.bondlio_fee) - paid
+        g.overdue += mi.filter(i => !i.paid && (daysUntil(i.due_date) ?? 0) < 0).reduce((s, i) => s + eq(i), 0)
+      }
+      for (const e of exp ?? []) get(e.currency || 'TRY').expenses += Number(e.amount) || 0
+      for (const g of map.values()) g.net = g.collected - g.expenses
+      setByCur([...map.entries()].sort((a, b) => b[1].earned - a[1].earned || a[0].localeCompare(b[0])))
+      setRates(r)
+    })
+    return () => { alive = false }
+  }, [])
+
+  const symbol = (code: string) => lookups.currencies.find(c => c.code === code)?.symbol || ''
+  const fmt = (v: number, code: string) => {
+    const s = symbol(code)
+    const n = Math.abs(v).toLocaleString(lang === 'en' ? 'en-GB' : 'tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    return `${v < 0 ? '−' : ''}${s || ''}${n}${s ? '' : ` ${code}`}`
+  }
+
+  const label: Record<keyof Totals, string> = {
+    earned: tx(lang, 'Kazanılan (ücretler)', 'Earned (fees)'),
+    collected: tx(lang, 'Tahsil edilen', 'Collected'),
+    toCollect: tx(lang, 'Tahsil edilecek', 'To be collected'),
+    overdue: tx(lang, 'Gecikmiş', 'Overdue'),
+    expenses: tx(lang, 'Ödenen giderler', 'Expenses paid'),
+    net: tx(lang, 'Net (tahsil − gider)', 'Net (collected − expenses)'),
+  }
+  const color = (k: keyof Totals, v: number) => ({
+    earned: C.text,
+    collected: '#15803D',
+    toCollect: v > 0.004 ? '#C2410C' : C.muted,
+    overdue: v > 0.004 ? C.red : C.muted,
+    expenses: '#B91C1C',
+    net: v < 0 ? '#B91C1C' : '#0F766E',
+  }[k])
+
+  const equiv = useMemo(() => {
+    if (!byCur) return null
+    const out = {} as Totals
+    const missing = new Set<string>()
+    for (const k of KEYS) {
+      const r = convertTotals(byCur.map(([c, t]) => [c, t[k]] as [string, number]), target, rates)
+      out[k] = r.total
+      r.missing.forEach(x => missing.add(x))
+    }
+    return { totals: out, missing: [...missing] }
+  }, [byCur, target, rates])
+
+  if (!byCur) return <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>…</div>
+  if (!byCur.length) return null
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+        {byCur.map(([code, t]) => (
+          <div key={code} className="bg-white rounded-2xl px-5 py-4" style={{ border: `1px solid ${C.border}` }}>
+            <p className="text-sm font-semibold mb-3" style={{ color: '#4B5563' }}>{symbol(code)} {code}</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
+              {KEYS.map(k => (
+                <div key={k}>
+                  <p className="text-xs" style={{ color: '#6B7280' }}>{label[k]}</p>
+                  <p className="text-lg font-semibold" style={{ color: color(k, t[k]) }}>{fmt(t[k], code)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {equiv && (
+        <div className="bg-white rounded-2xl px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" style={{ border: `1px solid ${C.border}` }}>
+          <span className="inline-flex items-center gap-2" style={{ color: '#6B7280' }}>
+            {tx(lang, 'Tüm para birimleri ≈', 'All currencies ≈ in')}
+            <select value={target} onChange={e => setTarget(e.target.value)} className="px-2 py-1.5 rounded-lg text-sm outline-none"
+              style={{ border: `1px solid ${C.border}`, color: C.text, background: '#fff' }}>
+              {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.symbol ? `${c.symbol} ` : ''}{c.code}</option>)}
+            </select>
+          </span>
+          {(['earned', 'collected', 'toCollect', 'expenses', 'net'] as const).map(k => (
+            <span key={k} className={k === 'toCollect' ? 'font-semibold' : ''}>
+              <span style={{ color: color(k, equiv.totals[k]) }}>{label[k]}:</span>{' '}
+              <span style={{ color: C.text, fontWeight: 600 }}>{fmt(equiv.totals[k], target)}</span>
+            </span>
+          ))}
+          {equiv.missing.length > 0 && (
+            <Tip label={tx(lang, 'Admin → Kurlar bölümünden ekleyin', 'Add in Admin → Exchange rates')}>
+              <span className="inline-flex items-center gap-1 text-xs" style={{ color: C.amber }}>
+                <AlertTriangle size={13} /> {tx(lang, 'Kur eksik', 'Missing rate')}: {equiv.missing.join(', ')} → {target}
+              </span>
+            </Tip>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

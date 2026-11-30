@@ -125,7 +125,7 @@ export default function EmployerCardPage() {
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
                 {[showName(emp.city, lookups.cities, lang), emp.district, showName(emp.country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}
               </span>
-              <span className="inline-flex items-center gap-1"><Baby size={12} color={emp.num_kids ? '#EC4899' : C.faint} /> {emp.num_kids ?? 0}{emp.kids_ages ? ` (${emp.kids_ages})` : ''}</span>
+              <span className="inline-flex items-center gap-1"><Baby size={12} color={emp.num_kids ? '#C2410C' : C.faint} /> {emp.num_kids ?? 0}{emp.kids_ages ? ` (${emp.kids_ages})` : ''}</span>
               <Tip label={emp.private_room ? tx(lang, 'Özel oda var', 'Private room') : tx(lang, 'Özel oda yok', 'No private room')}>
                 <DoorClosed size={12} color={emp.private_room ? '#0EA5E9' : C.faint} />
               </Tip>

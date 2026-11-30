@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Users, Building2, Handshake, Link2, Bell, AlertTriangle, Clock, TrendingUp, TrendingDown, FileText } from 'lucide-react'
+import { Users, Building2, Handshake, Link2, Bell, AlertTriangle, Clock, FileText } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import Link from 'next/link'
+import { FinanceCards } from '@/components/FinanceCards'
 
 export default function DashboardPage() {
   const supabase = createClient()
-  const { canSeeMoney } = useLang()
+  const { canSeeMoney, lang } = useLang()
   const [loading, setLoading] = useState(true)
   const [counts, setCounts] = useState({
     candidates: 0,
@@ -20,8 +21,6 @@ export default function DashboardPage() {
     replacement: 0,
     pending_commission: 0,
   })
-  const [incomeByCurrency, setIncomeByCurrency] = useState<Record<string, { total: number; paid: number }>>({})
-  const [expenseByCurrency, setExpenseByCurrency] = useState<Record<string, number>>({})
   const [alerts, setAlerts] = useState<any[]>([])
   const [replacements, setReplacements] = useState<any[]>([])
   const [recentMatches, setRecentMatches] = useState<any[]>([])
@@ -50,9 +49,6 @@ export default function DashboardPage() {
       { count: requests_open },
       { count: replacement },
       { count: pending_commission },
-      { data: feeData },
-      { data: instData },
-      { data: expenseData },
       { data: alertData },
       { data: replacementData },
       { data: matchData },
@@ -66,35 +62,13 @@ export default function DashboardPage() {
       supabase.from('requests').select('*', { count: 'exact', head: true }).not('stage', 'in', '("Yerleşti","Anlaşamadılar","Vazgeçti")'),
       supabase.from('matches').select('*', { count: 'exact', head: true }).eq('replacement_requested', true),
       supabase.from('matches').select('*', { count: 'exact', head: true }).or('employer_agent_paid.eq.false,candidate_agent_paid.eq.false').eq('is_active', true),
-      supabase.from('matches').select('id, bondlio_fee, fee_currency').not('bondlio_fee', 'is', null),
-      // agent için boş döner (RLS)
-      supabase.from('installments').select('match_id, amount, currency, fee_equiv, paid').eq('paid', true),
-      supabase.from('expenses').select('amount, currency'),
       supabase.from('requests').select('id, employer_id, employers(full_name), alert_date, stage').lte('alert_date', twoDaysStr).gte('alert_date', todayStr).order('alert_date'),
       supabase.from('matches').select('id, employer_id, employers(full_name), candidates(full_name)').eq('replacement_requested', true).limit(5),
       supabase.from('matches').select('id, employer_id, employers(full_name), candidates(full_name), status, start_date, bondlio_fee, fee_currency').order('created_at', { ascending: false }).limit(5),
       supabase.from('requests').select('id, employer_id, employers(full_name), service, stage, desired_start').not('stage', 'in', '("Yerleşti","Anlaşamadılar","Vazgeçti")').order('created_at', { ascending: false }).limit(5),
     ])
 
-    // Gelir özeti
     if (seq !== fetchSeq.current) return
-    // Gelir = yerleşmelerdeki ücret (bir kez girilir) ve ödenen taksitler (ücret para biriminde)
-    const inc: Record<string, { total: number; paid: number }> = {}
-    if (canSeeMoney) feeData?.forEach(m => {
-      const cur = m.fee_currency || 'USD'
-      if (!inc[cur]) inc[cur] = { total: 0, paid: 0 }
-      inc[cur].total += Number(m.bondlio_fee) || 0
-      inc[cur].paid += (instData ?? []).filter(i => i.match_id === m.id)
-        .reduce((sum, i) => sum + Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0)), 0)
-    })
-
-    // Gider özeti
-    const exp: Record<string, number> = {}
-    expenseData?.forEach(e => {
-      const cur = e.currency || 'USD'
-      if (!exp[cur]) exp[cur] = 0
-      exp[cur] += e.amount || 0
-    })
 
     setCounts({
       candidates: candidates ?? 0,
@@ -106,8 +80,6 @@ export default function DashboardPage() {
       replacement: replacement ?? 0,
       pending_commission: pending_commission ?? 0,
     })
-    setIncomeByCurrency(inc)
-    setExpenseByCurrency(exp)
     setAlerts(alertData ?? [])
     setReplacements(replacementData ?? [])
     setRecentMatches(matchData ?? [])
@@ -133,6 +105,9 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
+
+      {/* Para özeti (SMT tasarımı) — agent görmez */}
+      {canSeeMoney && <FinanceCards lang={lang} />}
 
       {/* Üst 4 kart */}
       <div className="grid grid-cols-4 gap-4">
@@ -186,11 +161,11 @@ export default function DashboardPage() {
         })}
       </div>
 
-      {/* Orta — Yapılacaklar + Mali */}
-      <div className="grid grid-cols-2 gap-4">
+      {/* Yapılacaklar */}
+      <div className="grid grid-cols-1 gap-4">
 
-        {/* Yapılacaklar */}
-        <div className="space-y-4">
+        {/* Yapılacaklar: alarmlar ve değişim talepleri yan yana */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
 
           {/* Alarmlar */}
           <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
@@ -243,86 +218,6 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {canSeeMoney && (<>
-        {/* Mali Özet */}
-        <div className="space-y-4">
-
-
-          <div className="bg-white rounded-2xl p-4" style={{ border: '1px solid #ede9e3' }}>
-            <div className="flex items-center gap-2 mb-3">
-              <TrendingUp size={15} color="#10B981" />
-              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Gelirler</p>
-            </div>
-            <div className="flex gap-6 flex-wrap">
-              {Object.entries(incomeByCurrency).map(([cur, vals], i, arr) => (
-                <div key={cur} className="flex items-stretch gap-6">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: '#42be57' }}>{cur}</p>
-                    <div className="flex gap-6">
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">Toplam</p>
-                        <div style={{ borderTop: '1px solid #ede9e3', paddingTop: '6px' }}>
-                          <p className="text-xl font-bold" style={{ color: '#4A4A4A' }}>{vals.total.toLocaleString('tr-TR')}</p>
-                        </div>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">Ödenen</p>
-                        <div style={{ borderTop: '1px solid #ede9e3', paddingTop: '6px' }}>
-                          <p className="text-xl font-bold" style={{ color: '#10B981' }}>{vals.paid.toLocaleString('tr-TR')}</p>
-                        </div>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">Kalan</p>
-                        <div style={{ borderTop: '1px solid #ede9e3', paddingTop: '6px' }}>
-                          <p className="text-xl font-bold" style={{ color: (vals.total - vals.paid) > 0 ? '#EF4444' : '#10B981' }}>
-                            {(vals.total - vals.paid).toLocaleString('tr-TR')}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  {i < arr.length - 1 && (
-                    <div style={{ borderRight: '1px solid #ede9e3', margin: '0 4px' }} />
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-4" style={{ border: '1px solid #ede9e3' }}>
-            <div className="flex items-center gap-2 mb-3">
-              <TrendingDown size={15} color="#EF4444" />
-              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Giderler</p>
-            </div>
-            {Object.keys(expenseByCurrency).length === 0 ? (
-              <p className="text-xs text-gray-400">Kayıt yok.</p>
-            ) : (
-              <div className="flex gap-6 flex-wrap">
-                {Object.entries(expenseByCurrency).map(([cur, total], i, arr) => (
-                  <div key={cur} className="flex items-stretch gap-6">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: '#EF4444' }}>{cur}</p>
-                      <div>
-                        <p className="text-xs text-gray-400 mb-1">Toplam</p>
-                        <div style={{ borderTop: '1px solid #ede9e3', paddingTop: '6px' }}>
-                          <p className="text-xl font-bold" style={{ color: '#EF4444' }}>
-                            {total.toLocaleString('tr-TR')}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    {i < arr.length - 1 && (
-                      <div style={{ borderRight: '1px solid #ede9e3', margin: '0 4px' }} />
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-
-        </div>
-        </>)}
       </div>
 
       {/* Alt — Son eşleşmeler + Açık talepler */}

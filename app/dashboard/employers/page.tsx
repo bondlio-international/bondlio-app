@@ -116,7 +116,7 @@ export default function EmployersPage() {
           <div className="flex items-center gap-3">
             <div>
               <p className="text-sm flex items-center gap-1 whitespace-nowrap" style={{ color: C.text }}>
-                <Baby size={13} color={r.num_kids ? '#EC4899' : C.faint} /> {r.num_kids ?? 0} {tx(lang, 'çocuk', 'kids')}
+                <Baby size={13} color={r.num_kids ? '#C2410C' : C.faint} /> {r.num_kids ?? 0} {tx(lang, 'çocuk', 'kids')}
               </p>
               {r.kids_ages && <p className="text-xs whitespace-nowrap" style={{ color: C.muted }}>{tx(lang, 'yaş', 'age')}: {r.kids_ages}</p>}
             </div>
