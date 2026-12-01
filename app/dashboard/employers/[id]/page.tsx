@@ -14,6 +14,7 @@ import { showName } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
 import { JobForm, type JobRow } from '@/components/JobForm'
 import { JobCard, Installments, placementMoney, type FunnelRow, type Placement, type Installment, type AgentLite } from '@/components/JobCard'
+import { gcalSyncSoon } from '@/lib/gcal-client'
 import { MATCH_CANDIDATE_COLUMNS, type MatchCandidate } from '@/lib/matching'
 import { C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, fmtMoney, ageFrom, isOpenRequest } from '@/components/ui'
 
@@ -68,6 +69,8 @@ export default function EmployerCardPage() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
+  // Değişiklikten sonra: yeniden yükle + Google takvimini güncelle (arka planda)
+  const changed = () => { load(); gcalSyncSoon() }
 
   // En yeni talep üstte; numara açılış sırasına göre (Talep 1, Talep 2 …)
   const ordered = useMemo(() => jobs.map((j, i) => ({ j, n: i + 1 })).reverse(), [jobs])
@@ -210,7 +213,7 @@ export default function EmployerCardPage() {
                 </p>
                 <Installments placement={p} installments={inst} fee={mny.fee} feeCur={mny.feeCur} remaining={mny.remaining} planned={mny.planned}
                   lang={lang} accounts={lookups.accounts} currencies={lookups.currencies}
-                  onEditFee={() => { setTab('jobs') }} onChanged={load} />
+                  onEditFee={() => { setTab('jobs') }} onChanged={changed} />
               </div>
             )
           })
@@ -239,7 +242,7 @@ export default function EmployerCardPage() {
             lang={lang}
             canSeeMoney={canSeeMoney}
             onEdit={() => setJobForm(j)}
-            onChanged={load}
+            onChanged={changed}
           />
         )
       })}
@@ -251,7 +254,7 @@ export default function EmployerCardPage() {
       </Card>}
 
       {editing && (
-        <EmployerModal employer={emp} lookups={lookups} onClose={() => setEditing(false)} onSave={() => { setEditing(false); load() }} />
+        <EmployerModal employer={emp} lookups={lookups} onClose={() => setEditing(false)} onSave={() => { setEditing(false); changed() }} />
       )}
       {jobForm && (
         <JobForm
@@ -262,7 +265,7 @@ export default function EmployerCardPage() {
           lookups={lookups}
           lang={lang}
           onClose={() => setJobForm(null)}
-          onSave={() => { setJobForm(null); load() }}
+          onSave={() => { setJobForm(null); changed() }}
         />
       )}
     </div>

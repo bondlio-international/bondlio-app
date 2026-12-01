@@ -7,6 +7,7 @@ import { useLang } from '@/lib/LangContext'
 import { getLabels } from '@/lib/i18n'
 import { useLookups } from '@/lib/useLookups'
 import { ExchangeRates } from '@/components/ExchangeRates'
+import { GoogleCalendarAdmin } from '@/components/GoogleCalendarAdmin'
 import { askConfirm, notify } from '@/components/Dialogs'
 
 type LookupRow = {
@@ -59,6 +60,7 @@ const GROUPS: { tr: string; en: string; keys: string[] }[] = [
     { tr: 'Kişi & Konum', en: 'People & Place', keys: ['countries', 'cities', 'nationalities', 'languages', 'religions', 'legal_status'] },
     { tr: 'İş & Eşleşme', en: 'Jobs & Matching', keys: ['services', 'work_types', 'availability', 'request_stages', 'match_status', 'departure_reasons', 'sources'] },
     { tr: 'Para', en: 'Money', keys: ['currencies', 'rates', 'categories', 'accounts'] },
+    { tr: 'Entegrasyon', en: 'Integrations', keys: ['gcal'] },
 ]
 
 export default function AdminPage() {
@@ -89,7 +91,7 @@ export default function AdminPage() {
     const activeConfig = TABLES.find(t => t.key === activeTab)!
 
     useEffect(() => {
-        if (activeTab !== 'rates' && !data[activeTab]) fetchTable(activeTab)
+        if (activeTab !== 'rates' && activeTab !== 'gcal' && !data[activeTab]) fetchTable(activeTab)
     }, [activeTab])
 
     const fetchTable = async (key: string) => {
@@ -161,8 +163,8 @@ export default function AdminPage() {
                     <optgroup key={g.tr} label={lang === 'en' ? g.en : g.tr}>
                         {g.keys.map(k => {
                             const t = TABLES.find(x => x.key === k)
-                            const label = k === 'rates' ? (lang === 'en' ? 'Exchange Rates' : 'Kurlar') : (lang === 'en' ? t!.labelEn : t!.label)
-                            return <option key={k} value={k}>{label}{k !== 'rates' && counts[t!.type] ? ` (${counts[t!.type]})` : ''}</option>
+                            const label = k === 'rates' ? (lang === 'en' ? 'Exchange Rates' : 'Kurlar') : k === 'gcal' ? 'Google Calendar' : (lang === 'en' ? t!.labelEn : t!.label)
+                            return <option key={k} value={k}>{label}{k !== 'rates' && k !== 'gcal' && counts[t!.type] ? ` (${counts[t!.type]})` : ''}</option>
                         })}
                     </optgroup>
                 ))}
@@ -174,14 +176,14 @@ export default function AdminPage() {
                         <p className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{lang === 'en' ? g.en : g.tr}</p>
                         {g.keys.map(k => {
                             const t = TABLES.find(x => x.key === k)
-                            const label = k === 'rates' ? (lang === 'en' ? 'Exchange Rates' : 'Kurlar') : (lang === 'en' ? t!.labelEn : t!.label)
+                            const label = k === 'rates' ? (lang === 'en' ? 'Exchange Rates' : 'Kurlar') : k === 'gcal' ? 'Google Calendar' : (lang === 'en' ? t!.labelEn : t!.label)
                             const on = activeTab === k
                             return (
                                 <button key={k} onClick={() => { setActiveTab(k); setShowNew(false); setEditingId(null) }}
                                     className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm transition-colors"
                                     style={on ? { background: '#fdf1ec', color: '#E8673A', fontWeight: 600 } : { color: '#4B5563' }}>
                                     <span className="truncate">{label}</span>
-                                    {k !== 'rates' && <span className="text-xs" style={{ color: '#9CA3AF' }}>{counts[t!.type] ?? ''}</span>}
+                                    {k !== 'rates' && k !== 'gcal' && <span className="text-xs" style={{ color: '#9CA3AF' }}>{counts[t!.type] ?? ''}</span>}
                                 </button>
                             )
                         })}
@@ -190,7 +192,7 @@ export default function AdminPage() {
             </nav>
 
             <div className="flex-1 min-w-0">
-            {activeTab === 'rates' ? <ExchangeRates lang={lang} /> : (
+            {activeTab === 'gcal' ? <GoogleCalendarAdmin lang={lang} /> : activeTab === 'rates' ? <ExchangeRates lang={lang} /> : (
             <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #ede9e3' }}>
                 <div className="overflow-x-auto">
 

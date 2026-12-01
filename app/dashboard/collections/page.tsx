@@ -8,6 +8,7 @@ import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
 import { notify } from '@/components/Dialogs'
+import { gcalSyncSoon } from '@/lib/gcal-client'
 import { C, TINT, tx, Tip, Pill, fmtDate, fmtMoney, daysUntil } from '@/components/ui'
 
 type M = {
@@ -88,7 +89,7 @@ export default function CollectionsPage() {
   async function togglePaid(i: I) {
     const { error } = await supabase.from('installments').update({ paid: !i.paid, paid_date: !i.paid ? new Date().toISOString().slice(0, 10) : null }).eq('id', i.id)
     if (error) return notify(error.message)
-    load()
+    load(); gcalSyncSoon()
   }
   async function toggleAgentPaid(m: M, side: 'employer' | 'candidate') {
     const f = `${side}_agent_paid` as const

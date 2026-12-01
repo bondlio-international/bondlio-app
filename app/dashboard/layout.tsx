@@ -11,6 +11,7 @@ import {
   Handshake,
   TrendingDown,
   Megaphone,
+  CalendarDays,
   Wallet,
   LogOut,
   Menu,
@@ -29,6 +30,7 @@ type MenuItem = { href: string; labelTr: string; labelEn: string; icon: typeof L
 const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
   { tr: 'Çalışma', en: 'Work', items: [
     { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: '#fde7dc' },
+    { href: '/dashboard/calendar', labelTr: 'Takvim', labelEn: 'Calendar', icon: CalendarDays, tint: '#E8F0FE' },
   ] },
   { tr: 'Kişiler', en: 'People', items: [
     { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2, tint: '#f7ede4' },
