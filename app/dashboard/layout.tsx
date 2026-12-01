@@ -15,6 +15,8 @@ import {
   Wallet,
   Landmark,
   LogOut,
+  UserRound,
+  ChevronDown,
   Menu,
   Settings,
   X,
@@ -71,6 +73,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const supabase = createClient()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [userMenu, setUserMenu] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const { lang, toggleLang, userRole, userName, isAdmin, canSeeMoney } = useLang()
 
@@ -149,27 +152,6 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
           </Suspense>
         </nav>
 
-        {/* Logout */}
-        <div className="p-4 flex-shrink-0" style={{ borderTop: '1px solid #ede9e3' }}>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl transition-all"
-            style={{ color: '#4A4A4A' }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#fdf1ec'
-              e.currentTarget.style.color = '#E8673A'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'transparent'
-              e.currentTarget.style.color = '#4A4A4A'
-            }}
-          >
-            <LogOut size={18} className="flex-shrink-0" />
-            {sidebarOpen && <span className="text-sm font-medium">
-              {lang === 'tr' ? 'Çıkış Yap' : 'Log out'}
-            </span>}
-          </button>
-        </div>
       </aside>
 
       {/* Main */}
@@ -212,18 +194,41 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          {/* Giriş yapan kullanıcı */}
-          <div className="flex items-center gap-2.5 pl-3 ml-1 flex-shrink-0" style={{ borderLeft: '1px solid #ede9e3' }}>
-            <div className="hidden sm:block text-right leading-tight">
-              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{userName || '—'}</p>
-              {role && (
-                <p className="text-[11px] font-semibold" style={{ color: role.color }}>{lang === 'tr' ? role.tr : role.en}</p>
-              )}
-            </div>
-            <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white"
-              style={{ background: role?.color ?? '#9CA3AF' }}>
-              {initials}
-            </div>
+          {/* Giriş yapan kullanıcı → menü: Profil / Çıkış */}
+          <div className="relative pl-3 ml-1 flex-shrink-0" style={{ borderLeft: '1px solid #ede9e3' }}>
+            <button onClick={() => setUserMenu(v => !v)} className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-[#F7F6FB]">
+              <div className="hidden sm:block text-right leading-tight">
+                <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{userName || '—'}</p>
+                {role && (
+                  <p className="text-[11px] font-semibold" style={{ color: role.color }}>{lang === 'tr' ? role.tr : role.en}</p>
+                )}
+              </div>
+              <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white"
+                style={{ background: role?.color ?? '#9CA3AF' }}>
+                {initials}
+              </div>
+              <ChevronDown size={14} color="#9CA3AF" />
+            </button>
+            {userMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setUserMenu(false)} />
+                <div className="absolute right-0 top-full mt-2 z-50 w-48 bg-white rounded-xl shadow-lg py-1.5"
+                  style={{ border: '1px solid #ede9e3' }}>
+                  <div className="sm:hidden px-3 py-2 mb-1" style={{ borderBottom: '1px solid #ede9e3' }}>
+                    <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{userName || '—'}</p>
+                    {role && <p className="text-[11px] font-semibold" style={{ color: role.color }}>{lang === 'tr' ? role.tr : role.en}</p>}
+                  </div>
+                  <Link href="/dashboard/profile" onClick={() => setUserMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-[#fdf1ec]" style={{ color: '#4A4A4A' }}>
+                    <UserRound size={16} /> {lang === 'tr' ? 'Profilim' : 'My profile'}
+                  </Link>
+                  <button onClick={handleLogout}
+                    className="flex items-center gap-2.5 w-full px-3 py-2 text-sm hover:bg-[#fdf1ec]" style={{ color: '#E8673A' }}>
+                    <LogOut size={16} /> {lang === 'tr' ? 'Çıkış Yap' : 'Log out'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </header>
 

@@ -46,7 +46,7 @@ const KIND_META: Record<Kind, { icon: typeof Landmark; tint: string; color: stri
 
 export default function CashPage() {
   const supabase = createClient()
-  const { lookups, reload } = useLookups()
+  const { lookups } = useLookups()
   const { lang, isAdmin, canSeeMoney, userRole } = useLang()
   const [inst, setInst] = useState<Inst[]>([])
   const [exp, setExp] = useState<Exp[]>([])
@@ -168,15 +168,6 @@ export default function CashPage() {
 
   const r = rangeOf(period)
   const inR = (d: string | null) => !r || (!!d && d.slice(0, 10) >= r[0] && d.slice(0, 10) <= r[1])
-  const ledger = moves.filter(m => inR(m.date) && (!accFilter || m.account === accFilter))
-
-  const setKind = async (name: string, code: Kind) => {
-    const a = lookups.accounts.find(x => x.name === name)
-    if (!a) return
-    const { error } = await supabase.from('lookups').update({ code }).eq('id', a.id)
-    if (error) return notify(error.message)
-    reload()
-  }
 
   const saveTransfer = async () => {
     if (!form) return
@@ -218,10 +209,23 @@ export default function CashPage() {
   const inputStyle = { border: `1px solid ${C.border}`, color: C.text }
   const accountOptions = lookups.accounts.map(a => <option key={a.name} value={a.name}>{(lang === 'en' && a.name_en) || a.name}</option>)
 
+  const sel = accFilter || accountOrder[0] || ''
+  const selMoves = moves.filter(m => m.account === sel && inR(m.date))
+  const ins = selMoves.filter(m => m.amount > 0)
+  const outs = selMoves.filter(m => m.amount < 0)
+  const totals = (list: Move[]) => {
+    const t = new Map<string, number>()
+    for (const m of list) t.set(m.currency, (t.get(m.currency) ?? 0) + Math.abs(m.amount))
+    return [...t.entries()]
+  }
+  const selBal = [...(balances.get(sel) ?? new Map<string, Bal>()).entries()].filter(([, x]) => Math.abs(x.balance) > 0.004)
+  const owedRows = kindOf(sel) === 'personal' ? selBal.filter(([, x]) => x.balance < 0) : []
+  const rowProps = { lang, isAdmin, onDelete: deleteTransfer }
+
   return (
-    <div className="p-4 md:p-6 space-y-5 max-w-7xl">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold flex-1" style={{ color: C.text }}>
+        <h1 className="text-xl font-bold w-full sm:w-auto sm:flex-1" style={{ color: C.text }}>
           {tx(lang, 'Kasa & Hesaplar', 'Cash & Accounts')} <span className="font-normal" style={{ color: C.muted }}>({lookups.accounts.length})</span>
         </h1>
         <select value={target} onChange={e => setTarget(e.target.value)} className="rounded-lg px-2 py-1.5 text-xs bg-white" style={inputStyle}>
@@ -235,121 +239,87 @@ export default function CashPage() {
       {loading ? <p className="text-sm" style={{ color: C.muted }}>…</p> : (<>
         {/* Özet */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <SummaryBox {...box} icon={Banknote} color="#16A34A" m={summary.cash} title={tx(lang, 'Kasada nakit', 'Cash on hand')} hint={tx(lang, 'Nakit kasa hesaplarının bakiyesi', 'Balance of cash-box accounts')} />
+          <SummaryBox {...box} icon={Banknote} color="#16A34A" m={summary.cash} title={tx(lang, 'Kasada nakit', 'Cash on hand')} hint={tx(lang, 'Nakit kasaların bakiyesi', 'Balance of the cash boxes')} />
           <SummaryBox {...box} icon={Landmark} color="#2563EB" m={summary.bank} title={tx(lang, 'Bankada', 'In the bank')} hint={tx(lang, 'Banka hesaplarının bakiyesi', 'Balance of bank accounts')} />
-          <SummaryBox {...box} icon={UserRound} color="#DC2626" m={summary.owed} title={tx(lang, 'Kişilere borcumuz', 'We owe people')} hint={tx(lang, 'Kişisel hesaptan ödenen şirket giderleri — geri ödenecek', 'Company costs paid from personal accounts — to be paid back')} />
+          <SummaryBox {...box} icon={UserRound} color="#DC2626" m={summary.owed} title={tx(lang, 'Kişilere borcumuz', 'We owe people')} hint={tx(lang, 'Kişilerin kendi cebinden ödediği şirket giderleri — geri ödenecek', 'Company costs people paid themselves — to be paid back')} />
           <SummaryBox {...box} icon={UserRound} color="#7C3AED" m={summary.held} title={tx(lang, 'Kişilerdeki şirket parası', 'Company money held by people')} hint={tx(lang, 'Kişisel hesaba giren şirket parası — şirkete dönecek', 'Company money received into personal accounts — to come back')} />
         </div>
 
-        {/* Hesap kartları */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {accountOrder.map(acc => {
-            const k = kindOf(acc)
-            const meta = KIND_META[k]
-            const Icon = meta.icon
-            const rows = [...(balances.get(acc) ?? new Map()).entries()].filter(([, b]) => Math.abs(b.in) + Math.abs(b.out) + Math.abs(b.tin) + Math.abs(b.tout) > 0.004)
-            if (acc === NONE && !rows.length) return null
-            return (
-              <Card key={acc} tint={meta.tint}
-                icon={<Icon size={16} color={meta.color} />}
-                title={<button onClick={() => setAccFilter(accFilter === acc ? '' : acc)} className="text-left hover:underline">{accLabel(acc)}</button>}
-                action={acc !== NONE && isAdmin ? (
-                  <select value={k} onChange={e => setKind(acc, e.target.value as Kind)} className="text-[11px] rounded-md px-1 py-0.5 bg-white/70" style={{ color: meta.color, border: 'none' }}>
-                    {(['bank', 'cash', 'personal'] as Kind[]).map(x => <option key={x} value={x}>{tx(lang, KIND_META[x].tr, KIND_META[x].en)}</option>)}
-                  </select>
-                ) : <span className="text-[11px]" style={{ color: meta.color }}>{tx(lang, meta.tr, meta.en)}</span>}>
-                {!rows.length ? <Empty>{tx(lang, 'Henüz hareket yok.', 'No movement yet.')}</Empty> : (
-                  <div className="divide-y" style={{ borderColor: C.border }}>
-                    {rows.map(([cur, b]) => {
-                      const personalNote = k === 'personal' && Math.abs(b.balance) > 0.004
-                        ? (b.balance < 0 ? tx(lang, 'Şirket bu kişiye borçlu', 'Company owes this person') : tx(lang, 'Kişide şirket parası', 'Company money with this person'))
-                        : null
-                      return (
-                        <div key={cur} className="px-4 py-3">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="text-xs font-semibold" style={{ color: C.muted }}>{cur}</span>
-                            <span className="text-lg font-bold" style={{ color: b.balance < 0 ? C.red : C.text }}>{fmtMoney(b.balance, cur)}</span>
-                          </div>
-                          {personalNote && (
-                            <div className="flex items-center justify-between gap-2 mt-0.5">
-                              <span className="text-[11px] font-semibold" style={{ color: b.balance < 0 ? C.red : '#7C3AED' }}>{personalNote}</span>
-                              {b.balance < 0 && (
-                                <button onClick={() => openForm('', acc, cur, tx(lang, 'Geri ödeme', 'Reimbursement'), String(Math.abs(b.balance)))}
-                                  className="text-[11px] font-semibold underline" style={{ color: C.brand }}>
-                                  {tx(lang, 'Geri ödeme gir', 'Record payback')}
-                                </button>
-                              )}
-                            </div>
-                          )}
-                          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 mt-2 text-[11px]" style={{ color: C.muted }}>
-                            <span>{tx(lang, 'Tahsilat', 'Collected')}: <b style={{ color: C.green }}>{fmtMoney(b.in, '')}</b></span>
-                            <span>{tx(lang, 'Gider', 'Spent')}: <b style={{ color: C.red }}>{fmtMoney(b.out, '')}</b></span>
-                            <span>{tx(lang, 'Gelen transfer', 'Transfers in')}: <b>{fmtMoney(b.tin, '')}</b></span>
-                            <span>{tx(lang, 'Giden transfer', 'Transfers out')}: <b>{fmtMoney(b.tout, '')}</b></span>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </Card>
-            )
-          })}
-        </div>
-        <p className="text-[11px]" style={{ color: C.muted }}>
-          {tx(lang,
-            'Bakiye = tahsilat − gider + gelen transfer − giden transfer (tüm zamanlar). Kişisel hesapta eksi bakiye, şirketin o kişiye borcudur. Kasada önceden duran para varsa "Transfer / mahsup" ile hesap seçmeden açılış bakiyesi girin.',
-            'Balance = collected − spent + transfers in − transfers out (all time). A negative personal balance is what the company owes that person. If an account held money before, add it once as an opening balance with "Transfer / settle".')}
-        </p>
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-4 items-start">
+          {/* Sol: hesap listesi */}
+          <Card title={tx(lang, 'Hesaplar', 'Accounts')} icon={<Landmark size={15} color={C.brand} />}>
+            <div className="p-2 space-y-1">
+              {accountOrder.map(acc => {
+                const meta = KIND_META[kindOf(acc)]
+                const Icon = meta.icon
+                const bals = [...(balances.get(acc) ?? new Map<string, Bal>()).entries()].filter(([, x]) => Math.abs(x.balance) > 0.004)
+                if (acc === NONE && !bals.length) return null
+                const active = acc === sel
+                return (
+                  <button key={acc} onClick={() => setAccFilter(acc)}
+                    className="w-full flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-left transition-colors"
+                    style={active ? { background: meta.tint, outline: `2px solid ${meta.color}33` } : undefined}>
+                    <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: meta.tint }}><Icon size={15} color={meta.color} /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-semibold truncate" style={{ color: C.text }}>{accLabel(acc)}</span>
+                      {bals.length ? bals.map(([cur, x]) => (
+                        <span key={cur} className="block text-xs font-semibold" style={{ color: x.balance < 0 ? C.red : C.green }}>{fmtMoney(x.balance, cur)}</span>
+                      )) : <span className="block text-xs" style={{ color: C.muted }}>0</span>}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </Card>
 
-        {/* Hareketler */}
-        <Card title={tx(lang, 'Hareketler', 'Movements') + ` (${ledger.length})`} icon={<ArrowRightLeft size={15} color={C.brand} />}
-          action={
+          {/* Sağ: seçili hesabın girenleri ve çıkanları */}
+          <div className="space-y-3 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <select value={accFilter} onChange={e => setAccFilter(e.target.value)} className="rounded-lg px-2 py-1 text-xs bg-white" style={inputStyle}>
-                <option value="">{tx(lang, 'Tüm hesaplar', 'All accounts')}</option>
-                {accountOrder.map(a => <option key={a} value={a}>{accLabel(a)}</option>)}
-              </select>
+              <p className="text-base font-bold flex-1" style={{ color: C.text }}>{accLabel(sel)}</p>
               <div className="inline-flex rounded-lg p-0.5 bg-white" style={{ border: `1px solid ${C.border}` }}>
                 {periods.map(p => (
-                  <button key={p.key} onClick={() => setPeriod(p.key)} className="px-2 py-1 rounded-md text-[11px] font-semibold"
+                  <button key={p.key} onClick={() => setPeriod(p.key)} className="px-2.5 py-1 rounded-md text-xs font-semibold"
                     style={period === p.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>{p.label}</button>
                 ))}
               </div>
             </div>
-          }>
-          {!ledger.length ? <Empty>{tx(lang, 'Bu filtrede hareket yok.', 'No movements for this filter.')}</Empty> : (
-            <div className="divide-y max-h-[640px] overflow-y-auto" style={{ borderColor: C.border }}>
-              {ledger.map(m => {
-                const plus = m.amount >= 0
-                const Arrow = plus ? ArrowDownLeft : ArrowUpRight
-                const label = { collection: tx(lang, 'Tahsilat', 'Collection'), expense: tx(lang, 'Gider', 'Expense'), transferIn: tx(lang, 'Transfer', 'Transfer'), transferOut: tx(lang, 'Transfer', 'Transfer') }[m.kind]
-                const title = m.href ? <Link href={m.href} className="hover:underline">{m.title}</Link> : m.title
-                return (
-                  <div key={m.key} className="flex items-center gap-3 px-4 py-2.5">
-                    <span className="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style={{ background: plus ? '#dcfce7' : '#fee2e2' }}>
-                      <Arrow size={14} color={plus ? C.green : C.red} />
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate" style={{ color: C.text }}>{title}</p>
-                      <p className="text-[11px] truncate" style={{ color: C.muted }}>
-                        {fmtDate(m.date)} · {label} · {accLabel(m.account)}{m.sub ? ` · ${m.sub}` : ''}
-                      </p>
+
+            {owedRows.map(([cur, x]) => (
+              <div key={cur} className="flex flex-wrap items-center gap-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: '#fee2e2', color: '#991B1B' }}>
+                <span className="flex-1">{tx(lang, 'Bu kişi şirket için kendi cebinden ödedi. Şirketin ona borcu:', 'This person paid company costs themselves. The company owes them:')} <b>{fmtMoney(Math.abs(x.balance), cur)}</b></span>
+                <button onClick={() => openForm('', sel, cur, tx(lang, 'Geri ödeme', 'Reimbursement'), String(Math.abs(x.balance)))}
+                  className="px-3 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.brand }}>
+                  {tx(lang, 'Geri ödeme gir', 'Record payback')}
+                </button>
+              </div>
+            ))}
+
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+              {([
+                { list: ins, plus: true, title: tx(lang, 'Bu hesaba giren', 'Money in'), empty: tx(lang, 'Bu dönemde giriş yok.', 'Nothing came in this period.') },
+                { list: outs, plus: false, title: tx(lang, 'Bu hesaptan çıkan / harcanan', 'Money out / spent'), empty: tx(lang, 'Bu dönemde çıkış yok.', 'Nothing went out this period.') },
+              ]).map(col => (
+                <Card key={String(col.plus)} tint={col.plus ? '#ecfdf3' : '#fef2f2'}
+                  icon={col.plus ? <ArrowDownLeft size={15} color={C.green} /> : <ArrowUpRight size={15} color={C.red} />}
+                  title={`${col.title} (${col.list.length})`}
+                  action={<span className="text-sm font-bold text-right" style={{ color: col.plus ? C.green : C.red }}>
+                    {totals(col.list).map(([cur, v]) => <span key={cur} className="block">{fmtMoney(v, cur)}</span>)}
+                  </span>}>
+                  {!col.list.length ? <Empty>{col.empty}</Empty> : (
+                    <div className="divide-y divide-[#ede9e3] max-h-[560px] overflow-y-auto" style={{ borderColor: C.border }}>
+                      {col.list.map(m => <MoveRow key={m.key} m={m} {...rowProps} />)}
                     </div>
-                    <span className="text-sm font-semibold whitespace-nowrap" style={{ color: plus ? C.green : C.red }}>
-                      {plus ? '+' : '−'}{fmtMoney(Math.abs(m.amount), m.currency)}
-                    </span>
-                    {m.transferId && isAdmin ? (
-                      <button onClick={() => deleteTransfer(m.transferId!)} title={tx(lang, 'Sil', 'Delete')} className="p-1 rounded hover:bg-red-50">
-                        <Trash2 size={13} color={C.red} />
-                      </button>
-                    ) : <span className="w-[21px]" />}
-                  </div>
-                )
-              })}
+                  )}
+                </Card>
+              ))}
             </div>
-          )}
-        </Card>
+          </div>
+        </div>
+        <p className="text-[11px]" style={{ color: C.muted }}>
+          {tx(lang,
+            'Bakiye = giren − çıkan (tüm zamanlar). Bir kasada önceden duran para varsa "Transfer / mahsup" ile "Nereden" boş bırakarak açılış bakiyesi girin.',
+            'Balance = money in − money out (all time). If an account already held money, add it once as an opening balance with "Transfer / settle", leaving "From" empty.')}
+        </p>
       </>)}
 
       {/* Transfer formu */}
@@ -421,6 +391,28 @@ function SummaryBox({ title, hint, m, color, icon: Icon, target, rates, lang }: 
         <p key={cur} className="text-lg font-bold leading-tight" style={{ color: v < 0 ? C.red : color }}>{fmtMoney(v, cur)}</p>
       )) : <p className="text-lg font-bold" style={{ color: C.faint }}>0</p>}
       {lines.length > 1 && <p className="text-[11px] mt-1" style={{ color: C.muted }}>≈ {fmtMoney(c.total, target)}{c.missing.length ? ` (${tx(lang, 'kur yok', 'no rate')}: ${c.missing.join(', ')})` : ''}</p>}
+    </div>
+  )
+}
+
+function MoveRow({ m, lang, isAdmin, onDelete }: { m: Move; lang: string; isAdmin: boolean; onDelete: (id: number) => void }) {
+  const plus = m.amount >= 0
+  const label = { collection: tx(lang, 'Tahsilat', 'Collection'), expense: tx(lang, 'Gider', 'Expense'), transferIn: tx(lang, 'Transfer', 'Transfer'), transferOut: tx(lang, 'Transfer', 'Transfer') }[m.kind]
+  const title = m.href ? <Link href={m.href} className="hover:underline">{m.title}</Link> : m.title
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-medium truncate" style={{ color: C.text }}>{title}</p>
+        <p className="text-[11px] truncate" style={{ color: C.muted }}>{fmtDate(m.date)} · {label}{m.sub ? ` · ${m.sub}` : ''}</p>
+      </div>
+      <span className="text-sm font-semibold whitespace-nowrap" style={{ color: plus ? C.green : C.red }}>
+        {plus ? '+' : '−'}{fmtMoney(Math.abs(m.amount), m.currency)}
+      </span>
+      {m.transferId && isAdmin && (
+        <button onClick={() => onDelete(m.transferId!)} title={tx(lang, 'Sil', 'Delete')} className="p-1 rounded hover:bg-red-50">
+          <Trash2 size={13} color={C.red} />
+        </button>
+      )}
     </div>
   )
 }
