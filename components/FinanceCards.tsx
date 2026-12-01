@@ -13,43 +13,84 @@ import { C, tx, Tip, daysUntil } from '@/components/ui'
 
 type Totals = { earned: number; collected: number; toCollect: number; overdue: number; expenses: number; net: number }
 const KEYS: (keyof Totals)[] = ['earned', 'collected', 'toCollect', 'overdue', 'expenses', 'net']
+export type Period = 'month' | 'lastMonth' | 'year' | 'all'
+
+type Raw = {
+  matches: { id: number; bondlio_fee: number; fee_currency: string | null; start_date: string | null }[]
+  inst: { match_id: number; amount: number; currency: string; fee_equiv: number | null; paid: boolean; due_date: string | null; paid_date: string | null }[]
+  exp: { amount: number | null; currency: string | null; expense_date: string | null }[]
+}
+
+/** [from, to] (YYYY-MM-DD) of a period; null = all time. */
+function rangeOf(period: Period): [string, string] | null {
+  const now = new Date()
+  const y = now.getFullYear(), m = now.getMonth()
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  if (period === 'month') return [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))]
+  if (period === 'lastMonth') return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))]
+  if (period === 'year') return [iso(new Date(y, 0, 1)), iso(new Date(y, 11, 31))]
+  return null
+}
+
+/**
+ * Dönem kuralları:
+ *  Kazanılan     = dönemde başlayan yerleşmelerin ücreti
+ *  Tahsil edilen = dönemde ödenen taksitler (ödeme tarihine göre)
+ *  Tahsil edilecek = Tümü: toplam kalan · Dönem: vadesi dönemde olup ödenmemiş taksitler
+ *  Gecikmiş      = her zaman bugün itibarıyla
+ *  Giderler      = dönemdeki giderler · Net = tahsil − gider
+ */
+function compute(raw: Raw, period: Period): [string, Totals][] {
+  const r = rangeOf(period)
+  const inR = (d: string | null | undefined) => !r || (!!d && d.slice(0, 10) >= r[0] && d.slice(0, 10) <= r[1])
+  const map = new Map<string, Totals>()
+  const get = (c: string) => { if (!map.has(c)) map.set(c, { earned: 0, collected: 0, toCollect: 0, overdue: 0, expenses: 0, net: 0 }); return map.get(c)! }
+  for (const p of raw.matches) {
+    const cur = p.fee_currency || 'USD'
+    const g = get(cur)
+    const mi = raw.inst.filter(i => i.match_id === p.id)
+    const eq = (i: Raw['inst'][number]) => Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0))
+    const paidAll = mi.filter(i => i.paid).reduce((s, i) => s + eq(i), 0)
+    if (inR(p.start_date)) g.earned += Number(p.bondlio_fee)
+    g.collected += mi.filter(i => i.paid && inR(i.paid_date ?? i.due_date)).reduce((s, i) => s + eq(i), 0)
+    g.toCollect += r ? mi.filter(i => !i.paid && inR(i.due_date)).reduce((s, i) => s + eq(i), 0) : Number(p.bondlio_fee) - paidAll
+    g.overdue += mi.filter(i => !i.paid && (daysUntil(i.due_date) ?? 0) < 0).reduce((s, i) => s + eq(i), 0)
+  }
+  for (const e of raw.exp) if (inR(e.expense_date)) get(e.currency || 'TRY').expenses += Number(e.amount) || 0
+  for (const g of map.values()) g.net = g.collected - g.expenses
+  return [...map.entries()]
+    .filter(([, t]) => KEYS.some(k => Math.abs(t[k]) > 0.004))
+    .sort((a, b) => b[1].earned - a[1].earned || b[1].collected - a[1].collected || a[0].localeCompare(b[0]))
+}
+
+const PERIOD_KEY = 'bondlio_finance_period'
 
 export function FinanceCards({ lang }: { lang: string }) {
   const { lookups } = useLookups()
-  const [byCur, setByCur] = useState<[string, Totals][] | null>(null)
+  const [raw, setRaw] = useState<Raw | null>(null)
   const [rates, setRates] = useState<ExchangeRate[]>([])
   const [target, setTarget] = useState('TRY')
+  const [period, setPeriodState] = useState<Period>(() =>
+    (typeof localStorage !== 'undefined' && (localStorage.getItem(PERIOD_KEY) as Period)) || 'month')
+  const setPeriod = (p: Period) => { setPeriodState(p); localStorage.setItem(PERIOD_KEY, p) }
 
   useEffect(() => {
     let alive = true
     const sb = createClient()
     Promise.all([
-      sb.from('matches').select('id, bondlio_fee, fee_currency').not('bondlio_fee', 'is', null),
-      sb.from('installments').select('match_id, amount, currency, fee_equiv, paid, due_date'),
-      sb.from('expenses').select('amount, currency'),
+      sb.from('matches').select('id, bondlio_fee, fee_currency, start_date').not('bondlio_fee', 'is', null),
+      sb.from('installments').select('match_id, amount, currency, fee_equiv, paid, due_date, paid_date'),
+      sb.from('expenses').select('amount, currency, expense_date'),
       fetchRates(),
     ]).then(([{ data: m }, { data: inst }, { data: exp }, r]) => {
       if (!alive) return
-      const map = new Map<string, Totals>()
-      const get = (c: string) => { if (!map.has(c)) map.set(c, { earned: 0, collected: 0, toCollect: 0, overdue: 0, expenses: 0, net: 0 }); return map.get(c)! }
-      for (const p of m ?? []) {
-        const cur = p.fee_currency || 'USD'
-        const g = get(cur)
-        const mi = (inst ?? []).filter(i => i.match_id === p.id)
-        const eq = (i: { amount: number; currency: string; fee_equiv: number | null }) => Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0))
-        const paid = mi.filter(i => i.paid).reduce((s, i) => s + eq(i), 0)
-        g.earned += Number(p.bondlio_fee)
-        g.collected += paid
-        g.toCollect += Number(p.bondlio_fee) - paid
-        g.overdue += mi.filter(i => !i.paid && (daysUntil(i.due_date) ?? 0) < 0).reduce((s, i) => s + eq(i), 0)
-      }
-      for (const e of exp ?? []) get(e.currency || 'TRY').expenses += Number(e.amount) || 0
-      for (const g of map.values()) g.net = g.collected - g.expenses
-      setByCur([...map.entries()].sort((a, b) => b[1].earned - a[1].earned || a[0].localeCompare(b[0])))
+      setRaw({ matches: (m ?? []) as Raw['matches'], inst: (inst ?? []) as Raw['inst'], exp: (exp ?? []) as Raw['exp'] })
       setRates(r)
     })
     return () => { alive = false }
   }, [])
+
+  const byCur = useMemo(() => (raw ? compute(raw, period) : null), [raw, period])
 
   const symbol = (code: string) => lookups.currencies.find(c => c.code === code)?.symbol || ''
   const fmt = (v: number, code: string) => {
@@ -59,10 +100,10 @@ export function FinanceCards({ lang }: { lang: string }) {
   }
 
   const label: Record<keyof Totals, string> = {
-    earned: tx(lang, 'Kazanılan (ücretler)', 'Earned (fees)'),
+    earned: period === 'all' ? tx(lang, 'Kazanılan (ücretler)', 'Earned (fees)') : tx(lang, 'Kazanılan (dönemde başlayan)', 'Earned (started in period)'),
     collected: tx(lang, 'Tahsil edilen', 'Collected'),
-    toCollect: tx(lang, 'Tahsil edilecek', 'To be collected'),
-    overdue: tx(lang, 'Gecikmiş', 'Overdue'),
+    toCollect: period === 'all' ? tx(lang, 'Tahsil edilecek', 'To be collected') : tx(lang, 'Dönemde vadeli (ödenmemiş)', 'Due in period (unpaid)'),
+    overdue: tx(lang, 'Gecikmiş (bugün itibarıyla)', 'Overdue (as of today)'),
     expenses: tx(lang, 'Ödenen giderler', 'Expenses paid'),
     net: tx(lang, 'Net (tahsil − gider)', 'Net (collected − expenses)'),
   }
@@ -88,10 +129,33 @@ export function FinanceCards({ lang }: { lang: string }) {
   }, [byCur, target, rates])
 
   if (!byCur) return <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>…</div>
-  if (!byCur.length) return null
 
+  const r = rangeOf(period)
+  const periods: { key: Period; label: string }[] = [
+    { key: 'month', label: tx(lang, 'Bu ay', 'This month') },
+    { key: 'lastMonth', label: tx(lang, 'Geçen ay', 'Last month') },
+    { key: 'year', label: tx(lang, 'Bu yıl', 'This year') },
+    { key: 'all', label: tx(lang, 'Tümü', 'All time') },
+  ]
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-xl p-1 bg-white" style={{ border: `1px solid ${C.border}` }}>
+          {periods.map(p => (
+            <button key={p.key} onClick={() => setPeriod(p.key)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+              style={period === p.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+        {r && <span className="text-xs" style={{ color: C.muted }}>{new Date(r[0]).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR')} – {new Date(r[1]).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR')}</span>}
+      </div>
+      {!byCur.length && (
+        <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>
+          {tx(lang, 'Bu dönemde para hareketi yok.', 'No money movement in this period.')}
+        </div>
+      )}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
         {byCur.map(([code, t]) => (
           <div key={code} className="bg-white rounded-2xl px-5 py-4" style={{ border: `1px solid ${C.border}` }}>

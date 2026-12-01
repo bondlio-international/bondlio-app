@@ -13,6 +13,7 @@ import {
   Megaphone,
   CalendarDays,
   Wallet,
+  Landmark,
   LogOut,
   Menu,
   Settings,
@@ -39,6 +40,7 @@ const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
   ] },
   { tr: 'Para', en: 'Money', items: [
     { href: '/dashboard/collections', labelTr: 'Tahsilat', labelEn: 'Collections', icon: Wallet, tint: '#caf3dd' },
+    { href: '/dashboard/cash', labelTr: 'Kasa & Hesaplar', labelEn: 'Cash & Accounts', icon: Landmark, tint: '#fdf1c7' },
     { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown, tint: '#ffccd3' },
   ] },
   { tr: 'İçerik', en: 'Content', items: [
@@ -95,7 +97,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
   // Para sayfaları sadece admin + personel, Admin sayfası sadece admin
   const canOpen = (href: string) => {
-    if (!canSeeMoney && ['/dashboard/collections', '/dashboard/expenses'].includes(href)) return false
+    if (!canSeeMoney && ['/dashboard/collections', '/dashboard/cash', '/dashboard/expenses'].includes(href)) return false
     if (!isAdmin && href === '/dashboard/admin') return false
     return true
   }
@@ -103,7 +105,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
     .map(g => ({ ...g, items: g.items.filter(i => canOpen(i.href)) }))
     .filter(g => g.items.length > 0)
   const role = ROLE_LABEL[userRole]
-  const initials = (userName || 'B').split(/s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
+  const initials = (userName || 'B').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
   return (
     <div className="flex h-screen w-screen overflow-hidden" style={{ background: '#F7F6FB' }}>

@@ -15,7 +15,7 @@ export type LookupRow = {
   sort_order: number
 }
 
-type LookupItem = { id: number; name: string; name_en?: string; color?: string; parent_id?: number | null }
+type LookupItem = { id: number; name: string; name_en?: string; color?: string; parent_id?: number | null; code?: string }
 type CurrencyItem = { id: number; code: string; name: string; symbol: string }
 
 type Lookups = {
@@ -107,7 +107,7 @@ function useLookupsState() {
         out.currencies.push({ id: r.id, code: r.code ?? '', name: r.name, symbol: r.symbol ?? '' })
       } else {
         (out[key] as LookupItem[]).push({
-          id: r.id, name: r.name, name_en: r.name_en ?? undefined, color: r.color ?? undefined, parent_id: r.parent_id,
+          id: r.id, name: r.name, name_en: r.name_en ?? undefined, color: r.color ?? undefined, parent_id: r.parent_id, code: r.code ?? undefined,
         })
       }
     }
