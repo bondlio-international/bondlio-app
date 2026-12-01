@@ -20,6 +20,7 @@ import {
   ChevronLeft, ChevronRight, Pencil, Trash2, Info, X, Star
 } from 'lucide-react'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { MobileCards } from '@/components/MobileCards'
 
 type Agent = {
   id: number
@@ -218,7 +219,7 @@ export default function AgentsPage() {
             <div className="p-12 text-center text-gray-400">{L.loading}</div>
           ) : (
             <>
-              <table className="w-full">
+              <table className="w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: '#d9d3f1', borderBottom: '1px solid #ede9e3' }}>
@@ -265,6 +266,8 @@ export default function AgentsPage() {
                   )}
                 </tbody>
               </table>
+              {/* Telefonda kart görünümü */}
+              <MobileCards table={table} mainId="full_name" />
 
               <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #ede9e3' }}>
                 <div className="flex items-center gap-2">

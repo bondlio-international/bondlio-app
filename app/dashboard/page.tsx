@@ -115,7 +115,7 @@ export default function DashboardPage() {
       {canSeeMoney && <FinanceCards lang={lang} />}
 
       {/* Üst 4 kart */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         {[
           { label: tx(lang, 'Toplam İşveren', 'Employers'), value: counts.employers, icon: Building2, color: '#8B5CF6' },
           { label: tx(lang, 'Toplam Aday', 'Applicants'), value: counts.candidates, icon: Users, color: '#3B82F6' },
@@ -124,13 +124,13 @@ export default function DashboardPage() {
         ].map(card => {
           const Icon = card.icon
           return (
-            <div key={card.label} className="bg-white rounded-2xl p-5" style={{ border: '1px solid #ede9e3' }}>
+            <div key={card.label} className="bg-white rounded-2xl p-3 md:p-5" style={{ border: '1px solid #ede9e3' }}>
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-xs text-gray-400 mb-1">{card.label}</p>
-                  <p className="text-3xl font-bold" style={{ color: '#4A4A4A' }}>{card.value}</p>
+                  <p className="text-2xl md:text-3xl font-bold" style={{ color: '#4A4A4A' }}>{card.value}</p>
                 </div>
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center"
+                <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center flex-shrink-0"
                   style={{ background: `${card.color}18` }}>
                   <Icon size={20} color={card.color} />
                 </div>
@@ -141,7 +141,7 @@ export default function DashboardPage() {
       </div>
 
       {/* İkinci 4 kart */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         {[
           { label: tx(lang, 'Açık Talep', 'Open Orders'), value: counts.requests_open, icon: FileText, color: '#6B7280' },
           { label: tx(lang, 'Biten Yerleşme', 'Ended Placements'), value: counts.matches_passive, icon: Clock, color: '#9CA3AF' },
@@ -150,13 +150,13 @@ export default function DashboardPage() {
         ].map(card => {
           const Icon = card.icon
           return (
-            <div key={card.label} className="bg-white rounded-2xl p-5" style={{ border: '1px solid #ede9e3' }}>
+            <div key={card.label} className="bg-white rounded-2xl p-3 md:p-5" style={{ border: '1px solid #ede9e3' }}>
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-xs text-gray-400 mb-1">{card.label}</p>
-                  <p className="text-3xl font-bold" style={{ color: card.color }}>{card.value}</p>
+                  <p className="text-2xl md:text-3xl font-bold" style={{ color: card.color }}>{card.value}</p>
                 </div>
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center"
+                <div className="w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center flex-shrink-0"
                   style={{ background: `${card.color}18` }}>
                   <Icon size={20} color={card.color} />
                 </div>
@@ -226,7 +226,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Alt — Son eşleşmeler + Açık talepler */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
         {/* Son eşleşmeler */}
         <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>

@@ -225,7 +225,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Content */}
         <DialogHost lang={lang} />
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4">
           {children}
         </main>
       </div>

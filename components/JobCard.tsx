@@ -55,7 +55,10 @@ const funnelColor = (s: string) => FUNNEL.find(f => f.name === s)?.color ?? C.mu
 // Çalışma şekli rozet renkleri (belirgin)
 const WORK_COLOR: Record<string, string> = { 'Yatılı': '#0E7490', 'Gündüzlü': '#2563EB', 'Yatılı & Gündüzlü': '#7C3AED' }
 // Aday satırı sütunları: aday · legal · uyum · not · durum · sil
-const FUNNEL_GRID = 'grid grid-cols-[minmax(150px,1.4fr)_minmax(100px,0.9fr)_52px_minmax(140px,2fr)_120px_24px] gap-3'
+// Masaüstünde sütunlar (aday · legal · uyum · not · durum · sil); telefonda alt alta akar
+const FUNNEL_COLS = 'md:grid-cols-[minmax(150px,1.4fr)_minmax(100px,0.9fr)_52px_minmax(140px,2fr)_120px_24px] md:gap-3'
+const FUNNEL_GRID = `flex flex-wrap items-center gap-2 md:grid ${FUNNEL_COLS}`
+const FUNNEL_HEAD = `hidden md:grid ${FUNNEL_COLS}`
 
 const CRIT_ICON: Record<CriterionKey, React.ComponentType<{ size?: number; color?: string }>> = {
   service: Briefcase, workType: Home, nationality: Flag, language: Languages, religion: BookOpen, age: Cake,
@@ -322,7 +325,7 @@ export function JobCard({
               <p className="text-xs py-1" style={{ color: C.muted }}>{tx(lang, 'Henüz aday yok. "Öneriler" ile uygun adayları görün.', 'No applicants yet. Use "Suggestions".')}</p>
             ) : (
               <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
-                <div className={`${FUNNEL_GRID} px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide`} style={{ background: C.bg, color: C.muted }}>
+                <div className={`${FUNNEL_HEAD} px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide`} style={{ background: C.bg, color: C.muted }}>
                   <span>{tx(lang, 'Aday', 'Applicant')}</span>
                   <span>{tx(lang, 'Legal', 'Legal')}</span>
                   <span>{tx(lang, 'Uyum', 'Fit')}</span>
@@ -339,7 +342,7 @@ export function JobCard({
                     <div key={row.id} className={`${FUNNEL_GRID} px-3 py-2 items-center`}
                       style={{ borderTop: `1px solid ${C.border}`, background: lost ? '#fafafa' : '#fff', opacity: lost ? 0.7 : 1 }}>
                       {/* aday */}
-                      <div className="min-w-0">
+                      <div className="min-w-0 w-full md:w-auto">
                         <p className="text-sm font-semibold flex items-center gap-1.5 truncate" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
                           <BlacklistMark on={c?.blacklist} lang={lang} size={13} />
                           <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline truncate">{c?.full_name ?? `#${row.candidate_id}`}</Link>
@@ -356,7 +359,7 @@ export function JobCard({
                       <span>{score && <Tip label={<ScoreLamps score={score} lang={lang} />}><ScoreBadge percent={score.percent} /></Tip>}</span>
                       {/* not */}
                       {editingNote === row.id ? (
-                        <span className="flex items-center gap-1 min-w-0">
+                        <span className="flex items-center gap-1 min-w-0 w-full md:w-auto order-last md:order-none">
                           <input autoFocus value={noteText} onChange={e => setNoteText(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') saveNote(row); if (e.key === 'Escape') setEditingNote(null) }}
                             className="flex-1 min-w-0 px-2 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.brand}` }}
@@ -365,13 +368,13 @@ export function JobCard({
                         </span>
                       ) : (
                         <button onClick={() => { setEditingNote(row.id); setNoteText(row.note ?? '') }}
-                          className="text-left text-xs inline-flex items-start gap-1 min-w-0" style={{ color: row.note ? C.text : C.muted }}>
+                          className="text-left text-xs inline-flex items-start gap-1 min-w-0 w-full md:w-auto order-last md:order-none" style={{ color: row.note ? C.text : C.muted }}>
                           <MessageSquare size={12} className="flex-shrink-0 mt-0.5" /> <span className="line-clamp-2">{row.note || tx(lang, 'not ekle', 'add note')}</span>
                         </button>
                       )}
                       {/* durum */}
                       <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy}
-                        className="w-full px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
+                        className="w-auto md:w-full ml-auto md:ml-0 px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
                         style={{ background: funnelColor(row.status), color: '#fff', border: 'none' }}>
                         {FUNNEL.map(f => <option key={f.name} value={f.name} style={{ background: '#fff', color: C.text }}>{lang === 'en' ? f.name_en : f.name}</option>)}
                       </select>

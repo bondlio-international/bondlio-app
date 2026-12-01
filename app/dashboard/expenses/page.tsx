@@ -21,6 +21,7 @@ import {
   ChevronLeft, ChevronRight, Pencil, Trash2, Info, X
 } from 'lucide-react'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { MobileCards } from '@/components/MobileCards'
 
 type Expense = {
   id: number
@@ -257,7 +258,7 @@ export default function ExpensesPage() {
             <div className="p-12 text-center text-gray-400">{L.loading}</div>
           ) : (
             <>
-              <table className="w-full">
+              <table className="w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: '#ffccd3', borderBottom: '1px solid #ede9e3' }}>
@@ -304,6 +305,8 @@ export default function ExpensesPage() {
                   )}
                 </tbody>
               </table>
+              {/* Telefonda kart görünümü */}
+              <MobileCards table={table} mainId="description" />
 
               <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #ede9e3' }}>
                 <div className="flex items-center gap-2">

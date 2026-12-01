@@ -54,6 +54,13 @@ export default function ReportsPage() {
   const [workLookup, setWorkLookup] = useState<{ name: string; name_en?: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [current, setCurrent] = useState(0)
+  const [cardScale, setCardScale] = useState(1)
+  useEffect(() => {
+    const fit = () => setCardScale(Math.min(1, (window.innerWidth - 48) / 390))
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [])
   const [reportLang, setReportLang] = useState<'tr' | 'en'>('en')
   const [respLookup, setRespLookup] = useState<{ name: string; name_en?: string }[]>([])
 
@@ -210,7 +217,7 @@ export default function ReportsPage() {
           <thead>
             <tr style={{ background: TINT.requests, color: '#0E7490' }}>
               <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Kalan', 'Left')}</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Başlangıç', 'Start')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold hidden sm:table-cell">{tx(lang, 'Başlangıç', 'Start')}</th>
               <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'İşveren', 'Employer')}</th>
               <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Talep', 'Order')}</th>
             </tr>
@@ -221,12 +228,13 @@ export default function ReportsPage() {
               const u = urgency(d)
               const on = i === current
               return (
-                <tr key={q.id} onClick={() => setCurrent(i)} className="cursor-pointer"
+                <tr key={q.id} onClick={() => { setCurrent(i); if (window.innerWidth < 1280) document.getElementById('offer-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="cursor-pointer"
                   style={{ borderTop: `1px solid ${C.border}`, background: on ? '#fdf1ec' : undefined, boxShadow: on ? `inset 3px 0 0 ${C.brand}` : undefined }}>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: u.bg, color: u.fg }}>{u.label}</span>
+                    {q.desired_start && <p className="sm:hidden text-[10px] mt-1" style={{ color: '#6B7280' }}>{fmtDate(q.desired_start)}</p>}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap text-xs" style={{ color: C.text }}>{fmtDate(q.desired_start) || '—'}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-xs hidden sm:table-cell" style={{ color: C.text }}>{fmtDate(q.desired_start) || '—'}</td>
                   <td className="px-3 py-2">
                     <Link href={`/dashboard/employers/${q.employer_id}`} onClick={e => e.stopPropagation()} className="font-medium hover:underline" style={{ color: C.text }}>
                       {q.employers?.full_name ?? '—'}
@@ -252,14 +260,14 @@ export default function ReportsPage() {
       </div>
 
       {/* ---------- Sağ: seçili iş ilanı ---------- */}
-    <div className="w-full rounded-2xl" style={{
+    <div id="offer-view" className="w-full rounded-2xl scroll-mt-3" style={{
       background: '#777373', minHeight: '85vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
       justifyContent: 'flex-start', padding: '12px 5px'
     }}>
 
 
       {/* Navigasyon */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '10px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
         <button onClick={() => setCurrent(c => Math.max(0, c - 1))} disabled={current === 0}
           style={{
             background: current === 0 ? 'rgba(255,255,255,0.1)' : '#E8673A',
@@ -320,6 +328,9 @@ export default function ReportsPage() {
 
       {/* Story Kartı */}
 
+      {/* Dar ekranda kartı küçült (JPG yine tam boyut) */}
+      <div style={{ width: 390 * cardScale, height: 693 * cardScale }}>
+      <div style={{ transform: `scale(${cardScale})`, transformOrigin: 'top left', width: 390 }}>
       <div id="story-card" style={{
         width: '390px',
         height: '693px',
@@ -567,6 +578,8 @@ export default function ReportsPage() {
           <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px' }}>People · Trust · Connect</span>
         </div>
 
+      </div>
+      </div>
       </div>
 
 

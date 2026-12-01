@@ -19,6 +19,7 @@ import {
   C, TINT, tx, IdCell, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { MobileCards } from '@/components/MobileCards'
 
 type ReqLite = { id: number; employer_id: number; stage: string | null; is_active: boolean | null; service: string | null; created_at: string }
 type MatchLite = { id: number; employer_id: number; is_active: boolean | null; status: string | null }
@@ -256,7 +257,7 @@ export default function EmployersPage() {
             <div className="p-12 text-center text-gray-400">{L.loading}</div>
           ) : (
             <>
-              <table className="w-full">
+              <table className="w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: TINT.employers, borderBottom: `1px solid ${C.border}` }}>
@@ -301,6 +302,8 @@ export default function EmployersPage() {
                   )}
                 </tbody>
               </table>
+              {/* Telefonda kart görünümü */}
+              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/employers/${row.original.id}`)} rowBackground={row => row.original.blacklist ? '#fff5f5' : undefined} empty={L.notFound} />
 
               <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
                 <div className="flex items-center gap-2">

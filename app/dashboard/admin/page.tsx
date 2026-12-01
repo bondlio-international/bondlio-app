@@ -152,9 +152,23 @@ export default function AdminPage() {
                 <span className="text-sm text-gray-400">{L.subtitle}</span>
             </div>
 
-            <div className="flex gap-3 items-start">
+            <div className="flex flex-col md:flex-row gap-3 md:items-start">
+            {/* Telefonda: liste seçimi açılır menü */}
+            <select value={activeTab} onChange={e => { setActiveTab(e.target.value); setShowNew(false); setEditingId(null) }}
+                className="md:hidden w-full px-3 py-2.5 rounded-xl text-sm font-semibold outline-none bg-white"
+                style={{ border: '1px solid #ede9e3', color: '#E8673A' }}>
+                {GROUPS.map(g => (
+                    <optgroup key={g.tr} label={lang === 'en' ? g.en : g.tr}>
+                        {g.keys.map(k => {
+                            const t = TABLES.find(x => x.key === k)
+                            const label = k === 'rates' ? (lang === 'en' ? 'Exchange Rates' : 'Kurlar') : (lang === 'en' ? t!.labelEn : t!.label)
+                            return <option key={k} value={k}>{label}{k !== 'rates' && counts[t!.type] ? ` (${counts[t!.type]})` : ''}</option>
+                        })}
+                    </optgroup>
+                ))}
+            </select>
             {/* Sol: tablo listesi (SMT gibi) */}
-            <nav className="bg-white rounded-2xl p-2 w-56 flex-shrink-0 sticky top-0" style={{ border: '1px solid #ede9e3' }}>
+            <nav className="hidden md:block bg-white rounded-2xl p-2 w-56 flex-shrink-0 sticky top-0" style={{ border: '1px solid #ede9e3' }}>
                 {GROUPS.map(g => (
                     <div key={g.tr} className="mb-2 last:mb-0">
                         <p className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{lang === 'en' ? g.en : g.tr}</p>

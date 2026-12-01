@@ -26,6 +26,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { C, TINT, tx, Tip, LegalDot, StageProgress, CAND_LOST } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
+import { MobileCards } from '@/components/MobileCards'
 
 
 
@@ -405,7 +406,7 @@ export default function CandidatesPage() {
             <div className="p-12 text-center text-gray-400">{labels.loading}</div>
           ) : (
             <>
-              <table className="w-full">
+              <table className="w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: '#d7f5ee', borderBottom: '1px solid #ede9e3' }}>
@@ -454,6 +455,8 @@ export default function CandidatesPage() {
                   )}
                 </tbody>
               </table>
+              {/* Telefonda kart görünümü */}
+              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? '#fff5f5' : undefined} empty={L.notFound} />
 
               <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #ede9e3' }}>
                 <div className="flex items-center gap-2">
