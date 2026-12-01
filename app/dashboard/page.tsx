@@ -6,10 +6,15 @@ import { Users, Building2, Handshake, Link2, Bell, AlertTriangle, Clock, FileTex
 import { useLang } from '@/lib/LangContext'
 import Link from 'next/link'
 import { FinanceCards } from '@/components/FinanceCards'
+import { tx } from '@/components/ui'
+import { useLookups } from '@/lib/useLookups'
+import { showName } from '@/lib/i18n'
 
 export default function DashboardPage() {
   const supabase = createClient()
   const { canSeeMoney, lang } = useLang()
+  const { lookups } = useLookups()
+  const dateFmt = (d: string) => new Date(d).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR')
   const [loading, setLoading] = useState(true)
   const [counts, setCounts] = useState({
     candidates: 0,
@@ -99,7 +104,7 @@ export default function DashboardPage() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
-      <p className="text-gray-400">Yükleniyor...</p>
+      <p className="text-gray-400">{tx(lang, 'Yükleniyor...', 'Loading...')}</p>
     </div>
   )
 
@@ -112,10 +117,10 @@ export default function DashboardPage() {
       {/* Üst 4 kart */}
       <div className="grid grid-cols-4 gap-4">
         {[
-          { label: 'Toplam İşveren', value: counts.employers, icon: Building2, color: '#8B5CF6' },
-          { label: 'Toplam Aday', value: counts.candidates, icon: Users, color: '#3B82F6' },
-          { label: 'Aktif Aracı', value: counts.agents, icon: Handshake, color: '#E8673A' },
-          { label: 'Aktif Eşleşme', value: counts.matches_active, icon: Link2, color: '#10B981' },
+          { label: tx(lang, 'Toplam İşveren', 'Employers'), value: counts.employers, icon: Building2, color: '#8B5CF6' },
+          { label: tx(lang, 'Toplam Aday', 'Applicants'), value: counts.candidates, icon: Users, color: '#3B82F6' },
+          { label: tx(lang, 'Aktif Aracı', 'Active Agents'), value: counts.agents, icon: Handshake, color: '#E8673A' },
+          { label: tx(lang, 'Aktif Yerleşme', 'Active Placements'), value: counts.matches_active, icon: Link2, color: '#10B981' },
         ].map(card => {
           const Icon = card.icon
           return (
@@ -138,10 +143,10 @@ export default function DashboardPage() {
       {/* İkinci 4 kart */}
       <div className="grid grid-cols-4 gap-4">
         {[
-          { label: 'Açık Talep', value: counts.requests_open, icon: FileText, color: '#6B7280' },
-          { label: 'Pasif Eşleşme', value: counts.matches_passive, icon: Clock, color: '#9CA3AF' },
-          { label: 'Değişim Talebi', value: counts.replacement, icon: AlertTriangle, color: counts.replacement > 0 ? '#EF4444' : '#9CA3AF' },
-          ...(canSeeMoney ? [{ label: 'Bekleyen Komisyon', value: counts.pending_commission, icon: Bell, color: counts.pending_commission > 0 ? '#F59E0B' : '#9CA3AF' }] : []),
+          { label: tx(lang, 'Açık Talep', 'Open Orders'), value: counts.requests_open, icon: FileText, color: '#6B7280' },
+          { label: tx(lang, 'Biten Yerleşme', 'Ended Placements'), value: counts.matches_passive, icon: Clock, color: '#9CA3AF' },
+          { label: tx(lang, 'Değişim Talebi', 'Replacement Requests'), value: counts.replacement, icon: AlertTriangle, color: counts.replacement > 0 ? '#EF4444' : '#9CA3AF' },
+          ...(canSeeMoney ? [{ label: tx(lang, 'Bekleyen Komisyon', 'Pending Commissions'), value: counts.pending_commission, icon: Bell, color: counts.pending_commission > 0 ? '#F59E0B' : '#9CA3AF' }] : []),
         ].map(card => {
           const Icon = card.icon
           return (
@@ -171,23 +176,23 @@ export default function DashboardPage() {
           <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
             <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid #ede9e3' }}>
               <Bell size={15} color="#EF4444" />
-              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Yaklaşan Alarmlar</p>
+              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{tx(lang, 'Yaklaşan Alarmlar', 'Upcoming Alerts')}</p>
               <span className="ml-auto text-xs px-2 py-0.5 rounded-full"
                 style={{ background: alerts.length > 0 ? '#FEF2F2' : '#F7F6FB', color: alerts.length > 0 ? '#EF4444' : '#9CA3AF' }}>
                 {alerts.length}
               </span>
             </div>
             {alerts.length === 0 ? (
-              <p className="text-xs text-gray-400 p-4">Yaklaşan alarm yok.</p>
+              <p className="text-xs text-gray-400 p-4">{tx(lang, 'Yaklaşan alarm yok.', 'No upcoming alerts.')}</p>
             ) : alerts.map(a => (
               <div key={a.id} className="flex items-center justify-between px-4 py-2.5"
                 style={{ borderBottom: '1px solid #f3f0eb' }}>
                 <div>
                   <p className="text-sm" style={{ color: '#4A4A4A' }}><Link href={`/dashboard/employers/${a.employer_id}`} className="hover:underline">{a.employers?.full_name ?? '-'}</Link></p>
-                  <p className="text-xs" style={{ color: '#9CA3AF' }}>{a.stage}</p>
+                  <p className="text-xs" style={{ color: '#9CA3AF' }}>{showName(a.stage ?? '', lookups.requestStages, lang)}</p>
                 </div>
                 <span className="text-xs font-medium" style={{ color: '#EF4444' }}>
-                  {a.alert_date ? new Date(a.alert_date).toLocaleDateString('tr-TR') : '-'}
+                  {a.alert_date ? dateFmt(a.alert_date) : '-'}
                 </span>
               </div>
             ))}
@@ -197,14 +202,14 @@ export default function DashboardPage() {
           <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
             <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid #ede9e3' }}>
               <AlertTriangle size={15} color="#F59E0B" />
-              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Değişim Talepleri</p>
+              <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{tx(lang, 'Değişim Talepleri', 'Replacement Requests')}</p>
               <span className="ml-auto text-xs px-2 py-0.5 rounded-full"
                 style={{ background: replacements.length > 0 ? '#FEF3C7' : '#F7F6FB', color: replacements.length > 0 ? '#D97706' : '#9CA3AF' }}>
                 {replacements.length}
               </span>
             </div>
             {replacements.length === 0 ? (
-              <p className="text-xs text-gray-400 p-4">Değişim talebi yok.</p>
+              <p className="text-xs text-gray-400 p-4">{tx(lang, 'Değişim talebi yok.', 'No replacement requests.')}</p>
             ) : replacements.map(r => (
               <div key={r.id} className="flex items-center justify-between px-4 py-2.5"
                 style={{ borderBottom: '1px solid #f3f0eb' }}>
@@ -212,7 +217,7 @@ export default function DashboardPage() {
                   <Link href={`/dashboard/employers/${r.employer_id}`} className="hover:underline">{r.employers?.full_name ?? '-'}</Link> → {r.candidates?.full_name ?? '-'}
                 </p>
                 <span className="text-xs px-2 py-0.5 rounded-full"
-                  style={{ background: '#FEF2F2', color: '#EF4444' }}>⚠️ Değişim</span>
+                  style={{ background: '#FEF2F2', color: '#EF4444' }}>⚠️ {tx(lang, 'Değişim', 'Replacement')}</span>
               </div>
             ))}
           </div>
@@ -227,10 +232,10 @@ export default function DashboardPage() {
         <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
           <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid #ede9e3' }}>
             <Link2 size={15} color="#E8673A" />
-            <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Son Eşleşmeler</p>
+            <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{tx(lang, 'Son Yerleşmeler', 'Recent Placements')}</p>
           </div>
           {recentMatches.length === 0 ? (
-            <p className="text-xs text-gray-400 p-4">Eşleşme yok.</p>
+            <p className="text-xs text-gray-400 p-4">{tx(lang, 'Yerleşme yok.', 'No placements.')}</p>
           ) : recentMatches.map((m, i) => (
             <div key={m.id} className="flex items-center justify-between px-4 py-2.5"
               style={{ borderBottom: i < recentMatches.length - 1 ? '1px solid #f3f0eb' : 'none' }}>
@@ -239,14 +244,14 @@ export default function DashboardPage() {
                   <Link href={`/dashboard/employers/${m.employer_id}`} className="hover:underline">{m.employers?.full_name ?? '-'}</Link> → {m.candidates?.full_name ?? '-'}
                 </p>
                 <p className="text-xs" style={{ color: '#9CA3AF' }}>
-                  {m.start_date ? new Date(m.start_date).toLocaleDateString('tr-TR') : '-'}
+                  {m.start_date ? dateFmt(m.start_date) : '-'}
                   {canSeeMoney && m.bondlio_fee ? ` · ${m.bondlio_fee} ${m.fee_currency}` : ''}
                 </p>
               </div>
               {m.status && (
                 <span className="text-xs px-2 py-0.5 rounded-full text-white"
                   style={{ background: statusColors[m.status] ?? '#6B7280' }}>
-                  {m.status}
+                  {showName(m.status, lookups.matchStatus, lang)}
                 </span>
               )}
             </div>
@@ -257,24 +262,24 @@ export default function DashboardPage() {
         <div className="bg-white rounded-2xl" style={{ border: '1px solid #ede9e3' }}>
           <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid #ede9e3' }}>
             <FileText size={15} color="#E8673A" />
-            <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>Açık Talepler</p>
+            <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{tx(lang, 'Açık Talepler', 'Open Orders')}</p>
           </div>
           {openRequests.length === 0 ? (
-            <p className="text-xs text-gray-400 p-4">Açık talep yok.</p>
+            <p className="text-xs text-gray-400 p-4">{tx(lang, 'Açık talep yok.', 'No open orders.')}</p>
           ) : openRequests.map((r, i) => (
             <div key={r.id} className="flex items-center justify-between px-4 py-2.5"
               style={{ borderBottom: i < openRequests.length - 1 ? '1px solid #f3f0eb' : 'none' }}>
               <div>
                 <p className="text-sm" style={{ color: '#4A4A4A' }}><Link href={`/dashboard/employers/${r.employer_id}`} className="hover:underline">{r.employers?.full_name ?? '-'}</Link></p>
                 <p className="text-xs" style={{ color: '#9CA3AF' }}>
-                  {r.service?.split('/')[0].trim() ?? '-'}
-                  {r.desired_start ? ` · ${new Date(r.desired_start).toLocaleDateString('tr-TR')}` : ''}
+                  {r.service ? showName(r.service, lookups.services, lang) : '-'}
+                  {r.desired_start ? ` · ${dateFmt(r.desired_start)}` : ''}
                 </p>
               </div>
               {r.stage && (
                 <span className="text-xs px-2 py-0.5 rounded-full"
                   style={{ background: '#F7F6FB', color: '#6B7280' }}>
-                  {r.stage}
+                  {showName(r.stage, lookups.requestStages, lang)}
                 </span>
               )}
             </div>

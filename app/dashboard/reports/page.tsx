@@ -5,7 +5,10 @@ import { createClient } from '@/lib/supabase/client'
 import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin } from 'lucide-react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
-import { C, TINT, Tip, daysUntil, fmtDate, fmtMoney } from '@/components/ui'
+import { C, TINT, Tip, tx, daysUntil, fmtDate, fmtMoney } from '@/components/ui'
+import { useLang } from '@/lib/LangContext'
+import { useLookups } from '@/lib/useLookups'
+import { showName } from '@/lib/i18n'
 
 
 type Request = {
@@ -39,6 +42,9 @@ type Request = {
 }
 
 export default function ReportsPage() {
+  // Uygulama dili (tablo, başlıklar); ilan kartının kendi TR/EN düğmesi ayrı
+  const { lang } = useLang()
+  const { lookups } = useLookups()
   const supabase = createClient()
   const [requests, setRequests] = useState<Request[]>([])
   const [natLookup, setNatLookup] = useState<{ name: string; name_en?: string }[]>([])
@@ -158,13 +164,13 @@ export default function ReportsPage() {
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#1a1a1a' }}>
-      <p className="text-gray-400">Yükleniyor...</p>
+      <p className="text-gray-400">{tx(lang, 'Yükleniyor...', 'Loading...')}</p>
     </div>
   )
 
   if (requests.length === 0) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#1a1a1a' }}>
-      <p className="text-gray-400">Açık talep bulunmuyor.</p>
+      <p className="text-gray-400">{tx(lang, 'Açık talep bulunmuyor.', 'No open orders.')}</p>
     </div>
   )
 
@@ -185,11 +191,11 @@ export default function ReportsPage() {
 
   const urgency = (d: number | null) =>
     d == null ? { label: '—', bg: C.bg, fg: C.muted }
-      : d < 0 ? { label: `${-d} gün geçti`, bg: '#FEE2E2', fg: '#B91C1C' }
-        : d === 0 ? { label: 'Bugün', bg: '#FEE2E2', fg: '#B91C1C' }
-          : d <= 7 ? { label: `${d} gün`, bg: '#FFEDD5', fg: '#C2410C' }
-            : d <= 30 ? { label: `${d} gün`, bg: '#FEF9C3', fg: '#A16207' }
-              : { label: `${d} gün`, bg: '#DCFCE7', fg: '#166534' }
+      : d < 0 ? { label: tx(lang, `${-d} gün geçti`, `${-d} days overdue`), bg: '#FEE2E2', fg: '#B91C1C' }
+        : d === 0 ? { label: tx(lang, 'Bugün', 'Today'), bg: '#FEE2E2', fg: '#B91C1C' }
+          : d <= 7 ? { label: tx(lang, `${d} gün`, `${d} days`), bg: '#FFEDD5', fg: '#C2410C' }
+            : d <= 30 ? { label: tx(lang, `${d} gün`, `${d} days`), bg: '#FEF9C3', fg: '#A16207' }
+              : { label: tx(lang, `${d} gün`, `${d} days`), bg: '#DCFCE7', fg: '#166534' }
 
   return (
     <div className="flex flex-col xl:flex-row gap-3 items-start">
@@ -197,16 +203,16 @@ export default function ReportsPage() {
       {/* ---------- Sol: aciliyete göre talepler ---------- */}
       <div className="bg-white rounded-2xl overflow-hidden w-full xl:w-[52%] flex-shrink-0" style={{ border: `1px solid ${C.border}` }}>
         <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
-          <h2 className="text-lg font-bold" style={{ color: C.text }}>İş İlanları <span className="text-sm font-semibold" style={{ color: C.muted }}>({sorted.length})</span></h2>
-          <span className="text-xs" style={{ color: C.muted }}>· en acil en üstte (istenen başlangıca kalan gün)</span>
+          <h2 className="text-lg font-bold" style={{ color: C.text }}>{tx(lang, 'İş İlanları', 'Job Offers')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({sorted.length})</span></h2>
+          <span className="text-xs" style={{ color: C.muted }}>· {tx(lang, 'en acil en üstte (istenen başlangıca kalan gün)', 'most urgent first (days left to wanted start)')}</span>
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr style={{ background: TINT.requests, color: '#0E7490' }}>
-              <th className="text-left px-3 py-2 text-xs font-semibold">Kalan</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold">Başlangıç</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold">İşveren</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold">Talep</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Kalan', 'Left')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Başlangıç', 'Start')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'İşveren', 'Employer')}</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Talep', 'Order')}</th>
             </tr>
           </thead>
           <tbody>
@@ -225,12 +231,12 @@ export default function ReportsPage() {
                     <Link href={`/dashboard/employers/${q.employer_id}`} onClick={e => e.stopPropagation()} className="font-medium hover:underline" style={{ color: C.text }}>
                       {q.employers?.full_name ?? '—'}
                     </Link>
-                    <p className="text-[11px]" style={{ color: '#6B7280' }}>{[q.employers?.city, q.employers?.district].filter(Boolean).join(', ') || q.city}</p>
+                    <p className="text-[11px]" style={{ color: '#6B7280' }}>{[q.employers?.city ? showName(q.employers.city, lookups.cities, lang) : null, q.employers?.district].filter(Boolean).join(', ') || (q.city ? showName(q.city, lookups.cities, lang) : '')}</p>
                   </td>
                   <td className="px-3 py-2">
-                    <p className="text-xs font-semibold" style={{ color: C.text }}>{q.service}</p>
+                    <p className="text-xs font-semibold" style={{ color: C.text }}>{showName(q.service, lookups.services, lang)}</p>
                     <p className="text-[11px]" style={{ color: '#6B7280' }}>
-                      {[q.work_type, q.max_salary ? fmtMoney(q.max_salary, q.salary_currency) : null].filter(Boolean).join(' · ')}
+                      {[q.work_type ? showName(q.work_type, lookups.workTypes, lang) : null, q.max_salary ? fmtMoney(q.max_salary, q.salary_currency) : null].filter(Boolean).join(' · ')}
                     </p>
                   </td>
                 </tr>
@@ -239,8 +245,8 @@ export default function ReportsPage() {
           </tbody>
         </table>
         <p className="px-4 py-2 text-[11px]" style={{ color: C.muted, borderTop: `1px solid ${C.border}` }}>
-          <Tip label="Başlangıç tarihi talep kartındaki 'İstenen başlangıç' kutusundan değişir">
-            <span>Renk: kırmızı = geçti / bugün · turuncu ≤ 7 gün · sarı ≤ 30 gün · yeşil daha uzak</span>
+          <Tip label={tx(lang, "Başlangıç tarihi talep kartındaki 'İstenen başlangıç' kutusundan değişir", "Change the start date in the order card's 'Wanted start' box")}>
+            <span>{tx(lang, 'Renk: kırmızı = geçti / bugün · turuncu ≤ 7 gün · sarı ≤ 30 gün · yeşil daha uzak', 'Colour: red = overdue / today · orange ≤ 7 days · yellow ≤ 30 days · green later')}</span>
           </Tip>
         </p>
       </div>

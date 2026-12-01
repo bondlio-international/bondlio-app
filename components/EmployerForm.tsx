@@ -114,7 +114,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">Doğum Tarihi</label>
+              <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
               <input type="date" value={form.birth_date}
                 onChange={e => set('birth_date', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"

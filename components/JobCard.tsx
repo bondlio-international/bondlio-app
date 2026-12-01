@@ -254,7 +254,7 @@ export function JobCard({
         </div>
         <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
         <div className="flex items-center gap-1">
-          <Tip label={tx(lang, 'İş ilanı', 'Job post')}>
+          <Tip label={tx(lang, 'İş ilanı', 'Job offer')}>
             <Link href="/dashboard/reports" className="p-1.5 rounded-lg hover:bg-white/70 inline-flex"><Megaphone size={15} color="#B45309" /></Link>
           </Tip>
           <Tip label={tx(lang, 'Kriterleri düzenle', 'Edit criteria')}>

@@ -448,7 +448,7 @@ export function JobForm({ request, employerId, agents, lookups, lang, onClose, o
                   style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">🔔 Saat</label>
+                <label className="block text-xs font-medium text-gray-500 mb-1">🔔 {lang === 'en' ? 'Time' : 'Saat'}</label>
                 <input type="time" value={form.alert_time} onChange={e => set('alert_time', e.target.value)}
                   className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                   style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
