@@ -175,8 +175,8 @@ export function JobCard({
   async function requestReplacement() {
     if (!placement) return
     if (!await askConfirm(tx(lang, 'Garanti kapsamında aynı kriterlerle yeni bir talep açılsın mı?', 'Open a new order with the same criteria under guarantee?'))) return
-    const { id: _id, created_at: _c, legacy_match_id: _l, ...criteria } = job
-    void _id; void _c; void _l
+    const { id: _id, created_at: _c, ...criteria } = job
+    void _id; void _c
     await supabase.from('requests').insert({
       ...criteria, stage: 'Aday Aranıyor', is_active: true, alert_date: null, alert_time: null,
       notes: tx(lang, `Garanti değişimi — Talep #${job.id}, yerleşme #${placement.id}`, `Guarantee replacement — order #${job.id}, placement #${placement.id}`),

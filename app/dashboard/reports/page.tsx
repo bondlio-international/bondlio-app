@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin } from 'lucide-react'
 import domtoimage from 'dom-to-image-more'
+import Link from 'next/link'
+import { C, TINT, Tip, daysUntil, fmtDate, fmtMoney } from '@/components/ui'
 
 
 type Request = {
@@ -30,6 +32,9 @@ type Request = {
   responsibilities: string[]
   allowance: number
   allowance_currency: string
+  employer_id: number
+  created_at: string
+  alert_date: string | null
   employers?: { city: string; district: string; country: string; full_name: string }
 }
 
@@ -163,19 +168,87 @@ export default function ReportsPage() {
     </div>
   )
 
-  const r = requests[current]
+  // Aciliyet: istenen başlangıca kalan gün (geçmiş olan en üstte), tarihi olmayanlar en altta
+  const sorted = [...requests].sort((a, b) => {
+    const da = daysUntil(a.desired_start), db = daysUntil(b.desired_start)
+    if (da == null && db == null) return (b.created_at ?? '').localeCompare(a.created_at ?? '')
+    if (da == null) return 1
+    if (db == null) return -1
+    return da - db
+  })
+  const r = sorted[current]
 
   if (!r) return null
   const location = [r.employers?.city, r.employers?.district].filter(Boolean).join(', ') || r.city || ''
 
   const L = labels[reportLang]
 
+  const urgency = (d: number | null) =>
+    d == null ? { label: '—', bg: C.bg, fg: C.muted }
+      : d < 0 ? { label: `${-d} gün geçti`, bg: '#FEE2E2', fg: '#B91C1C' }
+        : d === 0 ? { label: 'Bugün', bg: '#FEE2E2', fg: '#B91C1C' }
+          : d <= 7 ? { label: `${d} gün`, bg: '#FFEDD5', fg: '#C2410C' }
+            : d <= 30 ? { label: `${d} gün`, bg: '#FEF9C3', fg: '#A16207' }
+              : { label: `${d} gün`, bg: '#DCFCE7', fg: '#166534' }
+
   return (
+    <div className="flex flex-col xl:flex-row gap-3 items-start">
 
+      {/* ---------- Sol: aciliyete göre talepler ---------- */}
+      <div className="bg-white rounded-2xl overflow-hidden w-full xl:w-[52%] flex-shrink-0" style={{ border: `1px solid ${C.border}` }}>
+        <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
+          <h2 className="text-lg font-bold" style={{ color: C.text }}>İş İlanları <span className="text-sm font-semibold" style={{ color: C.muted }}>({sorted.length})</span></h2>
+          <span className="text-xs" style={{ color: C.muted }}>· en acil en üstte (istenen başlangıca kalan gün)</span>
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr style={{ background: TINT.requests, color: '#0E7490' }}>
+              <th className="text-left px-3 py-2 text-xs font-semibold">Kalan</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold">Başlangıç</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold">İşveren</th>
+              <th className="text-left px-3 py-2 text-xs font-semibold">Talep</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((q, i) => {
+              const d = daysUntil(q.desired_start)
+              const u = urgency(d)
+              const on = i === current
+              return (
+                <tr key={q.id} onClick={() => setCurrent(i)} className="cursor-pointer"
+                  style={{ borderTop: `1px solid ${C.border}`, background: on ? '#fdf1ec' : undefined, boxShadow: on ? `inset 3px 0 0 ${C.brand}` : undefined }}>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: u.bg, color: u.fg }}>{u.label}</span>
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap text-xs" style={{ color: C.text }}>{fmtDate(q.desired_start) || '—'}</td>
+                  <td className="px-3 py-2">
+                    <Link href={`/dashboard/employers/${q.employer_id}`} onClick={e => e.stopPropagation()} className="font-medium hover:underline" style={{ color: C.text }}>
+                      {q.employers?.full_name ?? '—'}
+                    </Link>
+                    <p className="text-[11px]" style={{ color: '#6B7280' }}>{[q.employers?.city, q.employers?.district].filter(Boolean).join(', ') || q.city}</p>
+                  </td>
+                  <td className="px-3 py-2">
+                    <p className="text-xs font-semibold" style={{ color: C.text }}>{q.service}</p>
+                    <p className="text-[11px]" style={{ color: '#6B7280' }}>
+                      {[q.work_type, q.max_salary ? fmtMoney(q.max_salary, q.salary_currency) : null].filter(Boolean).join(' · ')}
+                    </p>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <p className="px-4 py-2 text-[11px]" style={{ color: C.muted, borderTop: `1px solid ${C.border}` }}>
+          <Tip label="Başlangıç tarihi talep kartındaki 'İstenen başlangıç' kutusundan değişir">
+            <span>Renk: kırmızı = geçti / bugün · turuncu ≤ 7 gün · sarı ≤ 30 gün · yeşil daha uzak</span>
+          </Tip>
+        </p>
+      </div>
 
-    <div style={{
-      background: '#777373', minHeight: '95vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
-      justifyContent: 'center', padding: '5px'
+      {/* ---------- Sağ: seçili iş ilanı ---------- */}
+    <div className="w-full rounded-2xl" style={{
+      background: '#777373', minHeight: '85vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
+      justifyContent: 'flex-start', padding: '12px 5px'
     }}>
 
 
@@ -191,16 +264,16 @@ export default function ReportsPage() {
           }}>← </button>
 
         <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '13px' }}>
-          {current + 1} / {requests.length}
+          {current + 1} / {sorted.length}
         </span>
 
-        <button onClick={() => setCurrent(c => Math.min(requests.length - 1, c + 1))} disabled={current === requests.length - 1}
+        <button onClick={() => setCurrent(c => Math.min(sorted.length - 1, c + 1))} disabled={current === sorted.length - 1}
           style={{
-            background: current === requests.length - 1 ? 'rgba(255,255,255,0.1)' : '#E8673A',
+            background: current === sorted.length - 1 ? 'rgba(255,255,255,0.1)' : '#E8673A',
             color: '#fff', border: 'none', borderRadius: '12px',
             padding: '10px 20px', fontSize: '12px', fontWeight: '600',
-            cursor: current === requests.length - 1 ? 'not-allowed' : 'pointer',
-            opacity: current === requests.length - 1 ? 0.4 : 1,
+            cursor: current === sorted.length - 1 ? 'not-allowed' : 'pointer',
+            opacity: current === sorted.length - 1 ? 0.4 : 1,
           }}> →</button>
 
 
@@ -492,6 +565,7 @@ export default function ReportsPage() {
 
 
 
+    </div>
     </div>
   )
 }

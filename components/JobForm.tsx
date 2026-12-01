@@ -48,7 +48,6 @@ export type JobRow = {
   employer_agent_id: number | null
   candidate_agent_id: number | null
   created_at: string
-  legacy_match_id: number | null
 }
 
 /** Add / edit a job's criteria (opened from the employer card). */

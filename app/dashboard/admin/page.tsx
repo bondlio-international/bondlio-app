@@ -50,16 +50,14 @@ const TABLES: TableConfig[] = [
     { key: 'languages', label: 'Diller', labelEn: 'Languages', type: 'languages', hasNameEn: true },
     { key: 'accounts', label: 'Hesaplar', labelEn: 'Accounts', type: 'accounts', hasNameEn: true },
     { key: 'request_stages', label: 'Talep Aşamaları', labelEn: 'Request Stages', type: 'request_stages', hasColor: true, hasNameEn: true },
-    { key: 'match_stages', label: 'Eşleşme Aşamaları', labelEn: 'Match Stages', type: 'match_stages', hasColor: true, hasNameEn: true },
     { key: 'match_status', label: 'Eşleşme Durumu', labelEn: 'Match Status', type: 'match_status', hasColor: true, hasNameEn: true },
-    { key: 'responsibilities', label: 'Sorumluluklar', labelEn: 'Responsibilities', type: 'responsibilities', hasNameEn: true },
     { key: 'departure_reasons', label: 'Ayrılma Sebepleri', labelEn: 'Departure Reasons', type: 'departure_reasons', hasNameEn: true },
 ]
 
 // Sol menüdeki gruplar ('rates' = Kurlar sekmesi)
 const GROUPS: { tr: string; en: string; keys: string[] }[] = [
     { tr: 'Kişi & Konum', en: 'People & Place', keys: ['countries', 'cities', 'nationalities', 'languages', 'religions', 'legal_status'] },
-    { tr: 'İş & Eşleşme', en: 'Jobs & Matching', keys: ['services', 'work_types', 'availability', 'request_stages', 'match_stages', 'match_status', 'departure_reasons', 'sources'] },
+    { tr: 'İş & Eşleşme', en: 'Jobs & Matching', keys: ['services', 'work_types', 'availability', 'request_stages', 'match_status', 'departure_reasons', 'sources'] },
     { tr: 'Para', en: 'Money', keys: ['currencies', 'rates', 'categories', 'accounts'] },
 ]
 
