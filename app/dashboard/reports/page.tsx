@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin } from 'lucide-react'
+import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
 import { C, TINT, Tip, tx, daysUntil, fmtDate, fmtMoney } from '@/components/ui'
@@ -35,6 +36,8 @@ type Request = {
   responsibilities: string[]
   allowance: number
   allowance_currency: string
+  home_type: string | null
+  other_help: boolean | null
   employer_id: number
   created_at: string
   alert_date: string | null
@@ -89,6 +92,10 @@ export default function ReportsPage() {
       religionPreference: 'Din Farketmez',
       person: 'kişi',
       allowance: 'Harçlık',
+      otherHelpYes: 'Başka yardımcı var',
+      kids: 'çocuklar',
+      anyNationality: 'Uyruk farketmez',
+      otherHelpNo: 'Başka yardımcı yok',
     },
     en: {
       searching: 'NEW JOB OFFER',
@@ -109,7 +116,11 @@ export default function ReportsPage() {
       responsibilities: 'RESPONSIBILITIES',
       religionPreference: 'Any Religion',
       person: 'people',
-      allowance: 'Allowance'
+      allowance: 'Allowance',
+      otherHelpYes: 'Other helper at home',
+      kids: 'kids',
+      anyNationality: 'Any nationality',
+      otherHelpNo: 'No other helper',
     }
   }
 
@@ -430,83 +441,72 @@ export default function ReportsPage() {
             </div>
           )}
 
-          {/* Bilgiler — tablo satırları */}
-          {(r.num_kids > 0 || r.min_age || r.max_age) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
-              {r.num_kids > 0 && (
-                <>
-                  <Users size={14} color="#E8673A" />
-                  <span style={{ fontSize: '12px', color: '#4A4A4A' }}>{r.num_kids} {labels[reportLang].person}{r.kids_ages ? ` (${r.kids_ages})` : ''}</span>
-                </>
-              )}
-              {(r.min_age || r.max_age) && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
-                  <BadgeInfo size={14} color="#E8673A" />
-                  <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
-                    {`${L.age}: `}{r.min_age && r.max_age ? `${r.min_age} - ${r.max_age}` : r.min_age ? `Min ${r.min_age}` : r.max_age ? `Max ${r.max_age}` : '—'}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {r.desired_nationality?.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
-              <Globe size={14} color="#E8673A" />
-              <span style={{ fontSize: '12px', color: '#E8673A', fontWeight: '600' }}>
-                {r.desired_nationality.map(n => reportLang === 'tr' ? n : toEn(n, natLookup)).join(', ')}
+          {/* Bilgiler — tablo satırları (hep görünür, boşsa 0 / —) */}
+          <Row>
+            <Users size={14} color="#E8673A" />
+            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              {r.num_kids ?? 0} {L.person}{r.kids_ages ? ` (${L.kids}: ${r.kids_ages})` : ''}
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
+              <BadgeInfo size={14} color="#E8673A" />
+              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+                {`${L.age}: `}{r.min_age && r.max_age ? `${r.min_age} - ${r.max_age}` : r.min_age ? `Min ${r.min_age}` : r.max_age ? `Max ${r.max_age}` : '—'}
               </span>
-            </div>
-          )}
+            </span>
+          </Row>
 
-          {r.language_pref?.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
-              <Languages size={14} color="#E8673A" />
-              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>{r.language_pref.map(l => toEn(l, langLookup)).join(', ')}</span>
-            </div>
-          )}
+          <Row>
+            <Globe size={14} color="#E8673A" />
+            <span style={{ fontSize: '12px', color: '#E8673A', fontWeight: '600' }}>
+              {r.desired_nationality?.length ? r.desired_nationality.map(n => reportLang === 'tr' ? n : toEn(n, natLookup)).join(', ') : L.anyNationality}
+            </span>
+          </Row>
 
-          {(r.religion_pref || r.desired_start) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
-              {r.desired_start && (
-                <>
-                  <Calendar size={14} color="#E8673A" />
-                  <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
-                    {`${L.start}: `}{new Date(r.desired_start).toLocaleDateString(reportLang === 'tr' ? 'tr-TR' : 'en-GB', { month: 'long', year: 'numeric' })}
-                  </span>
-                </>
-              )}
-              {r.religion_pref && (
-                <>
-                  <BookOpen size={14} color="#E8673A" style={{ marginLeft: r.desired_start ? 'auto' : undefined }} />
-                  <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
-                    {reportLang === 'tr' ? r.religion_pref : toEn(r.religion_pref, relLookup)}
-                  </span>
-                </>
-              )}
-            </div>
-          )}
+          <Row>
+            <Languages size={14} color="#E8673A" />
+            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              {r.language_pref?.length ? r.language_pref.map(l => toEn(l, langLookup)).join(', ') : '—'}
+            </span>
+          </Row>
 
+          <Row>
+            <Calendar size={14} color="#E8673A" />
+            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              {`${L.start}: `}{r.desired_start ? new Date(r.desired_start).toLocaleDateString(reportLang === 'tr' ? 'tr-TR' : 'en-GB', { month: 'long', year: 'numeric' }) : (reportLang === 'tr' ? 'Hemen' : 'ASAP')}
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
+              <BookOpen size={14} color="#E8673A" />
+              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+                {r.religion_pref ? (reportLang === 'tr' ? r.religion_pref : toEn(r.religion_pref, relLookup)) : L.religionPreference}
+              </span>
+            </span>
+          </Row>
 
+          <Row>
+            <BedDouble size={14} color="#E8673A" />
+            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              {r.private_room ? L.privateRoom : (reportLang === 'tr' ? 'Özel Oda Yok' : 'No Private Room')}
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
+              <PawPrint size={14} color="#E8673A" />
+              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+                {r.has_pet ? L.petsHome : (reportLang === 'tr' ? 'Evcil Hayvan Yok' : 'No Pets')}
+              </span>
+            </span>
+          </Row>
 
-          {(r.private_room !== null || r.has_pet !== null) && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
-              <>
-                <Home size={14} color="#E8673A" />
-                <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
-                  {r.private_room ? L.privateRoom : (reportLang === 'tr' ? 'Özel Oda Yok' : 'No Private Room')}
-                </span>
-              </>
-              <>
-                <PawPrint size={14} color="#E8673A" style={{ marginLeft: 'auto' }} />
-                <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
-                  {r.has_pet ? L.petsHome : (reportLang === 'tr' ? 'Evcil Hayvan Yok' : 'No Pets')}
-                </span>
-              </>
-            </div>
-          )}
-
-
+          <Row>
+            <Home size={14} color="#E8673A" />
+            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              {r.home_type ? (reportLang === 'en' ? r.home_type.replace('kat)', r.home_type.includes('(1') ? 'floor)' : 'floors)') : r.home_type) : '—'}
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
+              <UserPlus size={14} color="#E8673A" />
+              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+                {r.other_help == null ? '—' : r.other_help ? L.otherHelpYes : L.otherHelpNo}
+              </span>
+            </span>
+          </Row>
 
           {/* Sorumluluklar */}
           {r.responsibilities?.length > 0 && (
@@ -605,6 +605,14 @@ function InfoItem({ icon: Icon, value, highlight }: {
         <Icon size={14} color={highlight ? '#E8673A' : '#9CA3AF'} />
         <p style={{ fontSize: '13px', fontWeight: '700', color: highlight ? '#E8673A' : '#4A4A4A', margin: 0 }}>{value}</p>
       </div>
+    </div>
+  )
+}
+/** One line of the job offer card (always shown, so cards have the same rows). */
+function Row({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
+      {children}
     </div>
   )
 }

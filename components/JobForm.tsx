@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { X, Briefcase, Home, Wallet, UserSearch, CalendarDays, StickyNote } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { useLookups } from '@/lib/useLookups'
 import { showName, getLabels } from '@/lib/i18n'
@@ -17,6 +17,9 @@ export type JobRow = {
   work_type: string | null
   salary_currency: string | null
   max_salary: number | null
+  min_salary: number | null
+  home_type: string | null
+  other_help: boolean | null
   allowance: number | null
   allowance_currency: string | null
   legal_required: boolean | null
@@ -74,6 +77,9 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
     work_type: request?.work_type ?? '',
     salary_currency: request?.salary_currency ?? 'USD',
     max_salary: request?.max_salary ?? '',
+    min_salary: request?.min_salary ?? '',
+    home_type: request?.home_type ?? '',
+    other_help: (request?.other_help ?? null) as boolean | null,
     allowance: request?.allowance ?? '',
     allowance_currency: request?.allowance_currency ?? 'TRY',
     legal_required: request?.legal_required ?? true,
@@ -113,12 +119,24 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
     }))
   }
 
+  const [tried, setTried] = useState(false)
   const handleSave = async () => {
+    setTried(true)
+    if (form.other_help === null) {
+      notify(lang === 'en' ? 'Please answer: is there other help at home?' : 'Lütfen "Evde başka yardımcı var mı?" sorusunu cevaplayın.')
+      return
+    }
+    if (form.min_salary && form.max_salary && Number(form.min_salary) > Number(form.max_salary)) {
+      notify(lang === 'en' ? 'Min salary cannot be higher than max salary.' : 'Min maaş, max maaştan büyük olamaz.')
+      return
+    }
     setSaving(true)
     const payload = {
       ...form,
       employer_id: employerId,
       max_salary: form.max_salary ? Number(form.max_salary) : null,
+      min_salary: form.min_salary ? Number(form.min_salary) : null,
+      home_type: form.home_type || null,
       allowance: form.allowance ? Number(form.allowance) : null,
       allowance_currency: form.allowance_currency || 'TRY',
       min_age: form.min_age ? Number(form.min_age) : null,
@@ -145,21 +163,36 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
     onSave()
   }
 
-  const toggleTraits = [
-    { field: 'legal_required', trueLabel: L.legalRequired, falseLabel: L.legalNotRequired },
-    { field: 'smoking_ok', trueLabel: L.smokingOk, falseLabel: L.smokingNotOk },
-    { field: 'drinking_ok', trueLabel: L.drinkingOk, falseLabel: L.drinkingNotOk },
-    { field: 'has_pet', trueLabel: L.hasPet, falseLabel: L.noPet },
-    { field: 'private_room', trueLabel: L.privateRoom, falseLabel: L.noPrivateRoom },
-  ]
+
+  // Esc kapatır
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const en = lang === 'en'
+  const inp = 'w-full min-w-0 px-3 py-2 rounded-lg text-sm outline-none bg-white'
+  const inpStyle = { border: '1px solid #ede9e3', color: '#4A4A4A' }
+  const chip = (on: boolean, color = '#E8673A') => ({
+    background: on ? color : '#F7F6FB', color: on ? '#fff' : '#4A4A4A', border: `1px solid ${on ? color : '#ede9e3'}`,
+  })
+  const currencySelect = (field: 'salary_currency' | 'allowance_currency') => (
+    <select value={form[field]} onChange={e => set(field, e.target.value)}
+      className="shrink-0 w-24 px-2 py-2 rounded-lg text-sm outline-none bg-white" style={inpStyle}>
+      {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+    </select>
+  )
+  const agentOptions = agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (en ? ' (inactive)' : ' (pasif)') : ''}</option>)
+  const helpMissing = tried && form.other_help === null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col"
-        style={{ maxHeight: '90vh' }}>
+    <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4"
+      style={{ background: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
+      <div className="bg-[#F7F6FB] sm:rounded-2xl shadow-2xl w-full sm:max-w-4xl flex flex-col sm:max-h-[92vh]"
+        onClick={e => e.stopPropagation()}>
 
-        <div className="flex items-center justify-between p-6 flex-shrink-0"
+        <div className="flex items-center justify-between px-5 py-4 flex-shrink-0 bg-white sm:rounded-t-2xl"
           style={{ borderBottom: '1px solid #ede9e3' }}>
           <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
             {request ? L.editRequest : L.newRequest}
@@ -169,333 +202,260 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-6 space-y-5">
+        <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4">
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.employerAgent}</label>
-              <select value={form.employer_agent_id} onChange={e => set('employer_agent_id', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.candidateAgent}</label>
-              <select value={form.candidate_agent_id} onChange={e => set('candidate_agent_id', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.stage}</label>
-              <select value={form.stage} onChange={e => set('stage', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                {lookups.requestStages.map(s => (
-                  <option key={s.id} value={s.name}>
-                    {lang === 'en' ? (s.name_en || s.name) : s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.service} {lang === 'en' ? '(job title)' : '(iş başlığı)'}</label>
-              <select value={form.service} onChange={e => setForm(f => ({ ...f, service: e.target.value, responsibilities: f.responsibilities.filter(v => v !== e.target.value) }))}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.services.map(s => (
-                  <option key={s.id} value={s.name}>{showName(s.name, lookups.services, lang)}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.city}</label>
-              <select value={form.city} onChange={e => set('city', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.cities?.map(c => (
-                  <option key={c.id} value={c.name}>
-                    {lang === 'en' ? (c.name_en || c.name) : c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Salary + Allowance */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl" style={{ background: '#F7F6FB', border: '1px solid #ede9e3' }}>
-              <p className="text-xs font-semibold mb-2" style={{ color: '#4A4A4A' }}>{L.maxSalary}</p>
-              <div className="flex gap-2">
-                <input type="number" value={form.max_salary}
-                  onChange={e => set('max_salary', e.target.value)}
-                  placeholder="0"
-                  className="flex-1 px-3 py-2 rounded-lg text-sm outline-none bg-white"
-                  style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-                <select value={form.salary_currency} onChange={e => set('salary_currency', e.target.value)}
-                  className="px-2 py-2 rounded-lg text-sm outline-none bg-white"
-                  style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                  {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+          {/* 1 · İş */}
+          <Section icon={<Briefcase size={15} color="#E8673A" />} title={en ? 'Service to provide' : 'Verilecek Hizmet'}>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <Field label={`${L.service} ${en ? '(job title)' : '(iş başlığı)'}`}>
+                <select value={form.service} onChange={e => setForm(f => ({ ...f, service: e.target.value, responsibilities: f.responsibilities.filter(v => v !== e.target.value) }))}
+                  className={inp} style={inpStyle}>
+                  <option value="">{L.select}</option>
+                  {lookups.services.map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.services, lang)}</option>)}
                 </select>
-              </div>
-            </div>
-            <div className="p-3 rounded-xl" style={{ background: '#fff8f5', border: '1px solid #fcd9cb' }}>
-              <p className="text-xs font-semibold mb-2" style={{ color: '#E8673A' }}>Allowance</p>
-              <div className="flex gap-2">
-                <input type="number" value={form.allowance}
-                  onChange={e => set('allowance', e.target.value)}
-                  placeholder="0"
-                  className="flex-1 px-3 py-2 rounded-lg text-sm outline-none bg-white"
-                  style={{ border: '1px solid #fcd9cb', color: '#4A4A4A' }} />
-                <select value={form.allowance_currency} onChange={e => set('allowance_currency', e.target.value)}
-                  className="px-2 py-2 rounded-lg text-sm outline-none bg-white"
-                  style={{ border: '1px solid #fcd9cb', color: '#4A4A4A' }}>
-                  {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+              </Field>
+              <Field label={L.workType}>
+                <select value={form.work_type} onChange={e => set('work_type', e.target.value)} className={inp} style={inpStyle}>
+                  <option value="">{L.select}</option>
+                  {lookups.workTypes.map(w => <option key={w.id} value={w.name}>{showName(w.name, lookups.workTypes, lang)}</option>)}
                 </select>
+              </Field>
+              <Field label={L.city}>
+                <select value={form.city} onChange={e => set('city', e.target.value)} className={inp} style={inpStyle}>
+                  <option value="">{L.select}</option>
+                  {lookups.cities?.map(c => <option key={c.id} value={c.name}>{en ? (c.name_en || c.name) : c.name}</option>)}
+                </select>
+              </Field>
+              <Field label={L.stage}>
+                <select value={form.stage} onChange={e => set('stage', e.target.value)} className={inp} style={inpStyle}>
+                  {lookups.requestStages.map(s => <option key={s.id} value={s.name}>{en ? (s.name_en || s.name) : s.name}</option>)}
+                </select>
+              </Field>
+              <Field label={L.employerAgent} wide>
+                <select value={form.employer_agent_id} onChange={e => set('employer_agent_id', e.target.value)} className={inp} style={inpStyle}>
+                  <option value="">{L.select}</option>{agentOptions}
+                </select>
+              </Field>
+              <Field label={L.candidateAgent} wide>
+                <select value={form.candidate_agent_id} onChange={e => set('candidate_agent_id', e.target.value)} className={inp} style={inpStyle}>
+                  <option value="">{L.select}</option>{agentOptions}
+                </select>
+              </Field>
+            </div>
+          </Section>
+
+          {/* 2 · Ev */}
+          <Section icon={<Home size={15} color="#E8673A" />} title={en ? 'Home - Details' : 'Ev - Detaylar'}>
+            <div className="space-y-3">
+              <Field label={en ? 'Home type' : 'Konut tipi'}>
+                <div className="flex flex-wrap gap-2">
+                  {HOME_TYPES.map(h => (
+                    <button key={h} type="button" onClick={() => set('home_type', form.home_type === h ? '' : h)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium" style={chip(form.home_type === h)}>
+                      {en ? h.replace('kat', h.endsWith('(1 kat)') ? 'floor' : 'floors') : h}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Field label={L.numKids}>
+                  <input type="number" min={0} value={form.num_kids} onChange={e => set('num_kids', e.target.value)} className={inp} style={inpStyle} />
+                </Field>
+                <Field label={L.kidsAges}>
+                  <input value={form.kids_ages} onChange={e => set('kids_ages', e.target.value)} placeholder="2, 5" className={inp} style={inpStyle} />
+                </Field>
+                <Field label={(en ? 'Other help at home?' : 'Evde başka yardımcı var mı?') + ' *'} wide>
+                  <div className="flex gap-2 rounded-lg" style={helpMissing ? { outline: '2px solid #EF4444', outlineOffset: 2 } : undefined}>
+                    {[true, false].map(v => (
+                      <button key={String(v)} type="button" onClick={() => set('other_help', v)}
+                        className="flex-1 px-3 py-2 rounded-lg text-sm font-medium" style={chip(form.other_help === v)}>
+                        {v ? (en ? 'Yes' : 'Evet') : (en ? 'No' : 'Hayır')}
+                      </button>
+                    ))}
+                  </div>
+                </Field>
               </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.workType}</label>
-              <select value={form.work_type} onChange={e => set('work_type', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.workTypes.map(w => <option key={w.id} value={w.name}>{showName(w.name, lookups.workTypes, lang)}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.religionPref}</label>
-              <select value={form.religion_pref} onChange={e => set('religion_pref', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.religions.map(r => (
-                  <option key={r.id} value={r.name}>{showName(r.name, lookups.religions, lang)}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.minAge}</label>
-              <input type="number" value={form.min_age} onChange={e => set('min_age', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.maxAge}</label>
-              <input type="number" value={form.max_age} onChange={e => set('max_age', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-4 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.numKids}</label>
-              <input type="number" value={form.num_kids} onChange={e => set('num_kids', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div className="col-span-3">
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.kidsAges}</label>
-              <input value={form.kids_ages} onChange={e => set('kids_ages', e.target.value)}
-                placeholder="2, 5"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold tracking-wide mb-3" style={{ color: '#E8673A' }}>{L.candidateCriteria}</p>
-
-            <div className="mb-3">
-              <label className="block text-xs font-medium mb-2" style={{ color: '#eb8a67' }}>{L.nationalityPref}</label>
               <div className="flex flex-wrap gap-2">
-                {lookups.nationalities.map(n => {
-                  const checked = form.desired_nationality.includes(n.name)
+                {[
+                  { field: 'has_pet', on: L.hasPet, off: L.noPet },
+                  { field: 'private_room', on: L.privateRoom, off: L.noPrivateRoom },
+                ].map(t => {
+                  const v = !!form[t.field as keyof typeof form]
                   return (
-                    <button key={n.id} type="button"
-                      onClick={() => toggleArray('desired_nationality', n.name)}
-                      className="px-3 py-1.5 rounded-lg text-xs transition-colors"
-                      style={{
-                        background: checked ? '#E8673A' : '#F7F6FB',
-                        color: checked ? '#fff' : '#4A4A4A',
-                        border: `1px solid ${checked ? '#E8673A' : '#ede9e3'}`
-                      }}>
+                    <button key={t.field} type="button" onClick={() => set(t.field, !v)}
+                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(v, '#E8673A')}>
+                      {v ? t.on : t.off}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </Section>
+
+          {/* 3 · Maaş */}
+          <Section icon={<Wallet size={15} color="#E8673A" />} title={en ? 'Salary' : 'Maaş'}
+            hint={en ? 'Job Offers always show the Max salary as "Salary".' : 'İş ilanlarında her zaman Max maaş "Maaş" olarak görünür.'}>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label={en ? 'Min salary' : 'Min maaş'}>
+                <input type="number" min={0} value={form.min_salary} onChange={e => set('min_salary', e.target.value)} placeholder="0" className={inp} style={inpStyle} />
+              </Field>
+              <Field label={en ? 'Max salary' : 'Max maaş'}>
+                <div className="flex gap-2">
+                  <input type="number" min={0} value={form.max_salary} onChange={e => set('max_salary', e.target.value)} placeholder="0" className={inp} style={inpStyle} />
+                  {currencySelect('salary_currency')}
+                </div>
+              </Field>
+              <Field label="Allowance">
+                <div className="flex gap-2">
+                  <input type="number" min={0} value={form.allowance} onChange={e => set('allowance', e.target.value)} placeholder="0" className={inp} style={inpStyle} />
+                  {currencySelect('allowance_currency')}
+                </div>
+              </Field>
+            </div>
+          </Section>
+
+          {/* 4 · Aday kriterleri */}
+          <Section icon={<UserSearch size={15} color="#E8673A" />} title={L.candidateCriteria}>
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <Field label={L.minAge}><input type="number" value={form.min_age} onChange={e => set('min_age', e.target.value)} className={inp} style={inpStyle} /></Field>
+                <Field label={L.maxAge}><input type="number" value={form.max_age} onChange={e => set('max_age', e.target.value)} className={inp} style={inpStyle} /></Field>
+                <Field label={L.religionPref} wide>
+                  <select value={form.religion_pref} onChange={e => set('religion_pref', e.target.value)} className={inp} style={inpStyle}>
+                    <option value="">{L.select}</option>
+                    {lookups.religions.map(r => <option key={r.id} value={r.name}>{showName(r.name, lookups.religions, lang)}</option>)}
+                  </select>
+                </Field>
+              </div>
+              <Field label={L.nationalityPref}>
+                <div className="flex flex-wrap gap-2">
+                  {lookups.nationalities.map(n => (
+                    <button key={n.id} type="button" onClick={() => toggleArray('desired_nationality', n.name)}
+                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(form.desired_nationality.includes(n.name))}>
                       {showName(n.name, lookups.nationalities, lang)}
                     </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium mb-2" style={{ color: '#E8673A' }}>{lang === 'en' ? 'Also wanted (same Services list)' : 'Ayrıca istenenler (aynı Hizmetler listesi)'}</label>
-              <div className="flex flex-wrap gap-2 mb-4">
-                {lookups.services.filter(r => r.name !== form.service).map(r => {
-                  const checked = form.responsibilities.includes(r.name)
-                  return (
-                    <button key={r.id} type="button"
-                      onClick={() => setForm(f => ({
-                        ...f,
-                        responsibilities: checked
-                          ? f.responsibilities.filter(v => v !== r.name)
-                          : [...f.responsibilities, r.name]
-                      }))}
-                      className="px-3 py-1.5 rounded-lg text-xs transition-colors"
-                      style={{
-                        background: checked ? '#E8673A' : '#F7F6FB',
-                        color: checked ? '#fff' : '#4A4A4A',
-                        border: `1px solid ${checked ? '#E8673A' : '#ede9e3'}`
-                      }}>
-                      {showName(r.name, lookups.services, lang)}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium" style={{ color: '#eb8a67' }}>{L.languagePref}</label>
-              <div className="flex gap-2 overflow-x-auto pb-5">
-                {lookups.languages.map(l => {
-                  const checked = form.language_pref.includes(l.name)
-                  return (
-                    <button key={l.id} type="button"
-                      onClick={() => toggleArray('language_pref', l.name)}
-                      className="px-3 py-1.5 rounded-lg text-xs transition-colors flex-shrink-0"
-                      style={{
-                        background: checked ? '#3B82F6' : '#F7F6FB',
-                        color: checked ? '#fff' : '#4A4A4A',
-                        border: `1px solid ${checked ? '#3B82F6' : '#ede9e3'}`
-                      }}>
+                  ))}
+                </div>
+              </Field>
+              <Field label={L.languagePref}>
+                <div className="flex flex-wrap gap-2">
+                  {lookups.languages.map(l => (
+                    <button key={l.id} type="button" onClick={() => toggleArray('language_pref', l.name)}
+                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(form.language_pref.includes(l.name), '#3B82F6')}>
                       {showName(l.name, lookups.languages, lang)}
                     </button>
+                  ))}
+                </div>
+              </Field>
+              <Field label={en ? 'Also wanted' : 'Ayrıca istenenler'}>
+                <div className="flex flex-wrap gap-2">
+                  {lookups.services.filter(r => r.name !== form.service).map(r => {
+                    const on = form.responsibilities.includes(r.name)
+                    return (
+                      <button key={r.id} type="button"
+                        onClick={() => setForm(f => ({ ...f, responsibilities: on ? f.responsibilities.filter(v => v !== r.name) : [...f.responsibilities, r.name] }))}
+                        className="px-3 py-1.5 rounded-lg text-xs" style={chip(on)}>
+                        {showName(r.name, lookups.services, lang)}
+                      </button>
+                    )
+                  })}
+                </div>
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { field: 'legal_required', on: L.legalRequired, off: L.legalNotRequired, warnWhenOff: false },
+                  { field: 'smoking_ok', on: L.smokingOk, off: L.smokingNotOk, warnWhenOff: true },
+                  { field: 'drinking_ok', on: L.drinkingOk, off: L.drinkingNotOk, warnWhenOff: true },
+                ].map(t => {
+                  const v = !!form[t.field as keyof typeof form]
+                  const hot = t.warnWhenOff ? !v : v
+                  return (
+                    <button key={t.field} type="button" onClick={() => set(t.field, !v)}
+                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(hot, t.warnWhenOff ? '#d82f2f' : '#E8673A')}>
+                      {v ? t.on : t.off}
+                    </button>
                   )
                 })}
               </div>
             </div>
+          </Section>
 
-            <div className="grid grid-cols-3 gap-2">
-              {toggleTraits.map(item => {
-                const checked = !!form[item.field as keyof typeof form]
-                const isSmokeOrDrink = item.field === 'smoking_ok' || item.field === 'drinking_ok'
-                const isHighlighted = isSmokeOrDrink ? !checked : checked
-                const activeBg = isSmokeOrDrink && isHighlighted ? '#d82f2f' : '#fdf1ec'
-                const activeBorder = isSmokeOrDrink && isHighlighted ? '#cc1e1e' : '#E8673A'
-                const activeColor = isSmokeOrDrink && isHighlighted ? '#ffffff' : '#E8673A'
-
-                return (
-                  <button key={item.field} type="button"
-                    onClick={() => set(item.field, !checked)}
-                    className="flex items-center px-3 py-2 rounded-lg transition-colors text-left"
-                    style={{
-                      background: isHighlighted ? activeBg : '#F7F6FB',
-                      border: `1px solid ${isHighlighted ? activeBorder : '#ede9e3'}`
-                    }}>
-                    <span className="text-xs" style={{ color: isHighlighted ? activeColor : '#4A4A4A' }}>
-                      {checked ? item.trueLabel : item.falseLabel}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: '#E8673A' }}>{L.followupCalls}</p>
-            <div className="grid grid-cols-2 gap-3">
+          {/* 5 · Tarihler */}
+          <Section icon={<CalendarDays size={15} color="#E8673A" />} title={en ? 'Dates & reminders' : 'Tarihler ve hatırlatmalar'}>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[1, 2, 3].map(i => (
-                <div key={i}>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.followupCall} {i}</label>
+                <Field key={i} label={`${L.followupCall} ${i}`}>
                   <input type="date" value={form[`followup_${i}` as keyof typeof form] as string}
-                    onChange={e => set(`followup_${i}`, e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-                </div>
+                    onChange={e => set(`followup_${i}`, e.target.value)} className={inp} style={inpStyle} />
+                </Field>
               ))}
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">{L.farewellDate}</label>
-                <input type="date" value={form.farewell_date} onChange={e => set('farewell_date', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                  style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: '#E8673A' }}>{L.otherDates}</p>
-            <div className="grid grid-cols-4 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">{L.desiredStart}</label>
-                <input type="date" value={form.desired_start} onChange={e => set('desired_start', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                  style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">🔔 {L.alertDate}</label>
-                <input type="date" value={form.alert_date} onChange={e => set('alert_date', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                  style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">🔔 {lang === 'en' ? 'Time' : 'Saat'}</label>
-                <input type="time" value={form.alert_time} onChange={e => set('alert_time', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                  style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-500 mb-1">{L.status}</label>
-                <button type="button"
-                  onClick={() => set('is_active', !form.is_active)}
-                  className="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors w-full"
-                  style={{
-                    background: form.is_active ? '#f0fdf4' : '#F7F6FB',
-                    border: `1px solid ${form.is_active ? '#10B981' : '#ede9e3'}`
-                  }}>
-                  <div className="w-2 h-2 rounded-full" style={{ background: form.is_active ? '#10B981' : '#9CA3AF' }} />
-                  <span className="text-xs" style={{ color: form.is_active ? '#10B981' : '#6B7280' }}>
-                    {form.is_active ? L.active : L.passive}
-                  </span>
+              <Field label={L.desiredStart}>
+                <input type="date" value={form.desired_start} onChange={e => set('desired_start', e.target.value)} className={inp} style={inpStyle} />
+              </Field>
+              <Field label={`🔔 ${L.alertDate}`}>
+                <input type="date" value={form.alert_date} onChange={e => set('alert_date', e.target.value)} className={inp} style={inpStyle} />
+              </Field>
+              <Field label={`🔔 ${en ? 'Time' : 'Saat'}`}>
+                <input type="time" value={form.alert_time} onChange={e => set('alert_time', e.target.value)} className={inp} style={inpStyle} />
+              </Field>
+              <Field label={L.farewellDate}>
+                <input type="date" value={form.farewell_date} onChange={e => set('farewell_date', e.target.value)} className={inp} style={inpStyle} />
+              </Field>
+              <Field label={L.status}>
+                <button type="button" onClick={() => set('is_active', !form.is_active)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg w-full"
+                  style={{ background: form.is_active ? '#f0fdf4' : '#fff', border: `1px solid ${form.is_active ? '#10B981' : '#ede9e3'}` }}>
+                  <span className="w-2 h-2 rounded-full" style={{ background: form.is_active ? '#10B981' : '#9CA3AF' }} />
+                  <span className="text-xs" style={{ color: form.is_active ? '#10B981' : '#6B7280' }}>{form.is_active ? L.active : L.passive}</span>
                 </button>
-              </div>
+              </Field>
             </div>
-          </div>
+          </Section>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
-            <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
-              rows={2}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-          </div>
-
+          {/* 6 · Not */}
+          <Section icon={<StickyNote size={15} color="#E8673A" />} title={L.notes}>
+            <textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={3}
+              className={inp + ' resize-y'} style={inpStyle} />
+          </Section>
         </div>
 
-        <div className="flex gap-3 p-6 flex-shrink-0" style={{ borderTop: '1px solid #ede9e3' }}>
-          <button onClick={onClose}
-            className="flex-1 py-2 rounded-xl text-sm font-medium"
+        <div className="flex gap-3 px-5 py-4 flex-shrink-0 bg-white sm:rounded-b-2xl" style={{ borderTop: '1px solid #ede9e3' }}>
+          <button onClick={onClose} className="flex-1 sm:flex-none sm:px-6 py-2.5 rounded-xl text-sm font-medium"
             style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
             {L.cancel}
           </button>
+          <div className="hidden sm:block flex-1" />
           <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
+            className="flex-1 sm:flex-none sm:px-8 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90"
             style={{ background: '#E8673A' }}>
             {saving ? L.saving : L.save}
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+export const HOME_TYPES = ['3+1', '4+1', '5+1', 'Villa (1 kat)', 'Villa (2 kat)', 'Villa (3 kat)', 'Villa (4 kat)']
+
+function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="bg-white rounded-2xl p-4" style={{ border: '1px solid #ede9e3' }}>
+      <div className="flex items-center gap-2 mb-3">
+        {icon}
+        <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{title}</p>
+        {hint && <p className="text-[11px] ml-auto text-right" style={{ color: '#9CA3AF' }}>{hint}</p>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={wide ? 'col-span-full sm:col-span-2' : ''}>
+      <label className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
+      {children}
     </div>
   )
 }

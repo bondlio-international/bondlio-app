@@ -3,11 +3,12 @@
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
-  Pencil, Megaphone, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
+  Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
   Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
   Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { useLang } from '@/lib/LangContext'
 import type { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
 import { scoreCandidate, isEligible, type MatchCandidate, type CriterionKey, type Score } from '@/lib/matching'
@@ -117,6 +118,21 @@ export function JobCard({
   const [editPlacement, setEditPlacement] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  const { isAdmin } = useLang()
+  const deleteJob = async () => {
+    if (placement) {
+      notify(tx(lang, 'Bu talepte yerleştirme var. Önce yerleştirmeyi kaldırın ya da talebi "Vazgeçti" yapın.', 'This order has a placement. Remove the placement first, or mark the order as lost.'))
+      return
+    }
+    const msg = funnel.length
+      ? tx(lang, `Talep #${job.id} ve içindeki ${funnel.length} aday kaydı silinsin mi? Bu geri alınamaz.`, `Delete order #${job.id} and its ${funnel.length} applicant rows? This cannot be undone.`)
+      : tx(lang, `Talep #${job.id} silinsin mi? Bu geri alınamaz.`, `Delete order #${job.id}? This cannot be undone.`)
+    if (!await askConfirm(msg)) return
+    const { error } = await supabase.from('requests').delete().eq('id', job.id)
+    if (error) { notify(error.message); return }
+    onChanged()
+  }
+
   const inFunnel = useMemo(() => new Set(funnel.map(f => f.candidate_id)), [funnel])
 
   const suggestions = useMemo(() => {
@@ -206,6 +222,9 @@ export function JobCard({
   // Kriter etiketleri (soluk değil, kutu içinde)
   const tags: string[] = [
     job.city ? showName(job.city, lookups.cities, lang) : '',
+    job.home_type ? (lang === 'en' ? job.home_type.replace('kat)', job.home_type.includes('(1') ? 'floor)' : 'floors)') : job.home_type) : '',
+    job.num_kids ? `${job.num_kids} ${tx(lang, 'kişi evde', 'at home')}` : '',
+    job.other_help === true ? tx(lang, 'Evde başka yardımcı var', 'Other help at home') : job.other_help === false ? tx(lang, 'Başka yardımcı yok', 'No other help') : '',
     job.desired_nationality?.length ? job.desired_nationality.map(n => showName(n, lookups.nationalities, lang)).join(', ') : '',
     job.language_pref?.length ? job.language_pref.map(n => showName(n, lookups.languages, lang)).join(', ') : '',
     job.min_age || job.max_age ? `${job.min_age ?? '?'}–${job.max_age ?? '?'} ${tx(lang, 'yaş', 'yo')}` : '',
@@ -236,7 +255,7 @@ export function JobCard({
             {job.max_salary ? (
               <Tip label={tx(lang, 'Maaş bütçesi', 'Salary budget')}>
                 <span className="px-2 py-0.5 rounded-md text-xs font-bold" style={{ background: '#DCFCE7', color: '#166534' }}>
-                  {fmtMoney(job.max_salary, job.salary_currency)}
+                  {job.min_salary ? `${Number(job.min_salary).toLocaleString('tr-TR')}–` : ''}{fmtMoney(job.max_salary, job.salary_currency)}
                 </span>
               </Tip>
             ) : null}
@@ -265,6 +284,11 @@ export function JobCard({
           <Tip label={tx(lang, 'Kriterleri düzenle', 'Edit criteria')}>
             <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-white/70"><Pencil size={15} color="#6B7280" /></button>
           </Tip>
+          {isAdmin && (
+            <Tip label={tx(lang, 'Talebi sil', 'Delete order')}>
+              <button onClick={deleteJob} className="p-1.5 rounded-lg hover:bg-red-50"><Trash size={15} color={C.red} /></button>
+            </Tip>
+          )}
         </div>
       </div>
 

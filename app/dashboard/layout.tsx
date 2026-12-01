@@ -102,6 +102,8 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   const canOpen = (href: string) => {
     if (!canSeeMoney && ['/dashboard/collections', '/dashboard/cash', '/dashboard/expenses'].includes(href)) return false
     if (!isAdmin && href === '/dashboard/admin') return false
+    // Aracılar birbirlerini / komisyonları görmesin
+    if (userRole === 'agent' && href === '/dashboard/agents') return false
     return true
   }
   const visibleGroups = menuGroups
