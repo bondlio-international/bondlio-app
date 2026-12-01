@@ -134,7 +134,9 @@ export default function CalendarPage() {
               firstDay={1}
               headerToolbar={{ start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,listMonth' }}
               height="auto"
-              dayMaxEvents={4}
+              // Daha alçak satırlar: geniş en/boy oranı + gün başına en fazla 3 olay (+n daha)
+              aspectRatio={2.6}
+              dayMaxEvents={3}
               events={events}
               eventClick={info => { const id = info.event.extendedProps.employerId; if (id) router.push(`/dashboard/employers/${id}`) }}
             />
