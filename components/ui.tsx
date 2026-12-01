@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import { AlertCircle, Info, Star } from 'lucide-react'
 
 /** Bondlio palette used across pages. */
@@ -209,21 +210,26 @@ export const CAND_LOST = ['Elendi', 'Müsait Değil']
  * İşveren tarafı ve aday tarafı aracı rozetleri (işlerde her zaman görünür).
  * Boşsa soluk "—" gösterilir ki eksik olduğu fark edilsin.
  */
-export function AgentChips({ employerAgent, candidateAgent, lang, compact }: {
-  employerAgent?: string | null; candidateAgent?: string | null; lang: string; compact?: boolean
+export function AgentChips({ employerAgent, candidateAgent, employerAgentId, candidateAgentId, lang, compact }: {
+  employerAgent?: string | null; candidateAgent?: string | null
+  /** set → the name links to the agent card */
+  employerAgentId?: number | null; candidateAgentId?: number | null
+  lang: string; compact?: boolean
 }) {
-  const chip = (label: string, name: string | null | undefined, bg: string, fg: string) => (
+  const chip = (label: string, name: string | null | undefined, bg: string, fg: string, id?: number | null) => (
     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] whitespace-nowrap"
       style={name ? { background: bg, color: fg } : { border: `1px dashed ${C.border}`, color: C.muted }}>
       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m11 17 2 2a1 1 0 1 0 3-3" /><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /><path d="m21 3 1 11h-2" /><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /><path d="M3 4h8" /></svg>
       {!compact && <span className="opacity-75">{label}:</span>}
-      <b className="font-semibold">{name || '—'}</b>
+      {name && id
+        ? <Link href={`/dashboard/agents/${id}`} onClick={e => e.stopPropagation()} className="font-semibold hover:underline">{name}</Link>
+        : <b className="font-semibold">{name || '—'}</b>}
     </span>
   )
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      {chip(tx(lang, 'İşveren aracısı', 'Employer agent'), employerAgent, TINT.employers, '#9A3412')}
-      {chip(tx(lang, 'Aday aracısı', 'Applicant agent'), candidateAgent, TINT.candidates, '#0F766E')}
+      {chip(tx(lang, 'İşveren aracısı', 'Employer agent'), employerAgent, TINT.employers, '#9A3412', employerAgentId)}
+      {chip(tx(lang, 'Aday aracısı', 'Applicant agent'), candidateAgent, TINT.candidates, '#0F766E', candidateAgentId)}
     </span>
   )
 }

@@ -7,6 +7,7 @@ import { Star, X, DoorClosed, AlertCircle } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
+import { AgentSelect } from '@/components/AgentSelect'
 
 export type Employer = {
   id: number
@@ -25,6 +26,7 @@ export type Employer = {
   created_at: string
   birth_date: string
   private_room?: boolean
+  agent_id?: number | null
 }
 
 /** Add / edit employer (shared by the list and the employer card). */
@@ -54,6 +56,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
     rank: employer?.rank ?? 3,
     notes: employer?.notes ?? '',
     birth_date: employer?.birth_date ?? '',
+    agent_id: employer?.agent_id ?? null as number | null,
   })
   const [saving, setSaving] = useState(false)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
@@ -66,7 +69,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
   const handleSave = async () => {
     if (!form.full_name) return notify('Ad Soyad zorunludur.')
     setSaving(true)
-    const payload = { ...form, birth_date: form.birth_date || null, city: form.city || null, source: form.source || null }
+    const payload = { ...form, birth_date: form.birth_date || null, city: form.city || null, source: form.source || null, agent_id: form.agent_id || null }
     if (employer) {
       const { error } = await supabase.from('employers').update(payload).eq('id', employer.id)
       if (error) { notify('Hata: ' + error.message); setSaving(false); return }
@@ -168,6 +171,9 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               </select>
             </div>
           </div>
+
+          {/* Getiren aracı */}
+          <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
 
           {/* Çocuk Sayısı + Çocuk Yaşları + Rank */}
           <div className="grid grid-cols-3 gap-4">

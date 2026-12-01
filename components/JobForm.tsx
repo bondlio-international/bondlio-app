@@ -51,11 +51,13 @@ export type JobRow = {
 }
 
 /** Add / edit a job's criteria (opened from the employer card). */
-export function JobForm({ request, employerId, agents, lookups, lang, onClose, onSave }: {
+export function JobForm({ request, employerId, defaultEmployerAgentId, agents, lookups, lang, onClose, onSave }: {
   request: JobRow | null
   /** İş kartı hep bir işverene bağlı açılır */
   employerId: number
-  agents: { id: number; full_name: string }[]
+  /** new order: employer-side agent defaults to the employer's referring agent */
+  defaultEmployerAgentId?: number | null
+  agents: { id: number; full_name: string; active?: boolean | null }[]
   lookups: ReturnType<typeof useLookups>['lookups']
   lang: string
   onClose: () => void
@@ -96,7 +98,7 @@ export function JobForm({ request, employerId, agents, lookups, lang, onClose, o
     is_active: request?.is_active ?? true,
     private_room: request?.private_room ?? true,
     responsibilities: request?.responsibilities ?? [],
-    employer_agent_id: request?.employer_agent_id ?? '',
+    employer_agent_id: request ? (request.employer_agent_id ?? '') : (defaultEmployerAgentId ?? ''),
     candidate_agent_id: request?.candidate_agent_id ?? '',
   })
   const [saving, setSaving] = useState(false)
@@ -176,7 +178,7 @@ export function JobForm({ request, employerId, agents, lookups, lang, onClose, o
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
                 <option value="">{L.select}</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
               </select>
             </div>
             <div>
@@ -185,7 +187,7 @@ export function JobForm({ request, employerId, agents, lookups, lang, onClose, o
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
                 <option value="">{L.select}</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
               </select>
             </div>
           </div>

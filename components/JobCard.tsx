@@ -35,7 +35,7 @@ export type Installment = {
   id: number; match_id: number; seq: number; amount: number; currency: string; fee_equiv: number | null
   due_date: string | null; paid: boolean; paid_date: string | null; account: string | null; note: string | null
 }
-export type AgentLite = { id: number; full_name: string; default_rate: number | null }
+export type AgentLite = { id: number; full_name: string; default_rate: number | null; active?: boolean | null }
 
 /** Aday hunisi: her işte aynı aşamalar. */
 export const FUNNEL = [
@@ -253,7 +253,9 @@ export function JobCard({
           )}
           <AgentChips lang={lang}
             employerAgent={agentName(placement?.employer_agent_id ?? job.employer_agent_id)}
-            candidateAgent={agentName(placement?.candidate_agent_id ?? job.candidate_agent_id)} />
+            candidateAgent={agentName(placement?.candidate_agent_id ?? job.candidate_agent_id)}
+            employerAgentId={placement?.employer_agent_id ?? job.employer_agent_id}
+            candidateAgentId={placement?.candidate_agent_id ?? job.candidate_agent_id} />
         </div>
         <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
         <div className="flex items-center gap-1">
@@ -769,8 +771,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, lookups
     employer_agent_id: String(placement?.employer_agent_id ?? job.employer_agent_id ?? ''),
     employer_agent_rate: String(placement?.employer_agent_rate ?? rateOf(job.employer_agent_id) ?? ''),
     employer_agent_paid: placement?.employer_agent_paid ?? false,
-    candidate_agent_id: String(placement?.candidate_agent_id ?? job.candidate_agent_id ?? ''),
-    candidate_agent_rate: String(placement?.candidate_agent_rate ?? rateOf(job.candidate_agent_id) ?? ''),
+    candidate_agent_id: String(placement?.candidate_agent_id ?? job.candidate_agent_id ?? candidate?.agent_id ?? ''),
+    candidate_agent_rate: String(placement?.candidate_agent_rate ?? rateOf(job.candidate_agent_id ?? candidate?.agent_id ?? null) ?? ''),
     candidate_agent_paid: placement?.candidate_agent_paid ?? false,
     notes: placement?.notes ?? '',
   })
@@ -851,7 +853,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, lookups
                   <select value={f[`${side}_agent_id`]} onChange={e => { set(`${side}_agent_id`, e.target.value); set(`${side}_agent_rate`, String(rateOf(num(e.target.value)) ?? '')) }}
                     className={input} style={st}>
                     <option value="">{side === 'employer' ? tx(lang, 'İşveren tarafı aracı —', 'Employer-side agent —') : tx(lang, 'Aday tarafı aracı —', 'Applicant-side agent —')}</option>
-                    {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+                    {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
                   </select>
                   <input type="number" value={f[`${side}_agent_rate`]} onChange={e => set(`${side}_agent_rate`, e.target.value)} placeholder="%" className={input} style={st} />
                   <label className="inline-flex items-center gap-1 text-xs whitespace-nowrap" style={{ color: C.text }}>

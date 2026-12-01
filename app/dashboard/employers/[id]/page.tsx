@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
-  UserCheck, Wallet, StickyNote, MessageCircle, Plus,
+  UserCheck, Wallet, StickyNote, MessageCircle, Plus, Handshake,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
@@ -45,7 +45,7 @@ export default function EmployerCardPage() {
       supabase.from('matches').select('*').eq('employer_id', empId),
       supabase.from('candidates').select(MATCH_CANDIDATE_COLUMNS).order('full_name'),
       supabase.from('matches').select('candidate_id').eq('is_active', true),
-      supabase.from('agents').select('id, full_name, default_rate').order('full_name'),
+      supabase.from('agents').select('id, full_name, default_rate, active').order('active', { ascending: false }).order('full_name'),
     ])
     const jobIds = (j ?? []).map(x => x.id)
     const matchIds = (m ?? []).map(x => x.id)
@@ -142,6 +142,11 @@ export default function EmployerCardPage() {
 
         {/* Özet rozetler + para */}
         <div className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: `1px solid ${C.border}` }}>
+          {emp.agent_id && (
+            <Link href={`/dashboard/agents/${emp.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#6D28D9' }}>
+              <Handshake size={13} /> {tx(lang, 'Getiren', 'Referred by')}: {agents.find(a => a.id === emp.agent_id)?.full_name ?? `#${emp.agent_id}`}
+            </Link>
+          )}
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.requests, color: '#0E7490' }}>
             <ClipboardList size={13} /> {openJobs} <span className="font-normal">{tx(lang, 'açık talep', 'open orders')}</span>
           </span>
@@ -252,6 +257,7 @@ export default function EmployerCardPage() {
         <JobForm
           request={jobForm === 'new' ? null : jobForm}
           employerId={emp.id}
+          defaultEmployerAgentId={emp.agent_id}
           agents={agents}
           lookups={lookups}
           lang={lang}

@@ -7,6 +7,7 @@ import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowR
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
+import { AgentSelect } from '@/components/AgentSelect'
 
 export type Candidate = {
   id: number
@@ -44,6 +45,7 @@ export type Candidate = {
   pet_ok: boolean
   ok_to_relocate: boolean
   birth_date: string
+  agent_id?: number | null
 }
 
 /** Add / edit applicant (shared by the list and the applicant card). */
@@ -94,6 +96,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
     notes: candidate?.notes ?? '',
     ok_to_relocate: candidate?.ok_to_relocate ?? false,
     birth_date: candidate?.birth_date ?? '',
+    agent_id: candidate?.agent_id ?? null as number | null,
   })
   const [saving, setSaving] = useState(false)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
@@ -130,6 +133,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
       legal_status: form.legal_status || null,
       religion: form.religion || null,
       work_type: form.work_type || null,
+      agent_id: form.agent_id || null,
     }
     if (candidate) {
       const { error } = await supabase.from('candidates').update(payload).eq('id', candidate.id)
@@ -207,6 +211,9 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 </div>
               </div>
             </div>
+
+            {/* Getiren aracı */}
+            <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
 
             {/* Konum & Kimlik */}
             <div>

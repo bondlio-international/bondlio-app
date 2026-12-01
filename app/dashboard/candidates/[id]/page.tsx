@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, MessageCircle, FolderOpen, ClipboardList, Sparkles, UserCheck, StickyNote,
-  Cigarette, Wine, Waves, PawPrint, ArrowRightFromLine, Languages, BookOpen, Briefcase, Wallet, CalendarClock, Plus, ShieldCheck, Building2,
+  Cigarette, Wine, Waves, PawPrint, ArrowRightFromLine, Languages, BookOpen, Briefcase, Wallet, CalendarClock, Plus, ShieldCheck, Building2, Handshake,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
@@ -169,6 +169,11 @@ export default function CandidateCardPage() {
 
         {/* Özellikler: tek satır, ikonik */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2 text-xs" style={{ borderTop: `1px solid ${C.border}`, color: C.text }}>
+          {cand.agent_id && (
+            <Link href={`/dashboard/agents/${cand.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#6D28D9' }}>
+              <Handshake size={13} /> {tx(lang, 'Getiren', 'Referred by')}: {agents.get(cand.agent_id) ?? `#${cand.agent_id}`}
+            </Link>
+          )}
           <span>{showName(cand.nationality, lookups.nationalities, lang)}{age != null ? ` · ${age} ${tx(lang, 'yaş', 'yo')}` : ''}</span>
           {cand.legal_status && (
             <span className="inline-flex items-center gap-1.5"><LegalDot color={legalCol} label={cand.legal_status} /> {showName(cand.legal_status, lookups.legalStatus, lang)}</span>
@@ -227,7 +232,8 @@ export default function CandidateCardPage() {
                       <div className="mt-1">
                         <AgentChips lang={lang} compact
                           employerAgent={j.employer_agent_id ? agents.get(j.employer_agent_id) ?? null : null}
-                          candidateAgent={j.candidate_agent_id ? agents.get(j.candidate_agent_id) ?? null : null} />
+                          candidateAgent={j.candidate_agent_id ? agents.get(j.candidate_agent_id) ?? null : null}
+                          employerAgentId={j.employer_agent_id} candidateAgentId={j.candidate_agent_id} />
                       </div>
                     )}
                   </div>

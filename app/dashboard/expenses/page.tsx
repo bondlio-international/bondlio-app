@@ -45,7 +45,7 @@ export default function ExpensesPage() {
   const L = { ...labels, ...labels.expenses }
 
   const [expenses, setExpenses] = useState<Expense[]>([])
-  const [agents, setAgents] = useState<{ id: number; full_name: string }[]>([])
+  const [agents, setAgents] = useState<{ id: number; full_name: string; active?: boolean | null }[]>([])
   const [loading, setLoading] = useState(true)
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
@@ -60,7 +60,7 @@ export default function ExpensesPage() {
     setLoading(true)
     const [{ data: exp }, { data: agt }] = await Promise.all([
       supabase.from('expenses').select('*, agents(full_name)').order('created_at', { ascending: false }),
-      supabase.from('agents').select('id, full_name').order('full_name'),
+      supabase.from('agents').select('id, full_name, active').order('active', { ascending: false }).order('full_name'),
     ])
     if (exp) setExpenses(exp)
     if (agt) setAgents(agt)
@@ -355,7 +355,7 @@ export default function ExpensesPage() {
 
 function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
   expense: Expense | null
-  agents: { id: number; full_name: string }[]
+  agents: { id: number; full_name: string; active?: boolean | null }[]
   lookups: ReturnType<typeof useLookups>['lookups']
   lang: string
   onClose: () => void
@@ -448,7 +448,7 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
                 <option value="">{L.none}</option>
-                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+                {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
               </select>
             </div>
           </div>

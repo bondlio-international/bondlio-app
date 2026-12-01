@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { useLookups, citiesFor } from '@/lib/useLookups'
+import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import {
@@ -17,26 +17,16 @@ import {
 } from '@tanstack/react-table'
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
-  ChevronLeft, ChevronRight, Pencil, Trash2, Info, X, Star
+  ChevronLeft, ChevronRight, Pencil, Trash2, Info
 } from 'lucide-react'
-import { askConfirm, notify } from '@/components/Dialogs'
+import { askConfirm } from '@/components/Dialogs'
+import { useRouter } from 'next/navigation'
 import { MobileCards } from '@/components/MobileCards'
+import { AgentModal, type Agent } from '@/components/AgentForm'
 
-type Agent = {
-  id: number
-  full_name: string
-  phone: string
-  email: string
-  nationality: string
-  country: string
-  city: string
-  default_rate: number
-  active: boolean
-  notes: string
-  created_at: string
-}
 
 export default function AgentsPage() {
+  const router = useRouter()
   const supabase = createClient()
   const { lookups } = useLookups()
   const { lang, isAdmin } = useLang()
@@ -54,7 +44,7 @@ export default function AgentsPage() {
 
   const fetchAgents = async () => {
     setLoading(true)
-    const { data } = await supabase.from('agents').select('*').order('created_at', { ascending: false })
+    const { data } = await supabase.from('agents').select('*').order('active', { ascending: false }).order('full_name')
     if (data) setAgents(data)
     setLoading(false)
   }
@@ -142,7 +132,7 @@ export default function AgentsPage() {
       id: 'actions',
       header: '',
       cell: ({ row }) => (
-        <div className="flex gap-1 justify-end items-center">
+        <div className="flex gap-1 justify-end items-center" onClick={e => e.stopPropagation()}>
           {row.original.notes ? (
             <div className="relative group">
               <button className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
@@ -253,6 +243,8 @@ export default function AgentsPage() {
                   ) : (
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
+                        className="cursor-pointer"
+                        onClick={() => router.push(`/dashboard/agents/${row.original.id}`)}
                         style={{ borderBottom: '1px solid #f3f0eb' }}
                         onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
@@ -267,7 +259,7 @@ export default function AgentsPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards table={table} mainId="full_name" />
+              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/agents/${row.original.id}`)} />
 
               <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #ede9e3' }}>
                 <div className="flex items-center gap-2">
@@ -309,179 +301,6 @@ export default function AgentsPage() {
           onSave={() => { setShowModal(false); fetchAgents() }}
         />
       )}
-    </div>
-  )
-}
-
-function AgentModal({ agent, lookups, lang, onClose, onSave }: {
-  agent: Agent | null
-  lookups: ReturnType<typeof useLookups>['lookups']
-  lang: string
-  onClose: () => void
-  onSave: () => void
-}) {
-  const supabase = createClient()
-  const labels = getLabels(lang)
-  const L = { ...labels, ...labels.agents }
-
-  const [form, setForm] = useState({
-    full_name: agent?.full_name ?? '',
-    phone: agent?.phone ?? '',
-    email: agent?.email ?? '',
-    nationality: agent?.nationality ?? '',
-    country: agent?.country ?? '',
-    city: agent?.city ?? '',
-    default_rate: agent?.default_rate ?? 10,
-    active: agent?.active ?? true,
-    notes: agent?.notes ?? '',
-  })
-  const [saving, setSaving] = useState(false)
-  const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
-
-  // Ülke değişince, o ülkeye ait olmayan şehri temizle
-  const setCountry = (value: string) =>
-    setForm(f => ({ ...f, country: value, city: citiesFor(lookups, value).some(c => c.name === f.city) ? f.city : '' }))
-
-  const handleSave = async () => {
-    if (!form.full_name) return notify(L.nameRequired)
-    setSaving(true)
-    if (agent) {
-      const { error } = await supabase.from('agents').update(form).eq('id', agent.id)
-      if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
-    } else {
-      const { error } = await supabase.from('agents').insert(form)
-      if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
-    }
-    setSaving(false)
-    onSave()
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col"
-        style={{ maxHeight: '90vh' }}>
-
-        <div className="flex items-center justify-between p-6 flex-shrink-0"
-          style={{ borderBottom: '1px solid #ede9e3' }}>
-          <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
-            {agent ? L.editAgent : L.newAgent}
-          </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="#9CA3AF" />
-          </button>
-        </div>
-
-        <div className="overflow-y-auto flex-1 p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{L.fullName} *</label>
-            <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.phone}</label>
-              <input value={form.phone} onChange={e => set('phone', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.email}</label>
-              <input value={form.email} onChange={e => set('email', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.nationality}</label>
-              <select value={form.nationality} onChange={e => set('nationality', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.nationalities.map(n => (
-                  <option key={n.id} value={n.name}>
-                    {showName(n.name, lookups.nationalities, lang)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.country}</label>
-              <select value={form.country} onChange={e => setCountry(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{L.select}</option>
-                {lookups.countries.map(c => (
-                  <option key={c.id} value={c.name}>
-                    {showName(c.name, lookups.countries, lang)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.city}</label>
-              <select value={form.city} onChange={e => set('city', e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-                <option value="">{lang === 'en' ? 'Select' : 'Seçiniz'}</option>
-                {citiesFor(lookups, form.country).map(c => (
-                  <option key={c.id} value={c.name}>{showName(c.name, lookups.cities, lang)}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.defaultRate}</label>
-              <input type="number" min={0} max={100} value={form.default_rate}
-                onChange={e => set('default_rate', Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div className="flex items-end pb-2">
-              <label className="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-lg transition-colors"
-                style={{
-                  background: form.active ? '#f0fdf4' : '#F7F6FB',
-                  border: `1px solid ${form.active ? '#10B981' : '#ede9e3'}`
-                }}>
-                <input type="checkbox" className="hidden"
-                  checked={form.active}
-                  onChange={e => set('active', e.target.checked)} />
-                <Star size={14} color={form.active ? '#10B981' : '#9CA3AF'} />
-                <span className="text-xs" style={{ color: form.active ? '#10B981' : '#4A4A4A' }}>
-                  {form.active ? L.active : L.passive}
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
-            <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
-              rows={2}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-          </div>
-        </div>
-
-        <div className="flex gap-3 p-6 flex-shrink-0" style={{ borderTop: '1px solid #ede9e3' }}>
-          <button onClick={onClose}
-            className="flex-1 py-2 rounded-xl text-sm font-medium"
-            style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
-            {L.cancel}
-          </button>
-          <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
-            style={{ background: '#E8673A' }}>
-            {saving ? L.saving : L.save}
-          </button>
-        </div>
-      </div>
     </div>
   )
 }
