@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
@@ -44,16 +45,22 @@ function compute(raw: Raw, period: Period): [string, Totals][] {
   const r = rangeOf(period)
   const inR = (d: string | null | undefined) => !r || (!!d && d.slice(0, 10) >= r[0] && d.slice(0, 10) <= r[1])
   const map = new Map<string, Totals>()
+  const installmentsByMatch = new Map<number, Raw['inst']>()
+  for (const installment of raw.inst) {
+    const group = installmentsByMatch.get(installment.match_id) ?? []
+    group.push(installment)
+    installmentsByMatch.set(installment.match_id, group)
+  }
   const get = (c: string) => { if (!map.has(c)) map.set(c, { earned: 0, collected: 0, toCollect: 0, overdue: 0, expenses: 0, net: 0 }); return map.get(c)! }
   for (const p of raw.matches) {
     const cur = p.fee_currency || 'USD'
     const g = get(cur)
-    const mi = raw.inst.filter(i => i.match_id === p.id)
+    const mi = installmentsByMatch.get(p.id) ?? []
     const eq = (i: Raw['inst'][number]) => Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0))
     const paidAll = mi.filter(i => i.paid).reduce((s, i) => s + eq(i), 0)
     if (inR(p.start_date)) g.earned += Number(p.bondlio_fee)
     g.collected += mi.filter(i => i.paid && inR(i.paid_date ?? i.due_date)).reduce((s, i) => s + eq(i), 0)
-    g.toCollect += r ? mi.filter(i => !i.paid && inR(i.due_date)).reduce((s, i) => s + eq(i), 0) : Number(p.bondlio_fee) - paidAll
+    g.toCollect += r ? mi.filter(i => !i.paid && inR(i.due_date)).reduce((s, i) => s + eq(i), 0) : Math.max(0, Number(p.bondlio_fee) - paidAll)
     g.overdue += mi.filter(i => !i.paid && (daysUntil(i.due_date) ?? 0) < 0).reduce((s, i) => s + eq(i), 0)
   }
   for (const e of raw.exp) if (inR(e.expense_date)) get(e.currency || 'TRY').expenses += Number(e.amount) || 0
@@ -68,6 +75,7 @@ const PERIOD_KEY = 'bondlio_finance_period'
 export function FinanceCards({ lang }: { lang: string }) {
   const { lookups } = useLookups()
   const [raw, setRaw] = useState<Raw | null>(null)
+  const [failed, setFailed] = useState(false)
   const [rates, setRates] = useState<ExchangeRate[]>([])
   const [target, setTarget] = useState('TRY')
   const [period, setPeriodState] = useState<Period>(() =>
@@ -82,15 +90,20 @@ export function FinanceCards({ lang }: { lang: string }) {
       sb.from('installments').select('match_id, amount, currency, fee_equiv, paid, due_date, paid_date'),
       sb.from('expenses').select('amount, currency, expense_date'),
       fetchRates(),
-    ]).then(([{ data: m }, { data: inst }, { data: exp }, r]) => {
+    ]).then(([matches, installments, expenses, r]) => {
       if (!alive) return
-      setRaw({ matches: (m ?? []) as Raw['matches'], inst: (inst ?? []) as Raw['inst'], exp: (exp ?? []) as Raw['exp'] })
+      if (matches.error || installments.error || expenses.error) {
+        setFailed(true)
+        return
+      }
+      setRaw({ matches: (matches.data ?? []) as Raw['matches'], inst: (installments.data ?? []) as Raw['inst'], exp: (expenses.data ?? []) as Raw['exp'] })
       setRates(r)
     })
     return () => { alive = false }
   }, [])
 
   const byCur = useMemo(() => (raw ? compute(raw, period) : null), [raw, period])
+  const outstanding = useMemo(() => raw ? compute(raw, 'all').filter(([, totals]) => totals.toCollect > 0.004 || totals.overdue > 0.004) : [], [raw])
 
   const symbol = (code: string) => lookups.currencies.find(c => c.code === code)?.symbol || ''
   const fmt = (v: number, code: string) => {
@@ -128,7 +141,9 @@ export function FinanceCards({ lang }: { lang: string }) {
     return { totals: out, missing: [...missing] }
   }, [byCur, target, rates])
 
-  if (!byCur) return <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>…</div>
+  if (!byCur) return <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>
+    {failed ? tx(lang, 'Tahsilat verileri yüklenemedi.', 'Could not load collection data.') : tx(lang, 'Tahsilatlar yükleniyor…', 'Loading collections…')}
+  </div>
 
   const r = rangeOf(period)
   const periods: { key: Period; label: string }[] = [
@@ -139,6 +154,28 @@ export function FinanceCards({ lang }: { lang: string }) {
   ]
   return (
     <div className="space-y-3">
+      <section className="rounded-2xl border border-[#ede9e3] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b border-[#ede9e3] bg-[#e4f5e9] px-4 py-3">
+          <h2 className="text-sm font-semibold text-gray-800">{tx(lang, 'Kalan Tahsilatlar', 'Outstanding Collections')}</h2>
+          <Link href="/dashboard/collections" className="text-xs font-semibold text-green-800 hover:underline">{tx(lang, 'Tahsilatlara git →', 'View collections →')}</Link>
+        </div>
+        {!outstanding.length ? <p className="px-4 py-3 text-sm text-gray-600">{tx(lang, 'Bekleyen tahsilat yok.', 'No outstanding collections.')}</p> : (
+          <div className="grid gap-2 px-4 py-3 sm:grid-cols-2 xl:grid-cols-4">
+            {outstanding.map(([code, totals]) => (
+              <div key={code} className="rounded-xl bg-[#F7F6FB] px-3 py-2">
+                <p className="text-xs font-semibold text-gray-600">{code}</p>
+                <p className="text-lg font-bold tabular-nums text-gray-800">{fmt(totals.toCollect, code)}</p>
+                <p className={`text-xs tabular-nums ${totals.overdue > 0.004 ? 'text-red-700' : 'text-gray-500'}`}>
+                  {tx(lang, 'Gecikmiş', 'Overdue')} · {fmt(totals.overdue, code)}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <details className="rounded-2xl border border-[#ede9e3] bg-white p-3">
+        <summary className="cursor-pointer px-1 text-sm font-semibold text-gray-800">{tx(lang, 'Dönemsel Para Özeti', 'Financial Summary by Period')}</summary>
+        <div className="mt-3 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-xl p-1 bg-white" style={{ border: `1px solid ${C.border}` }}>
           {periods.map(p => (
@@ -196,6 +233,8 @@ export function FinanceCards({ lang }: { lang: string }) {
           )}
         </div>
       )}
+        </div>
+      </details>
     </div>
   )
 }

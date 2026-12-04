@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import Link from 'next/link'
 import {
@@ -112,6 +112,12 @@ export function JobCard({
   const supabase = createClient()
   const closed = job.stage === 'Yerleşti' || REQ_LOST.includes(job.stage ?? '')
   const [open, setOpen] = useState(!closed || (placement?.is_active ?? false))
+  useEffect(() => {
+    const anchor = `order-${job.id}`
+    if (window.location.hash !== `#${anchor}`) return
+    const frame = requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [job.id])
   const [showSuggest, setShowSuggest] = useState(false)
   const [addId, setAddId] = useState('')
   const [editingNote, setEditingNote] = useState<number | null>(null)
@@ -236,7 +242,7 @@ export function JobCard({
   const workColor = WORK_COLOR[job.work_type ?? ''] ?? '#6B7280'
 
   return (
-    <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+    <div id={`order-${job.id}`} className="scroll-mt-3 bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
       {/* ---------- Başlık ---------- */}
       <div className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ background: TINT.requests }}>
         <button onClick={() => setOpen(o => !o)} className="p-0.5 rounded hover:bg-white/60">
