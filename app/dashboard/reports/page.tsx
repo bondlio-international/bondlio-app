@@ -472,7 +472,7 @@ export default function ReportsPage() {
           <Row>
             <Calendar size={14} color="#E8673A" />
             <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
-              {`${L.start}: `}{r.desired_start ? new Date(r.desired_start).toLocaleDateString(reportLang === 'tr' ? 'tr-TR' : 'en-GB', { month: 'long', year: 'numeric' }) : (reportLang === 'tr' ? 'Hemen' : 'ASAP')}
+              {`${L.start}: `}{r.desired_start ? fmtDate(r.desired_start) : (reportLang === 'tr' ? 'Hemen' : 'ASAP')}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
               <BookOpen size={14} color="#E8673A" />

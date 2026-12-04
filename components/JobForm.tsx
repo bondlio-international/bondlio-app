@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { DateInput } from '@/components/DateInput'
 import { X, Briefcase, Home, Wallet, UserSearch, CalendarDays, StickyNote } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { useLookups } from '@/lib/useLookups'
@@ -367,21 +368,21 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[1, 2, 3].map(i => (
                 <Field key={i} label={`${L.followupCall} ${i}`}>
-                  <input type="date" value={form[`followup_${i}` as keyof typeof form] as string}
+                  <DateInput value={form[`followup_${i}` as keyof typeof form] as string}
                     onChange={e => set(`followup_${i}`, e.target.value)} className={inp} style={inpStyle} />
                 </Field>
               ))}
               <Field label={L.desiredStart}>
-                <input type="date" value={form.desired_start} onChange={e => set('desired_start', e.target.value)} className={inp} style={inpStyle} />
+                <DateInput value={form.desired_start} onChange={e => set('desired_start', e.target.value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={`🔔 ${L.alertDate}`}>
-                <input type="date" value={form.alert_date} onChange={e => set('alert_date', e.target.value)} className={inp} style={inpStyle} />
+                <DateInput value={form.alert_date} onChange={e => set('alert_date', e.target.value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={`🔔 ${en ? 'Time' : 'Saat'}`}>
                 <input type="time" value={form.alert_time} onChange={e => set('alert_time', e.target.value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={L.farewellDate}>
-                <input type="date" value={form.farewell_date} onChange={e => set('farewell_date', e.target.value)} className={inp} style={inpStyle} />
+                <DateInput value={form.farewell_date} onChange={e => set('farewell_date', e.target.value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={L.status}>
                 <button type="button" onClick={() => set('is_active', !form.is_active)}

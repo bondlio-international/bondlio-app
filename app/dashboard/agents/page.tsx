@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
+import { fmtDate } from '@/components/ui'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -120,7 +121,7 @@ export default function AgentsPage() {
       cell: ({ getValue }) => (
         <div>
           <p className="text-xs" style={{ color: '#9CA3AF' }}>
-            {getValue() ? new Date(String(getValue())).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR') : '-'}
+            {getValue() ? fmtDate(String(getValue())) : '-'}
           </p>
           <p className="text-xs" style={{ color: '#C4C4C4' }}>
             {getValue() ? new Date(String(getValue())).toLocaleTimeString(lang === 'en' ? 'en-GB' : 'tr-TR', { hour: '2-digit', minute: '2-digit' }) : ''}

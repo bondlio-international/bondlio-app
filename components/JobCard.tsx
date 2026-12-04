@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { DateInput } from '@/components/DateInput'
 import Link from 'next/link'
 import {
   Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
@@ -552,7 +553,7 @@ function DateBoxes({ job, lang, onChanged }: { job: JobRow; lang: string; onChan
           return (
             <div key={b.key} className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-xl" style={{ border: `1px solid ${C.brand}`, background: '#fff' }}>
               <span className="text-[11px] font-semibold" style={{ color: C.text }}>{b.label}</span>
-              <input type="date" value={date} onChange={e => setDate(e.target.value)} className="px-1.5 py-0.5 rounded text-xs outline-none" style={st} autoFocus />
+              <DateInput value={date} onChange={e => setDate(e.target.value)} className="px-1.5 py-0.5 rounded text-xs outline-none" style={st} autoFocus />
               {b.key === 'alert' && <input type="time" value={time} onChange={e => setTime(e.target.value)} className="px-1.5 py-0.5 rounded text-xs outline-none" style={st} />}
               {isCall && (
                 <label className="inline-flex items-center gap-1 text-[11px]" style={{ color: C.text }}>
@@ -689,14 +690,14 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         </Tip>
       )}
       <Tip label={tx(lang, 'Vade tarihi', 'Due date')}>
-        <input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
+        <DateInput value={form.due_date} onChange={e => set('due_date', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
       </Tip>
       <label className="inline-flex items-center gap-1 text-xs" style={{ color: C.text }}>
         <input type="checkbox" checked={form.paid} onChange={e => set('paid', e.target.checked)} /> {tx(lang, 'Ödendi', 'Paid')}
       </label>
       {form.paid && (
         <Tip label={tx(lang, 'Ödeme tarihi', 'Paid on')}>
-          <input type="date" value={form.paid_date || today()} onChange={e => set('paid_date', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
+          <DateInput value={form.paid_date || today()} onChange={e => set('paid_date', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
         </Tip>
       )}
       <select value={form.account} onChange={e => set('account', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
@@ -854,8 +855,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
         </div>
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={lbl}>{tx(lang, 'Başlangıç', 'Start')}</label><input type="date" value={f.start_date} onChange={e => set('start_date', e.target.value)} className={input} style={st} /></div>
-            <div><label className={lbl}>{tx(lang, 'Bitiş', 'End')}</label><input type="date" value={f.end_date} onChange={e => set('end_date', e.target.value)} className={input} style={st} /></div>
+            <div><label className={lbl}>{tx(lang, 'Başlangıç', 'Start')}</label><DateInput value={f.start_date} onChange={e => set('start_date', e.target.value)} className={input} style={st} /></div>
+            <div><label className={lbl}>{tx(lang, 'Bitiş', 'End')}</label><DateInput value={f.end_date} onChange={e => set('end_date', e.target.value)} className={input} style={st} /></div>
             <div><label className={lbl}>{tx(lang, 'Maaş', 'Salary')}</label>
               <div className="flex gap-2">
                 <input type="number" value={f.salary} onChange={e => set('salary', e.target.value)} className={input} style={st} />

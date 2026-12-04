@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { DateInput } from '@/components/DateInput'
 import Link from 'next/link'
 import { Landmark, Banknote, UserRound, HelpCircle, ArrowRightLeft, Plus, Trash2, X, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -358,7 +359,7 @@ export default function CashPage() {
               </label>
             </div>
             <label className="block text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Tarih', 'Date')}
-              <input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} className={inputCls + ' mt-1'} style={inputStyle} />
+              <DateInput value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} className={inputCls + ' mt-1'} style={inputStyle} />
             </label>
             <label className="block text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Not', 'Note')}
               <input value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} className={inputCls + ' mt-1'} style={inputStyle} />

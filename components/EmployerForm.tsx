@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { DateInput } from '@/components/DateInput'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
 import { Star, X, DoorClosed, AlertCircle } from 'lucide-react'
@@ -155,7 +156,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             </div>
             <div className="min-w-0">
               <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
-              <input type="date" value={form.birth_date}
+              <DateInput value={form.birth_date}
                 onChange={e => set('birth_date', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
@@ -205,15 +206,15 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-[1fr_2fr_auto]">
+          <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-[6rem_minmax(0,1fr)_auto]">
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.numKids} </label>
-              <input type="number" min={0} step={1} value={form.num_kids}
+              <label htmlFor="employer-num-kids" className="block text-xs font-medium text-gray-500 mb-1">{L.numKids}</label>
+              <input id="employer-num-kids" type="number" min={0} step={1} value={form.num_kids}
                 onChange={e => {
                   const count = Math.max(0, Math.trunc(e.target.valueAsNumber || 0))
                   set('num_kids', count)
                 }}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                className="w-20 max-w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
             {form.num_kids > 0 && (
@@ -226,11 +227,10 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                     const child = lang === 'en' ? `Child ${index + 1}` : `${index + 1}. çocuk`
                     return (
                       <label key={index} className="block min-w-0 text-xs text-gray-500">
-                        {child}
-                        <input type="date" max={today} value={birthDate}
+                        <DateInput max={today} value={birthDate}
                           onChange={e => setChildBirthDate(index, e.target.value)}
-                          className="mt-1 w-full min-w-0 rounded-lg border border-[#ede9e3] px-2 py-2 text-sm text-gray-700" />
-                        {storedAge && <span className="mt-1 block">{formatChildAges(storedAge, lang, today)}</span>}
+                          className="w-full rounded-lg border border-[#ede9e3] px-2 py-2 text-sm text-gray-700" />
+                        <span className="mt-1 block">{child}{storedAge ? ` – ${formatChildAges(storedAge, lang, today)}` : ''}</span>
                       </label>
                     )
                   })}

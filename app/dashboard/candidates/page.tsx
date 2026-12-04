@@ -23,7 +23,7 @@ import {
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { C, tx, LegalDot, StageProgress, CAND_LOST } from '@/components/ui'
+import { C, tx, LegalDot, StageProgress, CAND_LOST, fmtDate } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
@@ -86,7 +86,7 @@ export default function CandidatesPage() {
           {row.original.created_at && (
             <div className="absolute left-0 top-6 z-10 px-2 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap invisible group-hover:visible"
               style={{ background: '#1F2937', color: '#fff' }}>
-              {new Date(row.original.created_at).toLocaleDateString('tr-TR')}, {new Date(row.original.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+              {fmtDate(row.original.created_at)}, {new Date(row.original.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
               <div className="absolute top-[-4px] left-3 w-2 h-2 rotate-45" style={{ background: '#1F2937' }} />
             </div>
           )}

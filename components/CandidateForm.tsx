@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { DateInput } from '@/components/DateInput'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
 import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowRightFromLine, AlertCircle } from 'lucide-react'
@@ -292,7 +293,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
               <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,0.8fr)]">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
-                  <input type="date" value={form.birth_date}
+                  <DateInput value={form.birth_date}
                     onChange={e => set('birth_date', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
@@ -301,14 +302,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <label htmlFor="candidate-turkey-arrival-date" className="block text-xs font-medium text-gray-500 mb-1">
                     {lang === 'en' ? 'Arrival in Türkiye' : 'Türkiye’ye Geliş'}
                   </label>
-                  <input id="candidate-turkey-arrival-date" type="date" value={form.turkey_arrival_date}
+                  <DateInput id="candidate-turkey-arrival-date" value={form.turkey_arrival_date}
                     onChange={e => set('turkey_arrival_date', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-available-from" className="block text-xs font-medium text-gray-500 mb-1">{L.availableFrom}</label>
-                  <input id="candidate-available-from" type="date" value={form.available_from}
+                  <DateInput id="candidate-available-from" value={form.available_from}
                     onChange={e => set('available_from', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />

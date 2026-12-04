@@ -78,7 +78,7 @@ export function Stars({ value, size = 12 }: { value: number | null | undefined; 
 /** "#12" with the created date on hover. */
 export function IdCell({ id, createdAt }: { id: number; createdAt?: string | null }) {
   const label = createdAt
-    ? `${new Date(createdAt).toLocaleDateString('tr-TR')}, ${new Date(createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`
+    ? `${fmtDate(createdAt)}, ${new Date(createdAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })}`
     : ''
   const el = <span className="text-xs font-mono cursor-default" style={{ color: C.muted }}>#{id}</span>
   return createdAt ? <Tip label={label} side="bottom">{el}</Tip> : el
@@ -182,7 +182,14 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="text-xs p-4" style={{ color: C.muted }}>{children}</p>
 }
 
-export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString('tr-TR') : '')
+const dateFormatter = new Intl.DateTimeFormat('tr-TR', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Istanbul',
+})
+export function fmtDate(value?: string | null) {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : dateFormatter.format(date)
+}
 
 export const fmtMoney = (v: number | null | undefined, cur?: string | null) =>
   v == null ? '—' : `${Number(v).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${cur ?? ''}`.trim()

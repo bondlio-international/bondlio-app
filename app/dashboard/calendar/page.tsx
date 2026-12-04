@@ -17,7 +17,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { fetchCalendarRaw, buildEvents, CAL_TYPES, DONE_COLOR, type CalType, type CalEvent } from '@/lib/calendar'
 import { gcalSyncNow } from '@/lib/gcal-client'
-import { C, tx, Tip, daysUntil } from '@/components/ui'
+import { C, tx, Tip, daysUntil, fmtDate } from '@/components/ui'
 
 export default function CalendarPage() {
   const router = useRouter()
@@ -133,6 +133,8 @@ export default function CalendarPage() {
               locale={lang === 'en' ? 'en-gb' : trLocale}
               firstDay={1}
               headerToolbar={{ start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,listMonth' }}
+              listDayAltFormat={({ date }) => fmtDate(date.marker.toISOString().slice(0, 10))}
+              views={{ timeGridWeek: { dayHeaderFormat: ({ date }) => fmtDate(date.marker.toISOString().slice(0, 10)) } }}
               height="auto"
               // Daha alçak satırlar: geniş en/boy oranı + gün başına en fazla 3 olay (+n daha)
               aspectRatio={2.6}
@@ -176,7 +178,7 @@ function PhoneAgenda({ events, lang, month, setMonth, onOpen }: {
       {days.map(d => (
         <div key={d} className="mb-1">
           <p className="px-2 py-1 text-xs font-bold rounded-md" style={{ background: d === today ? '#FFEDD5' : C.bg, color: d === today ? '#C2410C' : C.text }}>
-            {new Date(`${d}T00:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}
+            {fmtDate(d)}
           </p>
           {inMonth.filter(e => String(e.start).startsWith(d)).map(e => (
             <button key={String(e.id)} onClick={() => { const id = (e.extendedProps as { employerId?: number })?.employerId; if (id) onOpen(id) }}

@@ -9,7 +9,7 @@ import { AlertTriangle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
-import { C, tx, Tip, daysUntil } from '@/components/ui'
+import { C, tx, Tip, daysUntil, fmtDate } from '@/components/ui'
 
 type Totals = { earned: number; collected: number; toCollect: number; overdue: number; expenses: number; net: number }
 const KEYS: (keyof Totals)[] = ['earned', 'collected', 'toCollect', 'overdue', 'expenses', 'net']
@@ -149,7 +149,7 @@ export function FinanceCards({ lang }: { lang: string }) {
             </button>
           ))}
         </div>
-        {r && <span className="text-xs" style={{ color: C.muted }}>{new Date(r[0]).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR')} – {new Date(r[1]).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR')}</span>}
+        {r && <span className="text-xs" style={{ color: C.muted }}>{fmtDate(r[0])} – {fmtDate(r[1])}</span>}
       </div>
       {!byCur.length && (
         <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>

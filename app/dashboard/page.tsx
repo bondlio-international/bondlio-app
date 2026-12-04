@@ -6,7 +6,7 @@ import { Users, Building2, Handshake, Link2, Bell, AlertTriangle, Clock, FileTex
 import { useLang } from '@/lib/LangContext'
 import Link from 'next/link'
 import { FinanceCards } from '@/components/FinanceCards'
-import { tx } from '@/components/ui'
+import { tx, fmtDate } from '@/components/ui'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
 
@@ -14,7 +14,7 @@ export default function DashboardPage() {
   const supabase = createClient()
   const { canSeeMoney, lang } = useLang()
   const { lookups } = useLookups()
-  const dateFmt = (d: string) => new Date(d).toLocaleDateString(lang === 'en' ? 'en-GB' : 'tr-TR')
+  const dateFmt = fmtDate
   const [loading, setLoading] = useState(true)
   const [counts, setCounts] = useState({
     candidates: 0,

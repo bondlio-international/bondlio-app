@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
+import { fmtDate } from '@/components/ui'
+import { DateInput } from '@/components/DateInput'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -88,7 +90,7 @@ export default function ExpensesPage() {
       header: L.date,
       cell: ({ getValue }) => (
         <span className="text-xs" style={{ color: '#9CA3AF' }}>
-          {getValue() ? new Date(String(getValue())).toLocaleDateString(locale) : '—'}
+          {getValue() ? fmtDate(String(getValue())) : '—'}
         </span>
       ),
     },
@@ -425,7 +427,7 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.date}</label>
-              <input type="date" value={form.expense_date} onChange={e => set('expense_date', e.target.value)}
+              <DateInput value={form.expense_date} onChange={e => set('expense_date', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
