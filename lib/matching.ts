@@ -1,3 +1,5 @@
+import { candidateNationality } from '@/lib/candidate-origin'
+
 // Eşleştirme motoru: bir işin kriterlerine göre adayları puanlar.
 // Tek kesin şart: aday kara listede ve şu an yerleşmiş (çalışıyor) olmamalı. Gerisi puandır.
 
@@ -5,7 +7,8 @@ export type MatchCandidate = {
   id: number
   full_name: string
   phone: string | null
-  nationality: string | null
+  nationality?: string | null
+  origin_country?: string | null
   religion: string | null
   languages: string[] | null
   birth_date: string | null
@@ -26,7 +29,7 @@ export type MatchCandidate = {
 }
 
 export const MATCH_CANDIDATE_COLUMNS =
-  'id, full_name, phone, nationality, religion, languages, birth_date, legal_status, work_type, skills, smokes, drinks, pet_ok, can_swim, expected_salary, salary_currency, availability, current_city, ok_to_relocate, blacklist, agent_id'
+  'id, full_name, phone, origin_country, religion, languages, birth_date, legal_status, work_type, skills, smokes, drinks, pet_ok, can_swim, expected_salary, salary_currency, availability, current_city, ok_to_relocate, blacklist, agent_id'
 
 export type MatchJob = {
   service: string | null
@@ -109,9 +112,10 @@ export function scoreCandidate(job: MatchJob, c: MatchCandidate, legalColor?: st
       ok ? `Work type fits (${c.work_type})` : c.work_type ? `Work type: ${c.work_type} (wanted ${job.work_type})` : 'Work type unknown')
   }
   if (job.desired_nationality?.length) {
-    const ok = !!c.nationality && job.desired_nationality.includes(c.nationality)
-    add('nationality', ok ? 'ok' : 'bad', 2, ok ? `Uyruk uygun: ${c.nationality}` : `Uyruk istenmiyor: ${c.nationality ?? '—'}`,
-      ok ? `Nationality fits: ${c.nationality}` : `Nationality not wanted: ${c.nationality ?? '—'}`)
+    const nationality = candidateNationality(c.origin_country, c.nationality)
+    const ok = !!nationality && job.desired_nationality.includes(nationality)
+    add('nationality', ok ? 'ok' : 'bad', 2, ok ? `Uyruk uygun: ${nationality}` : `Uyruk istenmiyor: ${nationality ?? '—'}`,
+      ok ? `Nationality fits: ${nationality}` : `Nationality not wanted: ${nationality ?? '—'}`)
   }
   if (job.language_pref?.length) {
     const langs = c.languages ?? []

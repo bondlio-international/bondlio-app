@@ -18,13 +18,14 @@ import {
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
-  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine
+  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound,
 } from 'lucide-react'
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { C, TINT, tx, Tip, LegalDot, StageProgress, CAND_LOST } from '@/components/ui'
+import { C, tx, LegalDot, StageProgress, CAND_LOST } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
+import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
 import { MobileCards } from '@/components/MobileCards'
 
@@ -39,8 +40,9 @@ export default function CandidatesPage() {
   const supabase = createClient()
   const { lookups, legalColor } = useLookups()
   const [candidates, setCandidates] = useState<Candidate[]>([])
+  const [agents, setAgents] = useState<{ id: number; full_name: string }[]>([])
   const [loading, setLoading] = useState(true)
-  const [sorting, setSorting] = useState<SortingState>([])
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'full_name', desc: false }])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [globalFilter, setGlobalFilter] = useState('')
   const [showModal, setShowModal] = useState(false)
@@ -49,14 +51,20 @@ export default function CandidatesPage() {
   const [availabilityFilter, setAvailabilityFilter] = useState('')
   const [legalFilter, setLegalFilter] = useState('')
 
+  const agentNames = useMemo(() => new Map(agents.map(agent => [String(agent.id), agent.full_name])), [agents])
+  const assignedAgentIds = new Set(candidates.map(candidate => String(candidate.agent_id)))
 
 
   useEffect(() => { fetchCandidates() }, [])
 
   const fetchCandidates = async () => {
     setLoading(true)
-    const { data } = await supabase.from('candidates').select('*').order('created_at', { ascending: false })
-    if (data) setCandidates(data)
+    const [candidateResult, agentResult] = await Promise.all([
+      supabase.from('candidates').select('*').order('created_at', { ascending: false }),
+      supabase.from('agents').select('id, full_name').order('full_name'),
+    ])
+    if (candidateResult.data) setCandidates(candidateResult.data)
+    if (agentResult.data) setAgents(agentResult.data)
     setLoading(false)
   }
 
@@ -87,6 +95,7 @@ export default function CandidatesPage() {
     },
     {
       accessorKey: 'full_name',
+      sortingFn: (a, b) => a.original.full_name.localeCompare(b.original.full_name, lang === 'en' ? 'en' : 'tr'),
       header: L.fullName,
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
@@ -94,6 +103,7 @@ export default function CandidatesPage() {
           <div>
             <p className="text-sm font-medium" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
             {row.original.phone && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.phone}</p>}
+            {row.original.whatsapp_phone && <p className="text-xs" style={{ color: '#9CA3AF' }}>WhatsApp · {row.original.whatsapp_phone}</p>}
             {row.original.email && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
           </div>
         </div>
@@ -101,13 +111,13 @@ export default function CandidatesPage() {
     },
     {
       id: 'nationality',
-      accessorFn: row => row.nationality ?? '',
-      header: L.nationality,
+      accessorFn: row => row.origin_country || countryFromNationality(row.nationality) || '',
+      header: lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket Ülkesi',
       filterFn: 'equals',
       cell: ({ row }) => (
         <div>
           <p className="text-sm" style={{ color: '#4A4A4A' }}>
-            {showName(row.original.nationality, lookups.nationalities, lang)}
+            {showName(row.original.origin_country || countryFromNationality(row.original.nationality) || '', lookups.countries, lang)}
           </p>
           {row.original.origin_city && (
             <p className="text-xs" style={{ color: '#57b9b1' }}>
@@ -127,9 +137,9 @@ export default function CandidatesPage() {
           <p className="text-sm" style={{ color: '#4A4A4A' }}>
             {showName(row.original.current_country, lookups.countries, lang)}
           </p>
-          {row.original.current_city && (
+          {(row.original.current_city || row.original.current_district) && (
             <p className="text-xs" style={{ color: '#bd6f5b' }}>
-              {showName(row.original.current_city, lookups.cities, lang)}
+              {[row.original.current_city && showName(row.original.current_city, lookups.cities, lang), row.original.current_district].filter(Boolean).join(' · ')}
             </p>
           )}
         </div>
@@ -152,7 +162,7 @@ export default function CandidatesPage() {
             <p className="text-xs" style={{ color: '#9CA3AF' }}>
               {[
                 r.birth_date ? `${new Date().getFullYear() - new Date(r.birth_date).getFullYear()} ${lang === 'en' ? 'yo' : 'yaş'}` : null,
-                r.num_children != null ? `${r.num_children} ${lang === 'en' ? 'kids' : 'çocuk'}` : null,
+                r.num_children != null ? `${r.num_children} ${lang === 'en' ? 'kids' : 'çocuk'}${r.num_children > 0 && r.children_ages ? ` (${r.children_ages})` : ''}` : null,
                 religion || null,
               ].filter(Boolean).join(', ') || '—'}
             </p>
@@ -166,17 +176,8 @@ export default function CandidatesPage() {
       cell: ({ getValue }) => {
         const skills = (getValue() as string[]) ?? []
         if (!skills.length) return <span style={{ color: C.faint }}>—</span>
-        const names = skills.map(s => showName(s, lookups.services, lang))
-        return (
-          <Tip label={names.join(', ')} wide>
-            <div className="flex flex-wrap gap-1 max-w-[160px]">
-              {names.slice(0, 2).map(n => (
-                <span key={n} className="px-1.5 py-0.5 rounded-md text-[11px] whitespace-nowrap" style={{ background: TINT.candidates, color: '#0F766E' }}>{n}</span>
-              ))}
-              {names.length > 2 && <span className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold" style={{ background: C.bg, color: C.muted }}>+{names.length - 2}</span>}
-            </div>
-          </Tip>
-        )
+        const names = [...new Set(skills)].map(skill => showName(skill, lookups.services, lang))
+        return <p className="max-w-56 text-xs leading-relaxed" style={{ color: C.text }}>{names.join(', ')}</p>
       },
     },
     {
@@ -235,17 +236,34 @@ export default function CandidatesPage() {
       ),
     },
     {
+      id: 'referringAgent',
+      accessorFn: row => row.agent_id == null ? '' : String(row.agent_id),
+      filterFn: 'equals',
+      enableGlobalFilter: false,
+    },
+    {
       accessorKey: 'rank',
       header: L.rank,
-      cell: ({ getValue }) => (
-        <div className="flex gap-0.5">
-          {[1, 2, 3, 4, 5].map(i => (
-            <Star key={i} size={12}
-              fill={i <= Number(getValue() ?? 0) ? '#E8673A' : 'none'}
-              color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
-          ))}
-        </div>
-      ),
+      cell: ({ getValue, row }) => {
+        const agentName = agentNames.get(String(row.original.agent_id))
+        return (
+          <div>
+            <div className="flex gap-0.5">
+              {[1, 2, 3, 4, 5].map(i => (
+                <Star key={i} size={12}
+                  fill={i <= Number(getValue() ?? 0) ? '#E8673A' : 'none'}
+                  color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
+              ))}
+            </div>
+            {agentName && (
+              <div className="mt-1 flex items-center gap-1 text-xs" style={{ color: C.text }}>
+                <UserRound size={12} className="shrink-0" aria-hidden="true" />
+                <span>{agentName}</span>
+              </div>
+            )}
+          </div>
+        )
+      },
     },
 
     {
@@ -304,7 +322,7 @@ export default function CandidatesPage() {
       ),
     },
 
-  ], [lookups, lang, isAdmin, legalColor])
+  ], [lookups, lang, isAdmin, legalColor, agentNames])
 
   const table = useReactTable({
     data: candidates,
@@ -319,7 +337,7 @@ export default function CandidatesPage() {
     getPaginationRowModel: getPaginationRowModel(),
     initialState: {
       pagination: { pageSize: 25 },
-      sorting: [{ id: 'active', desc: true }]
+      columnVisibility: { referringAgent: false },
     },
 
   })
@@ -356,8 +374,8 @@ export default function CandidatesPage() {
           className="px-3 py-2 rounded-lg text-sm outline-none"
           style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
           <option value="">{L.allNationalities}</option>
-          {lookups.nationalities.map(n => (
-            <option key={n.id} value={n.name}>{showName(n.name, lookups.nationalities, lang)}</option>
+          {lookups.countries.map(n => (
+            <option key={n.id} value={n.name}>{showName(n.name, lookups.countries, lang)}</option>
           ))}
         </select>
         <select
@@ -386,6 +404,20 @@ export default function CandidatesPage() {
             <option key={l.id} value={l.name}>{showName(l.name, lookups.legalStatus, lang)}</option>
           ))}
         </select>
+        <div className="relative min-w-0 max-w-full">
+          <UserRound size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+          <select
+            aria-label={tx(lang, 'Getiren Aracı', 'Referring agent')}
+            value={(table.getColumn('referringAgent')?.getFilterValue() as string | undefined) ?? ''}
+            onChange={e => table.getColumn('referringAgent')?.setFilterValue(e.target.value || undefined)}
+            className="max-w-full rounded-lg py-2 pl-8 pr-3 text-sm outline-none"
+            style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+            <option value="">{tx(lang, 'Tüm Aracılar', 'All referring agents')}</option>
+            {agents.filter(agent => assignedAgentIds.has(String(agent.id))).map(agent => (
+              <option key={agent.id} value={agent.id}>{agent.full_name}</option>
+            ))}
+          </select>
+        </div>
         {(globalFilter || columnFilters.length > 0) && (
           <button onClick={() => {
             setGlobalFilter('')
@@ -433,7 +465,7 @@ export default function CandidatesPage() {
                 <tbody>
                   {table.getRowModel().rows.length === 0 ? (
                     <tr>
-                      <td colSpan={columns.length} className="p-12 text-center text-gray-400">
+                      <td colSpan={table.getVisibleLeafColumns().length} className="p-12 text-center text-gray-400">
                         {L.notFound}
                       </td>
                     </tr>

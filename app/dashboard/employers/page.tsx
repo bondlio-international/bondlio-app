@@ -15,6 +15,7 @@ import {
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
+import { formatChildAges } from '@/lib/child-ages'
 import {
   C, TINT, tx, IdCell, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest,
 } from '@/components/ui'
@@ -82,6 +83,7 @@ export default function EmployersPage() {
             <div>
               <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
               {r.phone && <p className="text-xs" style={{ color: C.muted }}>{r.phone}</p>}
+              {r.whatsapp_phone && <p className="text-xs" style={{ color: C.muted }}>WhatsApp · {r.whatsapp_phone}</p>}
               {r.email && <p className="text-xs" style={{ color: C.muted }}>{r.email}</p>}
             </div>
           </div>
@@ -119,7 +121,7 @@ export default function EmployersPage() {
               <p className="text-sm flex items-center gap-1 whitespace-nowrap" style={{ color: C.text }}>
                 <Baby size={13} color={r.num_kids ? '#C2410C' : C.faint} /> {r.num_kids ?? 0} {tx(lang, 'çocuk', 'kids')}
               </p>
-              {r.kids_ages && <p className="text-xs whitespace-nowrap" style={{ color: C.muted }}>{tx(lang, 'yaş', 'age')}: {r.kids_ages}</p>}
+              {r.num_kids > 0 && r.kids_ages && <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Yaş', 'Age')}: {formatChildAges(r.kids_ages, lang)}</p>}
             </div>
             <Lamp icon={DoorClosed} on={!!r.private_room} color="#0EA5E9" label={r.private_room ? L.privateRoom : L.noPrivateRoom} />
           </div>

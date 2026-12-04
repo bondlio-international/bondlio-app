@@ -5,7 +5,7 @@ import Link from 'next/link'
 import {
   Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
   Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
-  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare,
+  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, UserRound,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -14,7 +14,7 @@ import { showName } from '@/lib/i18n'
 import { scoreCandidate, isEligible, type MatchCandidate, type CriterionKey, type Score } from '@/lib/matching'
 import type { JobRow } from '@/components/JobForm'
 import {
-  C, TINT, tx, Tip, Pill, StageProgress, AgentChips, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom,
+  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 
@@ -90,7 +90,7 @@ export function ScoreBadge({ percent }: { percent: number }) {
 }
 
 export function JobCard({
-  job, index, funnel, placement, installments, candidates, placedIds, agents, lookups, legalColor, lang, canSeeMoney, onEdit, onChanged,
+  job, index, funnel, placement, installments, candidates, placedIds, agents, employerAgentId, lookups, legalColor, lang, canSeeMoney, onEdit, onChanged,
 }: {
   job: JobRow
   index: number
@@ -100,6 +100,7 @@ export function JobCard({
   candidates: Map<number, MatchCandidate>
   placedIds: Set<number>
   agents: AgentLite[]
+  employerAgentId: number | null
   lookups: Lookups
   legalColor: (name: string | null | undefined) => string | undefined
   lang: string
@@ -270,11 +271,6 @@ export function JobCard({
               ))}
             </div>
           )}
-          <AgentChips lang={lang}
-            employerAgent={agentName(placement?.employer_agent_id ?? job.employer_agent_id)}
-            candidateAgent={agentName(placement?.candidate_agent_id ?? job.candidate_agent_id)}
-            employerAgentId={placement?.employer_agent_id ?? job.employer_agent_id}
-            candidateAgentId={placement?.candidate_agent_id ?? job.candidate_agent_id} />
         </div>
         <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
         <div className="flex items-center gap-1">
@@ -307,7 +303,7 @@ export function JobCard({
                 className="px-2 py-1 rounded-lg text-xs outline-none max-w-[220px]" style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}>
                 <option value="">{tx(lang, '+ Aday ekle…', '+ Add applicant…')}</option>
                 {[...candidates.values()].filter(c => !inFunnel.has(c.id)).sort((a, b) => a.full_name.localeCompare(b.full_name)).map(c => (
-                  <option key={c.id} value={c.id}>{c.blacklist ? '⚠ ' : ''}{c.full_name}{c.nationality ? ` · ${c.nationality}` : ''}</option>
+                  <option key={c.id} value={c.id}>{c.blacklist ? '⚠ ' : ''}{c.full_name}{c.origin_country ? ` · ${showName(c.origin_country, lookups.countries, lang)}` : ''}</option>
                 ))}
               </select>
               {addId && (
@@ -333,7 +329,7 @@ export function JobCard({
                     <ScoreBadge percent={score.percent} />
                     <span className="text-sm font-medium min-w-[150px]" style={{ color: C.text }}>{c.full_name}</span>
                     <span className="text-xs" style={{ color: C.muted }}>
-                      {[showName(c.nationality ?? '', lookups.nationalities, lang), ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+                      {[showName(c.origin_country ?? '', lookups.countries, lang), ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
                     </span>
                     <span className="flex-1" />
                     <ScoreLamps score={score} lang={lang} />
@@ -364,6 +360,10 @@ export function JobCard({
                   const score = c ? scoreCandidate(job, c, legalColor(c.legal_status)) : null
                   const lost = FUNNEL_LOST.includes(row.status)
                   const age = ageFrom(c?.birth_date ?? null)
+                  const referringAgentId = c?.agent_id
+                  const referringAgent = agentName(referringAgentId)
+                  // Space nearby agent IDs around the hue wheel without changing existing colors.
+                  const agentHue = (Number(referringAgentId ?? 0) * 137.508) % 360
                   return (
                     <div key={row.id} className={`${FUNNEL_GRID} px-3 py-2 items-center`}
                       style={{ borderTop: `1px solid ${C.border}`, background: lost ? '#fafafa' : '#fff', opacity: lost ? 0.7 : 1 }}>
@@ -373,9 +373,17 @@ export function JobCard({
                           <BlacklistMark on={c?.blacklist} lang={lang} size={13} />
                           <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline truncate">{c?.full_name ?? `#${row.candidate_id}`}</Link>
                         </p>
+
                         <p className="text-[11px]" style={{ color: '#6B7280' }}>
-                          {[showName(c?.nationality ?? '', lookups.nationalities, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+                          {[showName(c?.origin_country ?? '', lookups.countries, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
                         </p>
+                        {referringAgent && (
+                          <span className="flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 text-[11px] leading-tight"
+                            style={{ backgroundColor: `hsl(${agentHue} 80% 93%)`, color: `hsl(${agentHue} 75% 30%)` }}>
+                            <UserRound size={10} className="shrink-0" aria-hidden="true" />
+                            <span className="break-words">{referringAgent}</span>
+                          </span>
+                        )}
                       </div>
                       {/* legal */}
                       <span className="inline-flex items-center gap-1.5 text-[11px] min-w-0" style={{ color: C.text }}>
@@ -467,6 +475,7 @@ export function JobCard({
           candidateId={placing ?? placement?.candidate_id ?? null}
           candidate={candidates.get(placing ?? placement?.candidate_id ?? -1)}
           agents={agents}
+          employerAgentId={employerAgentId}
           lookups={lookups}
           lang={lang}
           canSeeMoney={canSeeMoney}
@@ -777,12 +786,14 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
 
 /* ====================================================================== */
 
-function PlacementForm({ job, placement, candidateId, candidate, agents, lookups, lang, canSeeMoney, onClose, onSaved }: {
+function PlacementForm({ job, placement, candidateId, candidate, agents, employerAgentId, lookups, lang, canSeeMoney, onClose, onSaved }: {
   job: JobRow; placement: Placement | null; candidateId: number | null; candidate?: MatchCandidate
+  employerAgentId: number | null
   agents: AgentLite[]; lookups: Lookups; lang: string; canSeeMoney: boolean; onClose: () => void; onSaved: () => void
 }) {
   const supabase = createClient()
   const rateOf = (id: number | null) => agents.find(a => a.id === id)?.default_rate ?? null
+  const candidateAgentId = candidate?.agent_id ?? null
   const [f, setF] = useState({
     start_date: placement?.start_date ?? today(),
     end_date: placement?.end_date ?? '',
@@ -792,11 +803,11 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, lookups
     is_active: placement?.is_active ?? true,
     bondlio_fee: String(placement?.bondlio_fee ?? ''),
     fee_currency: placement?.fee_currency ?? 'USD',
-    employer_agent_id: String(placement?.employer_agent_id ?? job.employer_agent_id ?? ''),
-    employer_agent_rate: String(placement?.employer_agent_rate ?? rateOf(job.employer_agent_id) ?? ''),
+    employer_agent_id: String((placement ? placement.employer_agent_id : employerAgentId) ?? ''),
+    employer_agent_rate: String((placement ? placement.employer_agent_rate : rateOf(employerAgentId)) ?? ''),
     employer_agent_paid: placement?.employer_agent_paid ?? false,
-    candidate_agent_id: String(placement?.candidate_agent_id ?? job.candidate_agent_id ?? candidate?.agent_id ?? ''),
-    candidate_agent_rate: String(placement?.candidate_agent_rate ?? rateOf(job.candidate_agent_id ?? candidate?.agent_id ?? null) ?? ''),
+    candidate_agent_id: String((placement ? placement.candidate_agent_id : candidateAgentId) ?? ''),
+    candidate_agent_rate: String((placement ? placement.candidate_agent_rate : rateOf(candidateAgentId)) ?? ''),
     candidate_agent_paid: placement?.candidate_agent_paid ?? false,
     notes: placement?.notes ?? '',
   })

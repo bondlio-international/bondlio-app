@@ -54,13 +54,10 @@ export type JobRow = {
 }
 
 /** Add / edit a job's criteria (opened from the employer card). */
-export function JobForm({ request, employerId, defaultEmployerAgentId, agents, lookups, lang, onClose, onSave }: {
+export function JobForm({ request, employerId, lookups, lang, onClose, onSave }: {
   request: JobRow | null
   /** İş kartı hep bir işverene bağlı açılır */
   employerId: number
-  /** new order: employer-side agent defaults to the employer's referring agent */
-  defaultEmployerAgentId?: number | null
-  agents: { id: number; full_name: string; active?: boolean | null }[]
   lookups: ReturnType<typeof useLookups>['lookups']
   lang: string
   onClose: () => void
@@ -104,8 +101,6 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
     is_active: request?.is_active ?? true,
     private_room: request?.private_room ?? true,
     responsibilities: request?.responsibilities ?? [],
-    employer_agent_id: request ? (request.employer_agent_id ?? '') : (defaultEmployerAgentId ?? ''),
-    candidate_agent_id: request?.candidate_agent_id ?? '',
   })
   const [saving, setSaving] = useState(false)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
@@ -149,8 +144,6 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
       farewell_date: form.farewell_date || null,
       alert_date: form.alert_date || null,
       alert_time: form.alert_time || null,
-      employer_agent_id: form.employer_agent_id ? Number(form.employer_agent_id) : null,
-      candidate_agent_id: form.candidate_agent_id ? Number(form.candidate_agent_id) : null,
     }
     if (request) {
       const { error } = await supabase.from('requests').update(payload).eq('id', request.id)
@@ -183,7 +176,6 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
       {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
     </select>
   )
-  const agentOptions = agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (en ? ' (inactive)' : ' (pasif)') : ''}</option>)
   const helpMissing = tried && form.other_help === null
 
   return (
@@ -229,16 +221,6 @@ export function JobForm({ request, employerId, defaultEmployerAgentId, agents, l
               <Field label={L.stage}>
                 <select value={form.stage} onChange={e => set('stage', e.target.value)} className={inp} style={inpStyle}>
                   {lookups.requestStages.map(s => <option key={s.id} value={s.name}>{en ? (s.name_en || s.name) : s.name}</option>)}
-                </select>
-              </Field>
-              <Field label={L.employerAgent} wide>
-                <select value={form.employer_agent_id} onChange={e => set('employer_agent_id', e.target.value)} className={inp} style={inpStyle}>
-                  <option value="">{L.select}</option>{agentOptions}
-                </select>
-              </Field>
-              <Field label={L.candidateAgent} wide>
-                <select value={form.candidate_agent_id} onChange={e => set('candidate_agent_id', e.target.value)} className={inp} style={inpStyle}>
-                  <option value="">{L.select}</option>{agentOptions}
                 </select>
               </Field>
             </div>

@@ -12,6 +12,7 @@ import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { showName } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
+import { formatChildAges } from '@/lib/child-ages'
 import { JobForm, type JobRow } from '@/components/JobForm'
 import { JobCard, Installments, placementMoney, type FunnelRow, type Placement, type Installment, type AgentLite } from '@/components/JobCard'
 import { gcalSyncSoon } from '@/lib/gcal-client'
@@ -100,7 +101,11 @@ export default function EmployerCardPage() {
   )
 
   const age = ageFrom(emp.birth_date)
-  const waPhone = emp.phone?.replace(/[^\d]/g, '')
+  const whatsappNumber = emp.whatsapp_phone || emp.phone
+  const whatsappDigits = whatsappNumber?.replace(/\D/g, '').replace(/^00/, '')
+  const waPhone = emp.country === 'Türkiye' && whatsappDigits && /^0?\d{10}$/.test(whatsappDigits)
+    ? `90${whatsappDigits.slice(-10)}`
+    : whatsappDigits
 
   return (
     <div className="space-y-3">
@@ -123,12 +128,12 @@ export default function EmployerCardPage() {
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
               {emp.phone && <a href={`tel:${emp.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color={C.brand} /> {emp.phone}</a>}
-              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp{emp.whatsapp_phone && ` · ${emp.whatsapp_phone}`}</a>}
               {emp.email && <a href={`mailto:${emp.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {emp.email}</a>}
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
                 {[showName(emp.city, lookups.cities, lang), emp.district, showName(emp.country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}
               </span>
-              <span className="inline-flex items-center gap-1"><Baby size={12} color={emp.num_kids ? '#C2410C' : C.faint} /> {emp.num_kids ?? 0}{emp.kids_ages ? ` (${emp.kids_ages})` : ''}</span>
+              <span className="inline-flex items-center gap-1"><Baby size={12} color={emp.num_kids ? '#C2410C' : C.faint} /> {emp.num_kids ?? 0}{emp.num_kids > 0 && emp.kids_ages ? ` (${formatChildAges(emp.kids_ages, lang)})` : ''}</span>
               <Tip label={emp.private_room ? tx(lang, 'Özel oda var', 'Private room') : tx(lang, 'Özel oda yok', 'No private room')}>
                 <DoorClosed size={12} color={emp.private_room ? '#0EA5E9' : C.faint} />
               </Tip>
@@ -147,7 +152,7 @@ export default function EmployerCardPage() {
         <div className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: `1px solid ${C.border}` }}>
           {emp.agent_id && (
             <Link href={`/dashboard/agents/${emp.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#6D28D9' }}>
-              <Handshake size={13} /> {tx(lang, 'Getiren', 'Referred by')}: {agents.find(a => a.id === emp.agent_id)?.full_name ?? `#${emp.agent_id}`}
+              <Handshake size={13} /> {tx(lang, 'İşveren Aracısı', 'Employer Agent')}: {agents.find(a => a.id === emp.agent_id)?.full_name ?? `#${emp.agent_id}`}
             </Link>
           )}
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.requests, color: '#0E7490' }}>
@@ -237,6 +242,7 @@ export default function EmployerCardPage() {
             candidates={candidates}
             placedIds={placedIds}
             agents={agents}
+            employerAgentId={emp.agent_id ?? null}
             lookups={lookups}
             legalColor={legalColor}
             lang={lang}
@@ -260,8 +266,6 @@ export default function EmployerCardPage() {
         <JobForm
           request={jobForm === 'new' ? null : jobForm}
           employerId={emp.id}
-          defaultEmployerAgentId={emp.agent_id}
-          agents={agents}
           lookups={lookups}
           lang={lang}
           onClose={() => setJobForm(null)}

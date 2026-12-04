@@ -32,7 +32,7 @@ type Placement = {
 }
 type Expense = { id: number; amount: number | null; currency: string | null; expense_date: string | null; description: string | null; category: string | null }
 type Tab = 'brought' | 'orders' | 'placements' | 'payments' | 'notes'
-type Brought = { id: number; full_name: string; blacklist: boolean | null; city: string | null; nationality?: string | null; availability?: string | null }
+type Brought = { id: number; full_name: string; blacklist: boolean | null; city: string | null; origin_country?: string | null; availability?: string | null }
 
 export default function AgentCardPage() {
   const { id } = useParams<{ id: string }>()
@@ -61,7 +61,7 @@ export default function AgentCardPage() {
       // agent rolü için boş döner (RLS)
       supabase.from('expenses').select('id, amount, currency, expense_date, description, category').eq('agent_id', aid).order('expense_date', { ascending: false }),
       supabase.from('employers').select('id, full_name, blacklist, city').eq('agent_id', aid).order('full_name'),
-      supabase.from('candidates').select('id, full_name, blacklist, current_city, nationality, availability').eq('agent_id', aid).order('full_name'),
+      supabase.from('candidates').select('id, full_name, blacklist, current_city, origin_country, availability').eq('agent_id', aid).order('full_name'),
     ])
     setAgent(a as Agent | null)
     setOrders((o ?? []) as unknown as Order[])
@@ -223,7 +223,7 @@ export default function AgentCardPage() {
                   <BlacklistMark on={x.blacklist} lang={lang} size={13} />
                   <span className="text-sm font-medium flex-1" style={{ color: C.text }}>{x.full_name}</span>
                   <span className="text-xs" style={{ color: '#6B7280' }}>
-                    {[x.nationality ? showName(x.nationality, lookups.nationalities, lang) : null, x.city ? showName(x.city, lookups.cities, lang) : null].filter(Boolean).join(' · ')}
+                    {[x.origin_country ? showName(x.origin_country, lookups.countries, lang) : null, x.city ? showName(x.city, lookups.cities, lang) : null].filter(Boolean).join(' · ')}
                   </span>
                   {x.availability && <Pill color={lookups.availability.find(a => a.name === x.availability)?.color ?? C.muted}>{showName(x.availability, lookups.availability, lang)}</Pill>}
                 </Link>

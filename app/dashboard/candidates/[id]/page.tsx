@@ -11,6 +11,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { showName } from '@/lib/i18n'
+import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
 import type { JobRow } from '@/components/JobForm'
 import { FUNNEL, FUNNEL_LOST, ScoreBadge, ScoreLamps } from '@/components/JobCard'
@@ -103,7 +104,8 @@ export default function CandidateCardPage() {
   )
 
   const age = ageFrom(cand.birth_date)
-  const waPhone = cand.phone?.replace(/[^\d]/g, '')
+  const whatsappNumber = cand.whatsapp_phone || cand.phone
+  const waPhone = whatsappNumber?.replace(/\D/g, '').replace(/^00/, '')
   const legalCol = legalColor(cand.legal_status)
   const statusColor = (s: string | null) => lookups.matchStatus.find(x => x.name === s)?.color ?? C.muted
   const jobTitle = (j: JobRow) => [showName(j.service ?? '', lookups.services, lang), j.work_type ? showName(j.work_type, lookups.workTypes, lang) : null].filter(x => x && x !== '—').join(' · ')
@@ -146,10 +148,10 @@ export default function CandidateCardPage() {
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
               {cand.phone && <a href={`tel:${cand.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color={C.brand} /> {cand.phone}</a>}
-              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp{cand.whatsapp_phone && ` · ${cand.whatsapp_phone}`}</a>}
               {cand.email && <a href={`mailto:${cand.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {cand.email}</a>}
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
-                {[showName(cand.current_city, lookups.cities, lang), showName(cand.current_country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}
+                {[cand.current_district, showName(cand.current_city, lookups.cities, lang), showName(cand.current_country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}
                 {cand.origin_city || cand.origin_country
                   ? <span style={{ color: C.muted }}> · {tx(lang, 'memleket', 'from')} {[showName(cand.origin_city, lookups.cities, lang), showName(cand.origin_country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ')}</span>
                   : null}
@@ -174,7 +176,7 @@ export default function CandidateCardPage() {
               <Handshake size={13} /> {tx(lang, 'Getiren', 'Referred by')}: {agents.get(cand.agent_id) ?? `#${cand.agent_id}`}
             </Link>
           )}
-          <span>{showName(cand.nationality, lookups.nationalities, lang)}{age != null ? ` · ${age} ${tx(lang, 'yaş', 'yo')}` : ''}</span>
+          <span>{showName(cand.origin_country || countryFromNationality(cand.nationality) || '', lookups.countries, lang)}{age != null ? ` · ${age} ${tx(lang, 'yaş', 'yo')}` : ''}</span>
           {cand.legal_status && (
             <span className="inline-flex items-center gap-1.5"><LegalDot color={legalCol} label={cand.legal_status} /> {showName(cand.legal_status, lookups.legalStatus, lang)}</span>
           )}

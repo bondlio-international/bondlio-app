@@ -8,11 +8,13 @@ import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
 import { AgentSelect } from '@/components/AgentSelect'
+import { formatChildAges, isChildBirthDate, splitChildAges, todayForChildAges } from '@/lib/child-ages'
 
 export type Employer = {
   id: number
   full_name: string
   phone: string
+  whatsapp_phone: string | null
   email: string
   country: string
   city: string
@@ -44,22 +46,31 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
   const [form, setForm] = useState({
     full_name: employer?.full_name ?? '',
     phone: employer?.phone ?? '',
+    whatsapp_phone: employer?.whatsapp_phone ?? '',
     email: employer?.email ?? '',
     country: employer?.country ?? 'Türkiye',
     city: employer?.city ?? '',
     district: employer?.district ?? '',
     num_kids: employer?.num_kids ?? 1,
-    kids_ages: employer?.kids_ages ?? '',
     source: employer?.source ?? '',
     blacklist: employer?.blacklist ?? false,
-    private_room: employer?.private_room ?? false,
+    private_room: employer ? (employer.private_room ?? false) : true,
     rank: employer?.rank ?? 3,
     notes: employer?.notes ?? '',
     birth_date: employer?.birth_date ?? '',
     agent_id: employer?.agent_id ?? null as number | null,
   })
   const [saving, setSaving] = useState(false)
+  const [childAges, setChildAges] = useState(() => splitChildAges(employer?.kids_ages ?? ''))
+  const today = todayForChildAges()
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
+  const setChildBirthDate = (index: number, date: string) => {
+    setChildAges(ages => {
+      const next = [...ages]
+      next[index] = date
+      return next
+    })
+  }
 
   // Ülke değişince, o ülkeye ait olmayan şehri temizle
   const setCountry = (value: string) =>
@@ -68,8 +79,22 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
 
   const handleSave = async () => {
     if (!form.full_name) return notify('Ad Soyad zorunludur.')
+    const agesToSave = form.num_kids === employer?.num_kids ? childAges : childAges.slice(0, form.num_kids)
+    if (form.num_kids > 0 && agesToSave.some(age => isChildBirthDate(age) && age > today)) {
+      return notify(lang === 'en' ? 'A child’s date of birth cannot be in the future.' : 'Çocuğun doğum tarihi gelecekte olamaz.')
+    }
     setSaving(true)
-    const payload = { ...form, birth_date: form.birth_date || null, city: form.city || null, source: form.source || null, agent_id: form.agent_id || null }
+    const payload = {
+      ...form,
+      kids_ages: form.num_kids > 0
+        ? agesToSave.join(', ').replace(/(?:, )+$/, '')
+        : '',
+      whatsapp_phone: form.whatsapp_phone.trim() || null,
+      birth_date: form.birth_date || null,
+      city: form.city || null,
+      source: form.source || null,
+      agent_id: form.agent_id || null,
+    }
     if (employer) {
       const { error } = await supabase.from('employers').update(payload).eq('id', employer.id)
       if (error) { notify('Hata: ' + error.message); setSaving(false); return }
@@ -83,8 +108,8 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6" style={{ borderBottom: '1px solid #ede9e3' }}>
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
+        <div className="flex shrink-0 items-center justify-between p-6" style={{ borderBottom: '1px solid #ede9e3' }}>
           <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
             {employer ? L.editTitle : L.newTitle}
           </h3>
@@ -93,20 +118,32 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
           </button>
         </div>
 
-        <div className="p-6 space-y-4">
-          {/* Ad Soyad */}
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1"> {L.fullName}  *</label>
-            <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+        <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
+          <div className="grid grid-cols-2 items-end gap-3 rounded-xl bg-orange-50 p-3 sm:grid-cols-[2fr_1fr]">
+            <div className="min-w-0">
+              <label htmlFor="employer-full-name" className="block text-xs font-medium text-gray-500 mb-1">{L.fullName} *</label>
+              <input id="employer-full-name" value={form.full_name} onChange={e => set('full_name', e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-white text-sm outline-none"
+                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+            </div>
+            <div className="min-w-0">
+              <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
+            </div>
           </div>
 
-          {/* Telefon + Email + Doğum Tarihi */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.phone} </label>
               <input value={form.phone} onChange={e => set('phone', e.target.value)}
+                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+            </div>
+            <div>
+              <label htmlFor="employer-whatsapp-phone" className="block text-xs font-medium text-gray-500 mb-1">
+                {lang === 'en' ? 'WhatsApp number' : 'WhatsApp Numarası'}
+              </label>
+              <input id="employer-whatsapp-phone" type="tel" placeholder="+90 5XX XXX XX XX"
+                value={form.whatsapp_phone} onChange={e => set('whatsapp_phone', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
@@ -116,7 +153,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
               <input type="date" value={form.birth_date}
                 onChange={e => set('birth_date', e.target.value)}
@@ -125,8 +162,8 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             </div>
           </div>
 
-          {/* Ülke + Şehir */}
-          <div className="grid grid-cols-2 gap-4">
+          {/* Adres ve kaynak */}
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.country} </label>
               <select value={form.country} onChange={e => setCountry(e.target.value)}
@@ -149,10 +186,6 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                 ))}
               </select>
             </div>
-          </div>
-
-          {/* İlçe + Kaynak */}
-          <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.district} </label>
               <input value={form.district} onChange={e => set('district', e.target.value)}
@@ -172,26 +205,39 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             </div>
           </div>
 
-          {/* Getiren aracı */}
-          <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
-
-          {/* Çocuk Sayısı + Çocuk Yaşları + Rank */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-[1fr_2fr_auto]">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.numKids} </label>
-              <input type="number" min={0} value={form.num_kids}
-                onChange={e => set('num_kids', Number(e.target.value))}
+              <input type="number" min={0} step={1} value={form.num_kids}
+                onChange={e => {
+                  const count = Math.max(0, Math.trunc(e.target.valueAsNumber || 0))
+                  set('num_kids', count)
+                }}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1"> {L.kidsAges} </label>
-              <input value={form.kids_ages} onChange={e => set('kids_ages', e.target.value)}
-                placeholder="2, 5"
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
-            </div>
-            <div>
+            {form.num_kids > 0 && (
+              <fieldset className="col-span-2 min-w-0 sm:col-span-1">
+                <legend className="mb-1 text-xs font-medium text-gray-500">{lang === 'en' ? 'Children’s dates of birth' : 'Çocukların Doğum Tarihleri'}</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {Array.from({ length: form.num_kids }, (_, index) => {
+                    const storedAge = childAges[index] ?? ''
+                    const birthDate = isChildBirthDate(storedAge) ? storedAge : ''
+                    const child = lang === 'en' ? `Child ${index + 1}` : `${index + 1}. çocuk`
+                    return (
+                      <label key={index} className="block min-w-0 text-xs text-gray-500">
+                        {child}
+                        <input type="date" max={today} value={birthDate}
+                          onChange={e => setChildBirthDate(index, e.target.value)}
+                          className="mt-1 w-full min-w-0 rounded-lg border border-[#ede9e3] px-2 py-2 text-sm text-gray-700" />
+                        {storedAge && <span className="mt-1 block">{formatChildAges(storedAge, lang, today)}</span>}
+                      </label>
+                    )
+                  })}
+                </div>
+              </fieldset>
+            )}
+            <div className="col-start-2 row-start-1 sm:col-start-3">
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.rank} </label>
               <div className="flex gap-0.5 mt-1">
                 {[1, 2, 3, 4, 5].map(i => (
@@ -216,7 +262,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                 const checked = !!form[item.field as keyof typeof form]
                 const Icon = item.icon
                 return (
-                  <button key={item.field} type="button" onClick={() => set(item.field, !checked)}
+                  <button key={item.field} type="button" aria-pressed={checked} onClick={() => set(item.field, !checked)}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-colors"
                     style={{ background: checked ? `${item.color}1a` : '#F7F6FB', border: `1px solid ${checked ? item.color : '#ede9e3'}`, color: checked ? item.color : '#9CA3AF' }}>
                     <Icon size={13} /> {checked ? item.trueLabel : item.falseLabel}
@@ -236,7 +282,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
           </div>
         </div>
 
-        <div className="flex gap-3 p-6" style={{ borderTop: '1px solid #ede9e3' }}>
+        <div className="flex shrink-0 gap-3 p-6" style={{ borderTop: '1px solid #ede9e3' }}>
           <button onClick={onClose}
             className="flex-1 py-2 rounded-xl text-sm font-medium"
             style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
