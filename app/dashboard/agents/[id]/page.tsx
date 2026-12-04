@@ -25,7 +25,7 @@ type Order = {
 type Placement = {
   id: number; employer_id: number | null; candidate_id: number | null; request_id: number | null
   start_date: string | null; end_date: string | null; status: string | null; is_active: boolean | null; service_type: string | null
-  bondlio_fee: number | null; fee_currency: string | null
+  bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount: number | null
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
   employers: { full_name: string } | null; candidates: { id: number; full_name: string } | null
@@ -57,7 +57,7 @@ export default function AgentCardPage() {
     const [{ data: a }, { data: o }, { data: p }, { data: e }, { data: be }, { data: bc }] = await Promise.all([
       supabase.from('agents').select('*').eq('id', aid).single(),
       supabase.from('requests').select('id, employer_id, stage, service, work_type, city, max_salary, salary_currency, is_active, created_at, employer_agent_id, candidate_agent_id, employers(id, full_name, blacklist)').or(either).order('created_at', { ascending: false }),
-      supabase.from('matches').select('id, employer_id, candidate_id, request_id, start_date, end_date, status, is_active, service_type, bondlio_fee, fee_currency, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(id, full_name)').or(either).order('start_date', { ascending: false }),
+      supabase.from('matches').select('id, employer_id, candidate_id, request_id, start_date, end_date, status, is_active, service_type, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(id, full_name)').or(either).order('start_date', { ascending: false }),
       // agent rolü için boş döner (RLS)
       supabase.from('expenses').select('id, amount, currency, expense_date, description, category').eq('agent_id', aid).order('expense_date', { ascending: false }),
       supabase.from('employers').select('id, full_name, blacklist, city').eq('agent_id', aid).order('full_name'),
@@ -82,7 +82,7 @@ export default function AgentCardPage() {
     .filter(side => p[`${side}_agent_id`] === aid)
     .map(side => {
       const rate = Number(p[`${side}_agent_rate`] ?? 0)
-      const fee = Number(p.bondlio_fee ?? 0)
+      const fee = Number(p.bondlio_fee ?? 0) + Number(p.fee_waived_amount ?? 0)
       return { p, side, rate, fee, cur: p.fee_currency ?? 'USD', share: Math.round(fee * rate) / 100, paid: !!p[`${side}_agent_paid`] }
     })), [placements, aid])
 

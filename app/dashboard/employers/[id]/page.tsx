@@ -180,7 +180,7 @@ export default function EmployerCardPage() {
       <div className="flex flex-wrap items-center gap-1 bg-white rounded-2xl p-1.5" style={{ border: `1px solid ${C.border}` }}>
         {([
           { key: 'jobs', label: tx(lang, 'Talepler', 'Orders'), icon: ClipboardList, count: jobs.length },
-          ...(canSeeMoney ? [{ key: 'payments', label: tx(lang, 'Ödemeler', 'Payments'), icon: Wallet, count: placements.filter(p => p.bondlio_fee).length }] : []),
+          ...(canSeeMoney ? [{ key: 'payments', label: tx(lang, 'Ödemeler', 'Payments'), icon: Wallet, count: placements.filter(p => p.bondlio_fee || p.fee_waived_amount != null).length }] : []),
           { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: emp.notes ? 1 : 0 },
         ] as const).map(t => (
           <button key={t.key} onClick={() => setTab(t.key as typeof tab)}

@@ -4,8 +4,8 @@
 // Kazanılan = yerleşmelerdeki Bondlio ücreti · Tahsil edilen = ödenen taksitler (ücret para biriminde)
 // Tahsil edilecek = kalan · Gecikmiş = vadesi geçmiş ödenmemiş taksitler · Giderler · Net = tahsil − gider
 
-import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AlertTriangle, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
@@ -72,7 +72,12 @@ function compute(raw: Raw, period: Period): [string, Totals][] {
 
 const PERIOD_KEY = 'bondlio_finance_period'
 
-export function FinanceCards({ lang }: { lang: string }) {
+export function FinanceCards({ lang, renderMetrics, ratesPanel, children }: {
+  lang: string
+  renderMetrics: (outstandingCard: ReactNode) => ReactNode
+  ratesPanel: ReactNode
+  children: ReactNode
+}) {
   const { lookups } = useLookups()
   const [raw, setRaw] = useState<Raw | null>(null)
   const [failed, setFailed] = useState(false)
@@ -141,9 +146,8 @@ export function FinanceCards({ lang }: { lang: string }) {
     return { totals: out, missing: [...missing] }
   }, [byCur, target, rates])
 
-  if (!byCur) return <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>
-    {failed ? tx(lang, 'Tahsilat verileri yüklenemedi.', 'Could not load collection data.') : tx(lang, 'Tahsilatlar yükleniyor…', 'Loading collections…')}
-  </div>
+  const loadingMessage = failed ? tx(lang, 'Tahsilat verileri yüklenemedi.', 'Could not load collection data.')
+    : tx(lang, 'Tahsilatlar yükleniyor…', 'Loading collections…')
 
   const r = rangeOf(period)
   const periods: { key: Period; label: string }[] = [
@@ -153,88 +157,88 @@ export function FinanceCards({ lang }: { lang: string }) {
     { key: 'all', label: tx(lang, 'Tümü', 'All time') },
   ]
   return (
-    <div className="space-y-3">
-      <section className="rounded-2xl border border-[#ede9e3] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-2xl border-b border-[#ede9e3] bg-[#e4f5e9] px-4 py-3">
-          <h2 className="text-sm font-semibold text-gray-800">{tx(lang, 'Kalan Tahsilatlar', 'Outstanding Collections')}</h2>
-          <Link href="/dashboard/collections" className="text-xs font-semibold text-green-800 hover:underline">{tx(lang, 'Tahsilatlara git →', 'View collections →')}</Link>
+    <>
+      {renderMetrics(
+        <div className="min-w-0 rounded-xl border border-green-100 bg-[#F0FDF4] hover:border-green-300">
+          <Link href="/dashboard/collections" className="block h-full rounded-xl px-3 py-2"
+            title={tx(lang, 'Tahsilatlara git', 'View collections')}>
+            <dt className="flex items-center gap-1.5 text-xs font-medium text-green-900">
+              <Wallet size={14} className="shrink-0" /> {tx(lang, 'Kalan Tahsilat', 'Outstanding')}
+            </dt>
+            <dd className="mt-1 text-sm font-bold tabular-nums text-green-900">
+              {!byCur ? <span className="text-xs font-medium" title={loadingMessage}>—</span>
+                : !outstanding.length ? '0' : outstanding.map(([code, totals]) => (
+                  <span key={code} className="block">{fmt(totals.toCollect, code)}</span>
+                ))}
+            </dd>
+          </Link>
         </div>
-        {!outstanding.length ? <p className="px-4 py-3 text-sm text-gray-600">{tx(lang, 'Bekleyen tahsilat yok.', 'No outstanding collections.')}</p> : (
-          <div className="grid gap-2 px-4 py-3 sm:grid-cols-2 xl:grid-cols-4">
-            {outstanding.map(([code, totals]) => (
-              <div key={code} className="rounded-xl bg-[#F7F6FB] px-3 py-2">
-                <p className="text-xs font-semibold text-gray-600">{code}</p>
-                <p className="text-lg font-bold tabular-nums text-gray-800">{fmt(totals.toCollect, code)}</p>
-                <p className={`text-xs tabular-nums ${totals.overdue > 0.004 ? 'text-red-700' : 'text-gray-500'}`}>
-                  {tx(lang, 'Gecikmiş', 'Overdue')} · {fmt(totals.overdue, code)}
-                </p>
-              </div>
+      )}
+      {ratesPanel}
+      {children}
+      <section className="min-w-0 space-y-3 rounded-2xl border border-[#ede9e3] bg-white p-3">
+        <h2 className="px-1 text-sm font-semibold text-gray-800">{tx(lang, 'Dönemsel Para Özeti', 'Financial Summary by Period')}</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap rounded-xl p-1 bg-white" style={{ border: `1px solid ${C.border}` }}>
+            {periods.map(p => (
+              <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => setPeriod(p.key)}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+                style={period === p.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+                {p.label}
+              </button>
             ))}
+          </div>
+          {r && <span className="text-xs" style={{ color: C.muted }}>{fmtDate(r[0])} – {fmtDate(r[1])}</span>}
+        </div>
+        {!byCur && <p className="px-1 text-xs text-gray-600">{loadingMessage}</p>}
+        {byCur?.length === 0 && (
+          <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>
+            {tx(lang, 'Bu dönemde para hareketi yok.', 'No money movement in this period.')}
+          </div>
+        )}
+        {byCur && byCur.length > 0 && <div className="grid grid-cols-1 gap-3">
+          {byCur.map(([code, t]) => (
+            <div key={code} className="bg-[#F7F6FB] rounded-xl px-3 py-2.5">
+              <p className="text-sm font-semibold mb-3" style={{ color: '#4B5563' }}>{symbol(code)} {code}</p>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 xl:grid-cols-6">
+                {KEYS.map(k => (
+                  <div key={k}>
+                    <p className="text-xs" style={{ color: '#6B7280' }}>{label[k]}</p>
+                    <p className="text-lg font-semibold" style={{ color: color(k, t[k]) }}>{fmt(t[k], code)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>}
+
+        {equiv && (
+          <div className="bg-white rounded-2xl px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" style={{ border: `1px solid ${C.border}` }}>
+            <span className="flex flex-wrap items-center gap-1.5" style={{ color: '#6B7280' }}>
+              {tx(lang, 'Tüm para birimleri ≈', 'All currencies ≈ in')}
+              {lookups.currencies.map(c => (
+                <button key={c.id} type="button" aria-pressed={target === c.code} onClick={() => setTarget(c.code ?? 'TRY')}
+                  className="rounded-md border border-gray-200 px-1.5 py-0.5 text-xs font-medium hover:bg-orange-50 aria-pressed:border-orange-200 aria-pressed:bg-orange-100 aria-pressed:text-orange-900">
+                  {c.code}
+                </button>
+              ))}
+            </span>
+            {(['earned', 'collected', 'toCollect', 'expenses', 'net'] as const).map(k => (
+              <span key={k} className={k === 'toCollect' ? 'font-semibold' : ''}>
+                <span style={{ color: color(k, equiv.totals[k]) }}>{label[k]}:</span>{' '}
+                <span style={{ color: C.text, fontWeight: 600 }}>{fmt(equiv.totals[k], target)}</span>
+              </span>
+            ))}
+            {equiv.missing.length > 0 && (
+              <Tip label={tx(lang, 'Admin → Kurlar bölümünden ekleyin', 'Add in Admin → Exchange rates')}>
+                <span className="inline-flex items-center gap-1 text-xs" style={{ color: C.amber }}>
+                  <AlertTriangle size={13} /> {tx(lang, 'Kur eksik', 'Missing rate')}: {equiv.missing.join(', ')} → {target}
+                </span>
+              </Tip>
+            )}
           </div>
         )}
       </section>
-      <details className="rounded-2xl border border-[#ede9e3] bg-white p-3">
-        <summary className="cursor-pointer px-1 text-sm font-semibold text-gray-800">{tx(lang, 'Dönemsel Para Özeti', 'Financial Summary by Period')}</summary>
-        <div className="mt-3 space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl p-1 bg-white" style={{ border: `1px solid ${C.border}` }}>
-          {periods.map(p => (
-            <button key={p.key} onClick={() => setPeriod(p.key)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors"
-              style={period === p.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
-              {p.label}
-            </button>
-          ))}
-        </div>
-        {r && <span className="text-xs" style={{ color: C.muted }}>{fmtDate(r[0])} – {fmtDate(r[1])}</span>}
-      </div>
-      {!byCur.length && (
-        <div className="bg-white rounded-2xl p-6 text-sm text-center" style={{ border: `1px solid ${C.border}`, color: C.muted }}>
-          {tx(lang, 'Bu dönemde para hareketi yok.', 'No money movement in this period.')}
-        </div>
-      )}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        {byCur.map(([code, t]) => (
-          <div key={code} className="bg-white rounded-2xl px-5 py-4" style={{ border: `1px solid ${C.border}` }}>
-            <p className="text-sm font-semibold mb-3" style={{ color: '#4B5563' }}>{symbol(code)} {code}</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3">
-              {KEYS.map(k => (
-                <div key={k}>
-                  <p className="text-xs" style={{ color: '#6B7280' }}>{label[k]}</p>
-                  <p className="text-lg font-semibold" style={{ color: color(k, t[k]) }}>{fmt(t[k], code)}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {equiv && (
-        <div className="bg-white rounded-2xl px-5 py-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm" style={{ border: `1px solid ${C.border}` }}>
-          <span className="inline-flex items-center gap-2" style={{ color: '#6B7280' }}>
-            {tx(lang, 'Tüm para birimleri ≈', 'All currencies ≈ in')}
-            <select value={target} onChange={e => setTarget(e.target.value)} className="px-2 py-1.5 rounded-lg text-sm outline-none"
-              style={{ border: `1px solid ${C.border}`, color: C.text, background: '#fff' }}>
-              {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.symbol ? `${c.symbol} ` : ''}{c.code}</option>)}
-            </select>
-          </span>
-          {(['earned', 'collected', 'toCollect', 'expenses', 'net'] as const).map(k => (
-            <span key={k} className={k === 'toCollect' ? 'font-semibold' : ''}>
-              <span style={{ color: color(k, equiv.totals[k]) }}>{label[k]}:</span>{' '}
-              <span style={{ color: C.text, fontWeight: 600 }}>{fmt(equiv.totals[k], target)}</span>
-            </span>
-          ))}
-          {equiv.missing.length > 0 && (
-            <Tip label={tx(lang, 'Admin → Kurlar bölümünden ekleyin', 'Add in Admin → Exchange rates')}>
-              <span className="inline-flex items-center gap-1 text-xs" style={{ color: C.amber }}>
-                <AlertTriangle size={13} /> {tx(lang, 'Kur eksik', 'Missing rate')}: {equiv.missing.join(', ')} → {target}
-              </span>
-            </Tip>
-          )}
-        </div>
-      )}
-        </div>
-      </details>
-    </div>
+    </>
   )
 }

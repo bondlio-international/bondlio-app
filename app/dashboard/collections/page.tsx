@@ -13,7 +13,7 @@ import { C, TINT, tx, Tip, Pill, fmtDate, fmtMoney, daysUntil } from '@/componen
 
 type M = {
   id: number; employer_id: number | null; candidate_id: number | null; start_date: string | null; is_active: boolean | null
-  bondlio_fee: number | null; fee_currency: string | null
+  bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount: number | null
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
   employers: { full_name: string } | null; candidates: { full_name: string } | null
@@ -41,7 +41,7 @@ export default function CollectionsPage() {
 
   const load = useCallback(async () => {
     const [{ data: m }, { data: i }, { data: a }, r] = await Promise.all([
-      supabase.from('matches').select('id, employer_id, candidate_id, start_date, is_active, bondlio_fee, fee_currency, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'),
+      supabase.from('matches').select('id, employer_id, candidate_id, start_date, is_active, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'),
       supabase.from('installments').select('id, match_id, seq, amount, currency, fee_equiv, due_date, paid, paid_date, account').order('due_date'),
       supabase.from('agents').select('id, full_name'),
       fetchRates(),
@@ -151,9 +151,10 @@ export default function CollectionsPage() {
 
   const agentRows = useMemo(() => matches.flatMap(m => (['employer', 'candidate'] as const).map(side => {
     const id = m[`${side}_agent_id`]; const rate = Number(m[`${side}_agent_rate`] ?? 0)
-    if (!id || !rate || !m.bondlio_fee) return null
+    const commissionBase = Number(m.bondlio_fee ?? 0) + Number(m.fee_waived_amount ?? 0)
+    if (!id || !rate || !commissionBase) return null
     if (cur && feeCurOf(m) !== cur) return null
-    return { m, side, agent: agents.get(id) ?? `#${id}`, agentId: id, rate, share: Math.round(Number(m.bondlio_fee) * rate) / 100, cur: feeCurOf(m), paid: !!m[`${side}_agent_paid`] }
+    return { m, side, agent: agents.get(id) ?? `#${id}`, agentId: id, rate, share: Math.round(commissionBase * rate) / 100, cur: feeCurOf(m), paid: !!m[`${side}_agent_paid`] }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   })).filter(Boolean) as { m: M; side: 'employer' | 'candidate'; agent: string; agentId: number; rate: number; share: number; cur: string; paid: boolean }[], [matches, agents, cur])
 
@@ -292,9 +293,9 @@ export default function CollectionsPage() {
                     return (
                       <tr key={i.id} style={{ borderTop: '1px solid #f3f0eb', background: late ? '#fff7f7' : undefined }}>
                         <td className="px-3 py-2">
-                          <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
+                          {m?.fee_waived_amount != null ? <CheckCircle2 size={15} color={C.green} /> : <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
                             <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color={late ? C.red : C.muted} />}</button>
-                          </Tip>
+                          </Tip>}
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap">{fmtDate(i.due_date) || '—'}</td>
                         <td className="px-3 py-2">{empLink(m)}</td>

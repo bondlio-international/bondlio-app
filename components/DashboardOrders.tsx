@@ -46,7 +46,6 @@ export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrde
   }
 
   const total = groups.won.length + groups.lost.length + groups.waiting.length
-  const closed = groups.won.length + groups.lost.length
   const percentage = new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { style: 'percent', maximumFractionDigits: 1 })
   let end = 0
   const segments = OUTCOMES.filter(item => groups[item.key].length > 0).map(item => {
@@ -77,8 +76,8 @@ export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrde
           <div className="flex items-center gap-4 sm:gap-6">
             <div className="grid size-28 shrink-0 place-items-center rounded-full sm:size-32" style={{ background: gradient }}>
               <div className="grid size-[78%] content-center rounded-full bg-white text-center">
-                <strong className="text-xl tabular-nums text-gray-800">{closed ? percentage.format(groups.won.length / closed) : '—'}</strong>
-                <span className="text-[10px] text-gray-600">{tx(lang, 'Kazanma oranı', 'Win rate')}</span>
+                <strong className="text-xl tabular-nums text-gray-800">{orders.length ? percentage.format(groups.won.length / orders.length) : '—'}</strong>
+                <span className="text-[10px] text-gray-600">{tx(lang, 'Yerleşme oranı', 'Placement rate')}</span>
               </div>
             </div>
             <div className="min-w-0 flex-1 space-y-1">
@@ -90,7 +89,7 @@ export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrde
                   <strong className="tabular-nums text-gray-900">{groups[item.key].length}</strong>
                 </button>
               ))}
-              <p className="px-2 text-[11px] text-gray-500">{tx(lang, 'Kazanılan ÷ sonuçlanan talepler', 'Won ÷ closed orders')}</p>
+              <p className="px-2 text-[11px] text-gray-500">{tx(lang, 'Kazanılan ÷ tüm talepler', 'Won ÷ all orders')}</p>
             </div>
           </div>
           <div className="mt-4 border-t border-gray-100 pt-3">

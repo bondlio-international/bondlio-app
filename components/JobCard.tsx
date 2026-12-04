@@ -28,7 +28,7 @@ export type Placement = {
   service_type: string | null; work_type: string | null
   followup_week1: boolean | null; followup_month1: boolean | null; followup_month3: boolean | null
   replacement_requested: boolean | null; salary: number | null; salary_currency: string | null
-  bondlio_fee: number | null; fee_currency: string | null
+  bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount?: number | null
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
   notes: string | null
@@ -618,6 +618,21 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
   const [form, setForm] = useState<InstForm>(blank())
   const [busy, setBusy] = useState(false)
   const set = (k: keyof InstForm, v: string | boolean) => setForm(f => ({ ...f, [k]: v }))
+  const waived = placement.fee_waived_amount
+
+  async function waiveBalance() {
+    if (busy || waived != null || remaining <= 0) return
+    const amount = fmtMoney(remaining, feeCur)
+    if (!await askConfirm(tx(lang,
+      `${amount} tutarındaki kalan tahsilattan vazgeçilsin mi? Ödenmemiş taksitler iptal edilir. Alınmış ödemeler korunur.`,
+      `Waive the outstanding balance of ${amount}? Unpaid instalments will be cancelled and payments already received will be kept.`))) return
+    setBusy(true)
+    const { error } = await supabase.rpc('waive_placement_balance', { p_match_id: placement.id })
+    setBusy(false)
+    if (error) return notify(error.message)
+    setEditing(null)
+    onChanged()
+  }
 
   function startEdit(i: Installment) {
     setEditing(i.id)
@@ -721,23 +736,31 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
     <div className="mt-3 rounded-xl p-3" style={{ background: '#fff', border: `1px solid ${C.border}` }}>
       <div className="flex flex-wrap items-center gap-3">
         <Wallet size={15} color={C.green} />
-        <Tip label={tx(lang, 'Ücreti düzenle', 'Edit fee')}>
+        {waived == null && <Tip label={tx(lang, 'Ücreti düzenle', 'Edit fee')}>
           <button onClick={onEditFee} className="text-sm inline-flex items-center gap-1 hover:underline" style={{ color: C.text }}>
             {tx(lang, 'Ücret', 'Fee')}: <b>{fee ? fmtMoney(fee, feeCur) : <span style={{ color: C.red }}>{tx(lang, 'girilmedi', 'not set')}</span>}</b>
             <Pencil size={11} color={C.muted} />
           </button>
-        </Tip>
+        </Tip>}
+        {waived != null && (
+          <Pill color="#6D28D9">{tx(lang, 'Tahsilattan vazgeçildi', 'Collection waived')}: {fmtMoney(waived, feeCur)}</Pill>
+        )}
         {fee > 0 && (
           <>
             <span className="text-xs" style={{ color: C.green }}>{tx(lang, 'Tahsil', 'Collected')} {fmtMoney(fee - remaining, feeCur)}</span>
-            <Pill color={remaining > 0 ? '#C2410C' : C.green}>{remaining > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(remaining, feeCur)}` : tx(lang, 'Tamamı ödendi', 'Fully paid')}</Pill>
+            {waived == null && <Pill color={remaining > 0 ? '#C2410C' : C.green}>{remaining > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(remaining, feeCur)}` : tx(lang, 'Tamamı ödendi', 'Fully paid')}</Pill>}
             {planned < fee && remaining > 0 && (
               <span className="text-[11px]" style={{ color: C.amber }}>{tx(lang, `${fmtMoney(fee - planned, feeCur)} taksite bölünmedi`, `${fmtMoney(fee - planned, feeCur)} not scheduled`)}</span>
             )}
           </>
         )}
         <span className="flex-1" />
-        {fee > 0 && remaining > 0 && (
+        {waived == null && fee > 0 && remaining > 0 && (
+          <button type="button" onClick={waiveBalance} disabled={busy} className="rounded-md bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-900 disabled:opacity-50">
+            {tx(lang, 'Tahsilattan vazgeç', 'Waive balance')}
+          </button>
+        )}
+        {waived == null && fee > 0 && remaining > 0 && (
           <select value="" onChange={e => split(Number(e.target.value))}
             className="px-2 py-0.5 rounded-md text-xs font-semibold outline-none cursor-pointer" style={{ background: C.bg, color: C.text, border: 'none' }}
             title={tx(lang, 'Kalanı eşit aylık taksitlere böl', 'Split remaining into monthly instalments')}>
@@ -747,24 +770,24 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
             ))}
           </select>
         )}
-        <button onClick={startNew} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ecfdf5', color: C.green }}>
+        {waived == null && <button onClick={startNew} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ecfdf5', color: C.green }}>
           <Plus size={12} /> {tx(lang, 'Taksit / ödeme ekle', 'Add instalment')}
-        </button>
+        </button>}
       </div>
 
       {installments.length > 0 && (
         <div className="mt-2 space-y-1">
           {installments.map(i => {
-            if (editing === i.id) return <div key={i.id}>{editor}</div>
+            if (waived == null && editing === i.id) return <div key={i.id}>{editor}</div>
             const late = !i.paid && !!i.due_date && (daysUntil(i.due_date) ?? 0) < 0
             const soon = !i.paid && !late && (daysUntil(i.due_date) ?? 99) <= 7
             const color = i.paid ? C.green : late ? C.red : C.text
             return (
               <div key={i.id} className="flex flex-wrap items-center gap-2 px-2 py-1 rounded-lg text-xs"
                 style={{ background: i.paid ? '#ecfdf5' : late ? '#fef2f2' : soon ? '#fffbeb' : C.bg, color }}>
-                <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
+                {waived != null ? <CheckCircle2 size={14} /> : <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
                   <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={14} /> : <Circle size={14} />}</button>
-                </Tip>
+                </Tip>}
                 <b className="w-5">{i.seq}.</b>
                 <span className="font-semibold min-w-[90px]">{fmtMoney(i.amount, i.currency)}</span>
                 {i.currency !== feeCur && i.fee_equiv != null && <span style={{ color: C.muted }}>≈ {fmtMoney(i.fee_equiv, feeCur)}</span>}
@@ -774,19 +797,19 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
                 {i.account && <span style={{ color: C.muted }}>· {i.account}</span>}
                 {i.note && <span className="truncate max-w-[200px]" style={{ color: C.muted }}>· {i.note}</span>}
                 <span className="flex-1" />
-                <Tip label={tx(lang, 'Düzenle', 'Edit')}>
+                {waived == null && <><Tip label={tx(lang, 'Düzenle', 'Edit')}>
                   <button onClick={() => startEdit(i)} className="p-1 rounded hover:bg-white"><Pencil size={12} color="#6B7280" /></button>
                 </Tip>
                 <Tip label={tx(lang, 'Sil', 'Delete')}>
                   <button onClick={() => remove(i)} className="p-1 rounded hover:bg-white"><Trash2 size={12} color={C.red} /></button>
-                </Tip>
+                </Tip></>}
               </div>
             )
           })}
         </div>
       )}
 
-      {editing === 'new' && <div className="mt-2">{editor}</div>}
+      {waived == null && editing === 'new' && <div className="mt-2">{editor}</div>}
     </div>
   )
 }
@@ -829,7 +852,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
       salary: num(f.salary), salary_currency: f.salary_currency, status: f.status, is_active: f.is_active, notes: f.notes || null,
     }
     const money = canSeeMoney ? {
-      bondlio_fee: num(f.bondlio_fee), fee_currency: f.fee_currency,
+      ...(placement?.fee_waived_amount == null ? { bondlio_fee: num(f.bondlio_fee), fee_currency: f.fee_currency } : {}),
       employer_agent_id: num(f.employer_agent_id), employer_agent_rate: num(f.employer_agent_rate), employer_agent_paid: f.employer_agent_paid,
       candidate_agent_id: num(f.candidate_agent_id), candidate_agent_rate: num(f.candidate_agent_rate), candidate_agent_paid: f.candidate_agent_paid,
     } : {}
@@ -844,7 +867,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
     onSaved()
   }
 
-  const fee = Number(f.bondlio_fee) || 0
+  const fee = (Number(f.bondlio_fee) || 0) + Number(placement?.fee_waived_amount ?? 0)
   const share = (r: string) => Math.round(fee * (Number(r) || 0)) / 100
   const input = 'w-full px-3 py-2 rounded-lg text-sm outline-none'
   const st = { border: `1px solid ${C.border}`, color: C.text }
@@ -885,8 +908,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
             <div className="rounded-xl p-3 space-y-3" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.green }}>{tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}</p>
               <div className="flex gap-2">
-                <input type="number" value={f.bondlio_fee} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className={input} style={st} />
-                <select value={f.fee_currency} onChange={e => set('fee_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
+                <input type="number" disabled={placement?.fee_waived_amount != null} value={f.bondlio_fee} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className={input} style={st} />
+                <select disabled={placement?.fee_waived_amount != null} value={f.fee_currency} onChange={e => set('fee_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
                   {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
                 </select>
               </div>
