@@ -59,6 +59,8 @@ const ROLE_LABEL: Record<string, { tr: string; en: string; color: string }> = {
   agent: { tr: 'Aracı', en: 'Agent', color: '#8B5CF6' },
 }
 
+const HEADER_HEIGHT = 'h-16'
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <LangProvider>
@@ -137,7 +139,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
         }}
       >
         {/* Logo */}
-        <div className="flex items-center gap-3 px-4 py-5 flex-shrink-0"
+        <div className={`${HEADER_HEIGHT} flex items-center gap-3 px-4 flex-shrink-0`}
           style={{ borderBottom: '1px solid #ede9e3' }}>
           {sidebarOpen ? (
             <img src="/bondlio-logo.png" alt="Bondlio" className="h-10 w-auto" />
@@ -161,7 +163,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Header */}
         <header
-          className="bg-white px-4 py-3 flex items-center gap-3 flex-shrink-0"
+          className={`${HEADER_HEIGHT} bg-white px-4 flex items-center gap-3 flex-shrink-0`}
           style={{ borderBottom: '1px solid #ede9e3' }}
         >
           <button
