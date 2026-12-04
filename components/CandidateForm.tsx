@@ -45,6 +45,7 @@ export type Candidate = {
   pet_ok: boolean
   ok_to_relocate: boolean
   birth_date: string
+  turkey_arrival_date: string | null
   agent_id?: number | null
 }
 
@@ -96,6 +97,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
     notes: candidate?.notes ?? '',
     ok_to_relocate: candidate?.ok_to_relocate ?? false,
     birth_date: candidate?.birth_date ?? '',
+    turkey_arrival_date: candidate?.turkey_arrival_date ?? '',
     agent_id: candidate?.agent_id ?? null as number | null,
   })
   const [saving, setSaving] = useState(false)
@@ -126,6 +128,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
       num_children: Number(form.num_children),
       available_from: form.available_from || null,
       birth_date: form.birth_date || null,
+      turkey_arrival_date: form.turkey_arrival_date || null,
       origin_country: form.origin_country || null,
       origin_city: form.origin_city || null,
       current_country: form.current_country || null,
@@ -326,6 +329,15 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
                   <input type="date" value={form.birth_date}
                     onChange={e => set('birth_date', e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                </div>
+                <div>
+                  <label htmlFor="candidate-turkey-arrival-date" className="block text-xs font-medium text-gray-500 mb-1">
+                    {lang === 'en' ? 'Date of arrival in Türkiye' : 'Türkiye’ye Geliş Tarihi'}
+                  </label>
+                  <input id="candidate-turkey-arrival-date" type="date" value={form.turkey_arrival_date}
+                    onChange={e => set('turkey_arrival_date', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
                 </div>
