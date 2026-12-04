@@ -157,7 +157,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             <div className="min-w-0">
               <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
               <DateInput value={form.birth_date}
-                onChange={e => set('birth_date', e.target.value)}
+                onValueChange={value => set('birth_date', value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
@@ -226,12 +226,12 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                     const birthDate = isChildBirthDate(storedAge) ? storedAge : ''
                     const child = lang === 'en' ? `Child ${index + 1}` : `${index + 1}. çocuk`
                     return (
-                      <label key={index} className="block min-w-0 text-xs text-gray-500">
-                        <DateInput max={today} value={birthDate}
-                          onChange={e => setChildBirthDate(index, e.target.value)}
+                      <div key={index} className="min-w-0 text-xs text-gray-500">
+                        <DateInput id={`employer-child-birth-date-${index}`} max={today} value={birthDate}
+                          onValueChange={value => setChildBirthDate(index, value)}
                           className="w-full rounded-lg border border-[#ede9e3] px-2 py-2 text-sm text-gray-700" />
-                        <span className="mt-1 block">{child}{storedAge ? ` – ${formatChildAges(storedAge, lang, today)}` : ''}</span>
-                      </label>
+                        <label htmlFor={`employer-child-birth-date-${index}`} className="mt-1 block">{child}{storedAge ? ` – ${formatChildAges(storedAge, lang, today)}` : ''}</label>
+                      </div>
                     )
                   })}
                 </div>

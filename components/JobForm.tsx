@@ -369,20 +369,20 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
               {[1, 2, 3].map(i => (
                 <Field key={i} label={`${L.followupCall} ${i}`}>
                   <DateInput value={form[`followup_${i}` as keyof typeof form] as string}
-                    onChange={e => set(`followup_${i}`, e.target.value)} className={inp} style={inpStyle} />
+                    onValueChange={value => set(`followup_${i}`, value)} className={inp} style={inpStyle} />
                 </Field>
               ))}
               <Field label={L.desiredStart}>
-                <DateInput value={form.desired_start} onChange={e => set('desired_start', e.target.value)} className={inp} style={inpStyle} />
+                <DateInput value={form.desired_start} onValueChange={value => set('desired_start', value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={`🔔 ${L.alertDate}`}>
-                <DateInput value={form.alert_date} onChange={e => set('alert_date', e.target.value)} className={inp} style={inpStyle} />
+                <DateInput value={form.alert_date} onValueChange={value => set('alert_date', value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={`🔔 ${en ? 'Time' : 'Saat'}`}>
                 <input type="time" value={form.alert_time} onChange={e => set('alert_time', e.target.value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={L.farewellDate}>
-                <DateInput value={form.farewell_date} onChange={e => set('farewell_date', e.target.value)} className={inp} style={inpStyle} />
+                <DateInput value={form.farewell_date} onValueChange={value => set('farewell_date', value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={L.status}>
                 <button type="button" onClick={() => set('is_active', !form.is_active)}

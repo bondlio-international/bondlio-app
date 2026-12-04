@@ -294,7 +294,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
                   <DateInput value={form.birth_date}
-                    onChange={e => set('birth_date', e.target.value)}
+                    onValueChange={value => set('birth_date', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
                 </div>
@@ -303,14 +303,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     {lang === 'en' ? 'Arrival in Türkiye' : 'Türkiye’ye Geliş'}
                   </label>
                   <DateInput id="candidate-turkey-arrival-date" value={form.turkey_arrival_date}
-                    onChange={e => set('turkey_arrival_date', e.target.value)}
+                    onValueChange={value => set('turkey_arrival_date', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-available-from" className="block text-xs font-medium text-gray-500 mb-1">{L.availableFrom}</label>
                   <DateInput id="candidate-available-from" value={form.available_from}
-                    onChange={e => set('available_from', e.target.value)}
+                    onValueChange={value => set('available_from', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
                 </div>

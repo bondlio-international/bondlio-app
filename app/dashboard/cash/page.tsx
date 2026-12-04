@@ -358,9 +358,10 @@ export default function CashPage() {
                 </select>
               </label>
             </div>
-            <label className="block text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Tarih', 'Date')}
-              <DateInput value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} className={inputCls + ' mt-1'} style={inputStyle} />
-            </label>
+            <div>
+              <label htmlFor="cash-transfer-date" className="block text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Tarih', 'Date')}</label>
+              <DateInput id="cash-transfer-date" value={form.date} onValueChange={value => setForm({ ...form, date: value })} className={inputCls + ' mt-1'} style={inputStyle} />
+            </div>
             <label className="block text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Not', 'Note')}
               <input value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} className={inputCls + ' mt-1'} style={inputStyle} />
             </label>

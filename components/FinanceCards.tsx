@@ -159,19 +159,19 @@ export function FinanceCards({ lang, renderMetrics, ratesPanel, children }: {
   return (
     <>
       {renderMetrics(
-        <div className="min-w-0 rounded-xl border border-green-100 bg-[#F0FDF4] hover:border-green-300">
-          <Link href="/dashboard/collections" className="block h-full rounded-xl px-3 py-2"
-            title={tx(lang, 'Tahsilatlara git', 'View collections')}>
-            <dt className="flex items-center gap-1.5 text-xs font-medium text-green-900">
+        <div className="relative min-w-0 rounded-xl border border-green-100 bg-[#F0FDF4] px-3 py-2 hover:border-green-300">
+          <dt>
+            <Link href="/dashboard/collections" title={tx(lang, 'Tahsilatlara git', 'View collections')}
+              className="flex items-center gap-1.5 text-xs font-medium text-green-900 after:absolute after:inset-0 after:rounded-xl">
               <Wallet size={14} className="shrink-0" /> {tx(lang, 'Kalan Tahsilat', 'Outstanding')}
-            </dt>
-            <dd className="mt-1 text-sm font-bold tabular-nums text-green-900">
-              {!byCur ? <span className="text-xs font-medium" title={loadingMessage}>—</span>
-                : !outstanding.length ? '0' : outstanding.map(([code, totals]) => (
-                  <span key={code} className="block">{fmt(totals.toCollect, code)}</span>
-                ))}
-            </dd>
-          </Link>
+            </Link>
+          </dt>
+          <dd className="mt-1 text-sm font-bold tabular-nums text-green-900">
+            {!byCur ? <span className="text-xs font-medium" title={loadingMessage}>—</span>
+              : !outstanding.length ? '0' : outstanding.map(([code, totals]) => (
+                <span key={code} className="block">{fmt(totals.toCollect, code)}</span>
+              ))}
+          </dd>
         </div>
       )}
       {ratesPanel}

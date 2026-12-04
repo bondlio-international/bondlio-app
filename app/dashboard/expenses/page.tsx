@@ -427,7 +427,7 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.date}</label>
-              <DateInput value={form.expense_date} onChange={e => set('expense_date', e.target.value)}
+              <DateInput value={form.expense_date} onValueChange={value => set('expense_date', value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
             </div>
