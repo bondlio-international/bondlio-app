@@ -39,7 +39,7 @@ export function MobileCards<T>({ table, onRowClick, mainId = 'full_name', rowBac
                   return (
                     <div key={c.id} className="min-w-0">
                       {typeof h === 'string' && h && (
-                        <p className="text-[10px] font-semibold uppercase tracking-wide mb-0.5" style={{ color: C.muted }}>{h}</p>
+                        <p className="text-[10px] font-semibold mb-0.5" style={{ color: C.muted }}>{h}</p>
                       )}
                       <div className="text-sm overflow-hidden">{flexRender(c.column.columnDef.cell, c.getContext())}</div>
                     </div>

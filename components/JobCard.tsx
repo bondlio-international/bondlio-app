@@ -831,8 +831,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
     salary_currency: placement?.salary_currency ?? candidate?.salary_currency ?? job.salary_currency ?? 'USD',
     status: placement?.status ?? 'Devam Ediyor',
     is_active: placement?.is_active ?? true,
-    bondlio_fee: String(placement?.bondlio_fee ?? ''),
-    fee_currency: placement?.fee_currency ?? 'USD',
+    bondlio_fee: placement ? String(placement.bondlio_fee ?? '') : null,
+    fee_currency: placement ? (placement.fee_currency ?? 'USD') : null,
     employer_agent_id: String((placement ? placement.employer_agent_id : employerAgentId) ?? ''),
     employer_agent_rate: String((placement ? placement.employer_agent_rate : rateOf(employerAgentId)) ?? ''),
     employer_agent_paid: placement?.employer_agent_paid ?? false,
@@ -844,6 +844,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
   const [saving, setSaving] = useState(false)
   const set = (k: keyof typeof f, v: unknown) => setF(s => ({ ...s, [k]: v }))
   const num = (v: string) => (v === '' ? null : Number(v))
+  const feeAmount = f.bondlio_fee ?? f.salary
+  const feeCurrency = f.fee_currency ?? f.salary_currency
 
   async function save() {
     setSaving(true)
@@ -852,7 +854,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
       salary: num(f.salary), salary_currency: f.salary_currency, status: f.status, is_active: f.is_active, notes: f.notes || null,
     }
     const money = canSeeMoney ? {
-      ...(placement?.fee_waived_amount == null ? { bondlio_fee: num(f.bondlio_fee), fee_currency: f.fee_currency } : {}),
+      ...(placement?.fee_waived_amount == null ? { bondlio_fee: num(feeAmount), fee_currency: feeCurrency } : {}),
       employer_agent_id: num(f.employer_agent_id), employer_agent_rate: num(f.employer_agent_rate), employer_agent_paid: f.employer_agent_paid,
       candidate_agent_id: num(f.candidate_agent_id), candidate_agent_rate: num(f.candidate_agent_rate), candidate_agent_paid: f.candidate_agent_paid,
     } : {}
@@ -867,7 +869,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
     onSaved()
   }
 
-  const fee = (Number(f.bondlio_fee) || 0) + Number(placement?.fee_waived_amount ?? 0)
+  const fee = (Number(feeAmount) || 0) + Number(placement?.fee_waived_amount ?? 0)
   const share = (r: string) => Math.round(fee * (Number(r) || 0)) / 100
   const input = 'w-full px-3 py-2 rounded-lg text-sm outline-none'
   const st = { border: `1px solid ${C.border}`, color: C.text }
@@ -908,25 +910,52 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
             <div className="rounded-xl p-3 space-y-3" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.green }}>{tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}</p>
               <div className="flex gap-2">
-                <input type="number" disabled={placement?.fee_waived_amount != null} value={f.bondlio_fee} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className={input} style={st} />
-                <select disabled={placement?.fee_waived_amount != null} value={f.fee_currency} onChange={e => set('fee_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
+                <input type="number" disabled={placement?.fee_waived_amount != null} value={feeAmount} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className={input} style={st} />
+                <select disabled={placement?.fee_waived_amount != null} value={feeCurrency} onChange={e => set('fee_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
                   {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
                 </select>
               </div>
-              {(['employer', 'candidate'] as const).map(side => (
-                <div key={side} className="grid grid-cols-[1fr_80px_auto] gap-2 items-center">
-                  <select value={f[`${side}_agent_id`]} onChange={e => { set(`${side}_agent_id`, e.target.value); set(`${side}_agent_rate`, String(rateOf(num(e.target.value)) ?? '')) }}
-                    className={input} style={st}>
-                    <option value="">{side === 'employer' ? tx(lang, 'İşveren tarafı aracı —', 'Employer-side agent —') : tx(lang, 'Aday tarafı aracı —', 'Applicant-side agent —')}</option>
-                    {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
-                  </select>
-                  <input type="number" value={f[`${side}_agent_rate`]} onChange={e => set(`${side}_agent_rate`, e.target.value)} placeholder="%" className={input} style={st} />
-                  <label className="inline-flex items-center gap-1 text-xs whitespace-nowrap" style={{ color: C.text }}>
-                    <input type="checkbox" checked={f[`${side}_agent_paid`]} onChange={e => set(`${side}_agent_paid`, e.target.checked)} />
-                    {f[`${side}_agent_id`] ? `${fmtMoney(share(f[`${side}_agent_rate`]), f.fee_currency)} ${tx(lang, 'ödendi', 'paid')}` : tx(lang, 'ödendi', 'paid')}
-                  </label>
-                </div>
-              ))}
+              {(['employer', 'candidate'] as const).map(side => {
+                const agentId = f[`${side}_agent_id`]
+                const paid = f[`${side}_agent_paid`]
+                const commission = share(f[`${side}_agent_rate`])
+                const label = side === 'employer' ? tx(lang, 'İşveren Aracısı', 'Employer Agent') : tx(lang, 'Aday Aracısı', 'Applicant Agent')
+                return (
+                  <fieldset key={side} className="space-y-2 rounded-lg border border-[#bbf7d0] p-2">
+                    <legend className="px-1 text-xs font-semibold text-gray-700">{label}</legend>
+                    <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
+                      <select aria-label={label} value={agentId} onChange={e => {
+                        const id = e.target.value
+                        setF(current => ({
+                          ...current,
+                          [`${side}_agent_id`]: id,
+                          [`${side}_agent_rate`]: String(rateOf(num(id)) ?? ''),
+                          [`${side}_agent_paid`]: false,
+                        }))
+                      }} className={input} style={st}>
+                        <option value="">{tx(lang, 'Aracı yok', 'No agent')}</option>
+                        {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? tx(lang, ' (pasif)', ' (inactive)') : ''}</option>)}
+                      </select>
+                      <input type="number" aria-label={tx(lang, 'Komisyon oranı (%)', 'Commission rate (%)')} disabled={!agentId}
+                        value={f[`${side}_agent_rate`]} onChange={e => set(`${side}_agent_rate`, e.target.value)} placeholder="%" className={input} style={st} />
+                    </div>
+                    {agentId && (commission > 0 || paid) && (
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-medium">{fmtMoney(commission, feeCurrency)}</span>
+                        <Pill color={paid ? '#15803D' : '#92400E'}>{paid ? tx(lang, 'Ödendi', 'Paid') : tx(lang, 'Ödenmedi', 'Unpaid')}</Pill>
+                        <button type="button" className="ml-auto rounded-md border border-gray-200 px-2 py-1 font-medium hover:bg-gray-50"
+                          onClick={async () => {
+                            if (paid || await askConfirm(tx(lang, 'Bu komisyonun ödemesi yapıldı mı?', 'Has this commission actually been paid?'))) {
+                              set(`${side}_agent_paid`, !paid)
+                            }
+                          }}>
+                          {paid ? tx(lang, 'Ödeme işaretini kaldır', 'Mark as unpaid') : tx(lang, 'Ödendi olarak işaretle', 'Mark as paid')}
+                        </button>
+                      </div>
+                    )}
+                  </fieldset>
+                )
+              })}
             </div>
           )}
 
