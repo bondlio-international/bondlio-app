@@ -42,7 +42,7 @@ export default function CandidatesPage() {
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [agents, setAgents] = useState<{ id: number; full_name: string }[]>([])
   const [loading, setLoading] = useState(true)
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'full_name', desc: false }])
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'id', desc: true }])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [globalFilter, setGlobalFilter] = useState('')
   const [showModal, setShowModal] = useState(false)
@@ -60,7 +60,9 @@ export default function CandidatesPage() {
   const fetchCandidates = async () => {
     setLoading(true)
     const [candidateResult, agentResult] = await Promise.all([
-      supabase.from('candidates').select('*').order('created_at', { ascending: false }),
+      supabase.from('candidates').select('*')
+        .order('created_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false }),
       supabase.from('agents').select('id, full_name').order('full_name'),
     ])
     if (candidateResult.data) setCandidates(candidateResult.data)
@@ -78,6 +80,11 @@ export default function CandidatesPage() {
     {
       accessorKey: 'id',
       header: 'ID',
+      sortingFn: (a, b) => {
+        const dateA = a.original.created_at ? Date.parse(a.original.created_at) : -Infinity
+        const dateB = b.original.created_at ? Date.parse(b.original.created_at) : -Infinity
+        return (dateA - dateB) || (a.original.id - b.original.id)
+      },
       cell: ({ getValue, row }) => (
         <div className="relative group">
           <span className="text-xs font-mono cursor-default" style={{ color: '#9CA3AF' }}>
