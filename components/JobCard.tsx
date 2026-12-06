@@ -827,8 +827,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
   const [f, setF] = useState({
     start_date: placement?.start_date ?? today(),
     end_date: placement?.end_date ?? '',
-    salary: String(placement?.salary ?? candidate?.expected_salary ?? job.max_salary ?? ''),
-    salary_currency: placement?.salary_currency ?? candidate?.salary_currency ?? job.salary_currency ?? 'USD',
+    salary: String((placement ? placement.salary : (job.max_salary ?? job.min_salary)) ?? ''),
+    salary_currency: (placement ? placement.salary_currency : job.salary_currency) ?? 'USD',
     status: placement?.status ?? 'Devam Ediyor',
     is_active: placement?.is_active ?? true,
     bondlio_fee: placement ? String(placement.bondlio_fee ?? '') : null,
@@ -918,6 +918,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
               {(['employer', 'candidate'] as const).map(side => {
                 const agentId = f[`${side}_agent_id`]
                 const paid = f[`${side}_agent_paid`]
+                const cancelled = placement?.fee_waived_amount != null && !paid
                 const commission = share(f[`${side}_agent_rate`])
                 const label = side === 'employer' ? tx(lang, 'İşveren Aracısı', 'Employer Agent') : tx(lang, 'Aday Aracısı', 'Applicant Agent')
                 return (
@@ -939,7 +940,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                       <input type="number" aria-label={tx(lang, 'Komisyon oranı (%)', 'Commission rate (%)')} disabled={!agentId}
                         value={f[`${side}_agent_rate`]} onChange={e => set(`${side}_agent_rate`, e.target.value)} placeholder="%" className={input} style={st} />
                     </div>
-                    {agentId && (commission > 0 || paid) && (
+                    {agentId && cancelled && <Pill color="#6B7280">{tx(lang, 'Komisyon iptal edildi', 'Commission cancelled')}</Pill>}
+                    {agentId && !cancelled && (commission > 0 || paid) && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-medium">{fmtMoney(commission, feeCurrency)}</span>
                         <Pill color={paid ? '#15803D' : '#92400E'}>{paid ? tx(lang, 'Ödendi', 'Paid') : tx(lang, 'Ödenmedi', 'Unpaid')}</Pill>

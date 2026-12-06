@@ -79,7 +79,7 @@ export default function AgentCardPage() {
   const aid = Number(id)
   // Her yerleşme bu aracı için 1 veya 2 komisyon satırı doğurabilir (iki tarafta da olabilir)
   const commissions = useMemo(() => placements.flatMap(p => (['employer', 'candidate'] as Side[])
-    .filter(side => p[`${side}_agent_id`] === aid)
+    .filter(side => p[`${side}_agent_id`] === aid && (p.fee_waived_amount == null || p[`${side}_agent_paid`]))
     .map(side => {
       const rate = Number(p[`${side}_agent_rate`] ?? 0)
       const fee = Number(p.bondlio_fee ?? 0) + Number(p.fee_waived_amount ?? 0)

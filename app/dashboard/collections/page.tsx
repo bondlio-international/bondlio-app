@@ -151,10 +151,12 @@ export default function CollectionsPage() {
 
   const agentRows = useMemo(() => matches.flatMap(m => (['employer', 'candidate'] as const).map(side => {
     const id = m[`${side}_agent_id`]; const rate = Number(m[`${side}_agent_rate`] ?? 0)
+    const paid = !!m[`${side}_agent_paid`]
+    if (m.fee_waived_amount != null && !paid) return null
     const commissionBase = Number(m.bondlio_fee ?? 0) + Number(m.fee_waived_amount ?? 0)
     if (!id || !rate || !commissionBase) return null
     if (cur && feeCurOf(m) !== cur) return null
-    return { m, side, agent: agents.get(id) ?? `#${id}`, agentId: id, rate, share: Math.round(commissionBase * rate) / 100, cur: feeCurOf(m), paid: !!m[`${side}_agent_paid`] }
+    return { m, side, agent: agents.get(id) ?? `#${id}`, agentId: id, rate, share: Math.round(commissionBase * rate) / 100, cur: feeCurOf(m), paid }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   })).filter(Boolean) as { m: M; side: 'employer' | 'candidate'; agent: string; agentId: number; rate: number; share: number; cur: string; paid: boolean }[], [matches, agents, cur])
 
