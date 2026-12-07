@@ -23,7 +23,7 @@ import {
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { C, tx, LegalDot, StageProgress, CAND_LOST, fmtDate } from '@/components/ui'
+import { C, tx, LegalDot, StageProgress, CAND_LOST, fmtDate, ReferringAgentBadge } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
@@ -262,10 +262,9 @@ export default function CandidatesPage() {
                   color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
               ))}
             </div>
-            {agentName && (
-              <div className="mt-1 flex items-center gap-1 text-xs" style={{ color: C.text }}>
-                <UserRound size={12} className="shrink-0" aria-hidden="true" />
-                <span>{agentName}</span>
+            {agentName && row.original.agent_id != null && (
+              <div className="mt-1 max-w-32">
+                <ReferringAgentBadge agentId={row.original.agent_id} name={agentName} />
               </div>
             )}
           </div>

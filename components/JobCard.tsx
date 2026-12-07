@@ -6,7 +6,7 @@ import Link from 'next/link'
 import {
   Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
   Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
-  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, UserRound,
+  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -15,7 +15,7 @@ import { showName } from '@/lib/i18n'
 import { scoreCandidate, isEligible, type MatchCandidate, type CriterionKey, type Score } from '@/lib/matching'
 import type { JobRow } from '@/components/JobForm'
 import {
-  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom,
+  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom, ReferringAgentBadge,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 
@@ -369,8 +369,6 @@ export function JobCard({
                   const age = ageFrom(c?.birth_date ?? null)
                   const referringAgentId = c?.agent_id
                   const referringAgent = agentName(referringAgentId)
-                  // Space nearby agent IDs around the hue wheel without changing existing colors.
-                  const agentHue = (Number(referringAgentId ?? 0) * 137.508) % 360
                   return (
                     <div key={row.id} className={`${FUNNEL_GRID} px-3 py-2 items-center`}
                       style={{ borderTop: `1px solid ${C.border}`, background: lost ? '#fafafa' : '#fff', opacity: lost ? 0.7 : 1 }}>
@@ -384,12 +382,8 @@ export function JobCard({
                         <p className="text-[11px]" style={{ color: '#6B7280' }}>
                           {[showName(c?.origin_country ?? '', lookups.countries, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
                         </p>
-                        {referringAgent && (
-                          <span className="flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 text-[11px] leading-tight"
-                            style={{ backgroundColor: `hsl(${agentHue} 80% 93%)`, color: `hsl(${agentHue} 75% 30%)` }}>
-                            <UserRound size={10} className="shrink-0" aria-hidden="true" />
-                            <span className="break-words">{referringAgent}</span>
-                          </span>
+                        {referringAgent && referringAgentId != null && (
+                          <ReferringAgentBadge agentId={referringAgentId} name={referringAgent} />
                         )}
                       </div>
                       {/* legal */}

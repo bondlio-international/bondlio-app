@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Info, Star } from 'lucide-react'
+import { AlertCircle, Info, Star, UserRound } from 'lucide-react'
 
 /** Bondlio palette used across pages. */
 export const C = {
@@ -72,6 +72,17 @@ export function Stars({ value, size = 12 }: { value: number | null | undefined; 
         <Star key={i} size={size} fill={i <= v ? C.brand : 'none'} color={i <= v ? C.brand : '#D1D5DB'} />
       ))}
     </div>
+  )
+}
+
+export function ReferringAgentBadge({ agentId, name }: { agentId: number; name: string }) {
+  const hue = (agentId * 137.508) % 360
+  return (
+    <span title={name} className="flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 text-[11px] leading-tight"
+      style={{ backgroundColor: `hsl(${hue} 80% 93%)`, color: `hsl(${hue} 75% 30%)` }}>
+      <UserRound size={10} className="shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">{name}</span>
+    </span>
   )
 }
 
