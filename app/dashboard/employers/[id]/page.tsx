@@ -110,8 +110,8 @@ export default function EmployerCardPage() {
   return (
     <div className="space-y-3">
       {/* ---------- Kimlik ---------- */}
-      <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${emp.blacklist ? '#FCA5A5' : C.border}` }}>
-        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: emp.blacklist ? '#fff1f1' : TINT.employers }}>
+      <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${emp.blacklist ? '#FCA5A5' : emp.yellow_card ? '#efd78b' : C.border}` }}>
+        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: emp.blacklist ? '#fff1f1' : emp.yellow_card ? TINT.yellowCard : TINT.employers }}>
           <button onClick={() => router.push('/dashboard/employers')} className="p-1 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
             <ArrowLeft size={18} color={C.text} />
           </button>

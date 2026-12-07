@@ -21,6 +21,7 @@ export const C = {
 /** Per-page pastel tints (table headers, menu, cards). */
 export const TINT = {
   employers: '#f7ede4',
+  yellowCard: '#fff8de',
   candidates: '#d7f5ee',
   agents: '#d9d3f1',
   requests: '#e9fdfd',

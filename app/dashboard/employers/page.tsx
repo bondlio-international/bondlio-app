@@ -26,6 +26,12 @@ type ReqLite = { id: number; employer_id: number; stage: string | null; is_activ
 type MatchLite = { id: number; employer_id: number; is_active: boolean | null; status: string | null }
 type Row = Employer & { requests: ReqLite[]; matches: MatchLite[] }
 
+function employerRowBackground(employer: Employer, hovered = false) {
+  if (employer.blacklist) return hovered ? '#ffe9e9' : '#fff5f5'
+  if (employer.yellow_card) return hovered ? '#fff1c2' : TINT.yellowCard
+  return hovered ? '#fffaf8' : undefined
+}
+
 export default function EmployersPage() {
   const supabase = createClient()
   const router = useRouter()
@@ -293,9 +299,9 @@ export default function EmployersPage() {
                       <tr key={row.id}
                         className="cursor-pointer"
                         onClick={() => router.push(`/dashboard/employers/${row.original.id}`)}
-                        style={{ borderBottom: '1px solid #f3f0eb', background: row.original.blacklist ? '#fff5f5' : undefined }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
-                        onMouseLeave={e => e.currentTarget.style.background = row.original.blacklist ? '#fff5f5' : 'transparent'}>
+                        style={{ borderBottom: '1px solid #f3f0eb', background: employerRowBackground(row.original) }}
+                        onMouseEnter={e => e.currentTarget.style.background = employerRowBackground(row.original, true) ?? ''}
+                        onMouseLeave={e => e.currentTarget.style.background = employerRowBackground(row.original) ?? ''}>
                         {row.getVisibleCells().map(cell => (
                           <td key={cell.id} className="px-4 py-3 align-top">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -307,7 +313,7 @@ export default function EmployersPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/employers/${row.original.id}`)} rowBackground={row => row.original.blacklist ? '#fff5f5' : undefined} empty={L.notFound} />
+              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/employers/${row.original.id}`)} rowBackground={row => employerRowBackground(row.original)} empty={L.notFound} />
 
               <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
                 <div className="flex items-center gap-2">
