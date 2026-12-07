@@ -48,11 +48,13 @@ export const FUNNEL = [
   { name: 'Yerleşti', name_en: 'Placed', color: '#16A34A' },
   { name: 'Reddedildi', name_en: 'Rejected', color: '#EF4444' },
   { name: 'Vazgeçti', name_en: 'Withdrew', color: '#9CA3AF' },
+  { name: 'Müsait Değil', name_en: 'Unavailable', color: '#6B7280' },
 ]
-export const FUNNEL_LOST = ['Reddedildi', 'Vazgeçti']
+export const FUNNEL_LOST = ['Reddedildi', 'Vazgeçti', 'Müsait Değil']
 // Aday durumu → işin aşaması (ileri gider, geri gitmez) ve adayın genel durumu
 const JOB_STAGE_FOR: Record<string, string> = { 'Önerildi': 'Aday Aranıyor', 'Sunuldu': 'Adaylar Sunuldu', 'Görüşme': 'Görüşme Yapıldı', 'Seçildi': 'Aday Seçildi', 'Yerleşti': 'Yerleşti' }
-const CAND_AVAIL_FOR: Record<string, string> = { 'Görüşme': 'Görüşme', 'Seçildi': 'Eşleşti', 'Yerleşti': 'Yerleşti' }
+// 'Müsait Değil' seçilirse aday her yerde müsait değil olur (veritabanı kuralı diğer taleplerdeki açık satırları da çevirir)
+const CAND_AVAIL_FOR: Record<string, string> = { 'Görüşme': 'Görüşme', 'Seçildi': 'Eşleşti', 'Yerleşti': 'Yerleşti', 'Müsait Değil': 'Müsait Değil' }
 const funnelColor = (s: string) => FUNNEL.find(f => f.name === s)?.color ?? C.muted
 // Çalışma şekli rozet renkleri (belirgin)
 const WORK_COLOR: Record<string, string> = { 'Yatılı': '#0E7490', 'Gündüzlü': '#2563EB', 'Yatılı & Gündüzlü': '#7C3AED' }
@@ -365,7 +367,8 @@ export function JobCard({
                 {funnel.map(row => {
                   const c = candidates.get(row.candidate_id)
                   const score = c ? scoreCandidate(job, c, legalColor(c.legal_status)) : null
-                  const lost = FUNNEL_LOST.includes(row.status)
+                  const unavailable = c?.availability === 'Müsait Değil' && row.status !== 'Yerleşti'
+                  const lost = FUNNEL_LOST.includes(row.status) || unavailable
                   const age = ageFrom(c?.birth_date ?? null)
                   const referringAgentId = c?.agent_id
                   const referringAgent = agentName(referringAgentId)
@@ -379,6 +382,11 @@ export function JobCard({
                           <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline truncate">{c?.full_name ?? `#${row.candidate_id}`}</Link>
                         </p>
 
+                        {unavailable && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold" style={{ background: '#E5E7EB', color: '#4B5563' }}>
+                            {tx(lang, 'Müsait değil', 'Unavailable')}
+                          </span>
+                        )}
                         <p className="text-[11px]" style={{ color: '#6B7280' }}>
                           {[showName(c?.origin_country ?? '', lookups.countries, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
                         </p>

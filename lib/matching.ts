@@ -80,7 +80,7 @@ function age(birth: string | null): number | null {
 
 /** Hard rule: may this candidate be suggested at all? */
 export function isEligible(c: MatchCandidate, placedIds: Set<number>): boolean {
-  return !c.blacklist && !placedIds.has(c.id) && c.availability !== 'Yerleşti'
+  return !c.blacklist && !placedIds.has(c.id) && c.availability !== 'Yerleşti' && c.availability !== 'Müsait Değil'
 }
 
 /**
