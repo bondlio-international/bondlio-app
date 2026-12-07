@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
-import { Star, X, DoorClosed, AlertCircle } from 'lucide-react'
+import { Star, X, DoorClosed, AlertCircle, RectangleVertical } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
@@ -24,6 +24,7 @@ export type Employer = {
   kids_ages: string
   source: string
   blacklist: boolean
+  yellow_card: boolean
   rank: number
   notes: string
   created_at: string
@@ -55,6 +56,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
     num_kids: employer?.num_kids ?? 1,
     source: employer?.source ?? '',
     blacklist: employer?.blacklist ?? false,
+    yellow_card: employer?.yellow_card ?? false,
     private_room: employer ? (employer.private_room ?? false) : true,
     rank: employer?.rank ?? 3,
     notes: employer?.notes ?? '',
@@ -220,7 +222,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             {form.num_kids > 0 && (
               <fieldset className="col-span-2 min-w-0 sm:col-span-1">
                 <legend className="mb-1 text-xs font-medium text-gray-500">{lang === 'en' ? 'Children’s dates of birth' : 'Çocukların Doğum Tarihleri'}</legend>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
                   {Array.from({ length: form.num_kids }, (_, index) => {
                     const storedAge = childAges[index] ?? ''
                     const birthDate = isChildBirthDate(storedAge) ? storedAge : ''
@@ -258,6 +260,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               {[
                 { field: 'private_room', icon: DoorClosed, color: '#0EA5E9', trueLabel: L.privateRoom, falseLabel: L.noPrivateRoom },
                 { field: 'blacklist', icon: AlertCircle, color: '#EF4444', trueLabel: L.blacklist, falseLabel: L.notBlacklist },
+                { field: 'yellow_card', icon: RectangleVertical, color: '#A16207', trueLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart', falseLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart' },
               ].map(item => {
                 const checked = !!form[item.field as keyof typeof form]
                 const Icon = item.icon

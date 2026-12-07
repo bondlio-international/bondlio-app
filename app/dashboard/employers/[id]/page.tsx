@@ -17,7 +17,7 @@ import { JobForm, type JobRow } from '@/components/JobForm'
 import { JobCard, Installments, placementMoney, type FunnelRow, type Placement, type Installment, type AgentLite } from '@/components/JobCard'
 import { gcalSyncSoon } from '@/lib/gcal-client'
 import { MATCH_CANDIDATE_COLUMNS, type MatchCandidate } from '@/lib/matching'
-import { C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, fmtMoney, ageFrom, isOpenRequest } from '@/components/ui'
+import { C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, fmtMoney, ageFrom, isOpenRequest, YellowCardMark } from '@/components/ui'
 
 export default function EmployerCardPage() {
   const { id } = useParams<{ id: string }>()
@@ -121,6 +121,7 @@ export default function EmployerCardPage() {
           </div>
           <div className="flex-1 min-w-[220px]">
             <div className="flex items-center gap-2">
+              {emp.yellow_card && <YellowCardMark lang={lang} />}
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{emp.full_name}</h2>
               <BlacklistMark on={emp.blacklist} lang={lang} size={16} />
               {emp.blacklist && <Pill color={C.red} solid>{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</Pill>}

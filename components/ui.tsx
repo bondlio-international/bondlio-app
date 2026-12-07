@@ -135,6 +135,13 @@ export function Pill({ color, children, solid }: { color: string; children: Reac
   )
 }
 
+export function YellowCardMark({ lang }: { lang: string }) {
+  const label = tx(lang, 'Sarı Kart', 'Yellow Card')
+  return (
+    <span role="img" aria-label={label} title={label} className="inline-block h-3.5 w-2.5 shrink-0 rounded-[2px] border border-yellow-700 bg-yellow-400" />
+  )
+}
+
 /**
  * Stage progress bar: one segment per stage, filled up to the current one.
  * `lost` stages (e.g. "Vazgeçti") are shown as a grey bar with a red label.
