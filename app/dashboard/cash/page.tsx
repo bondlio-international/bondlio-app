@@ -214,10 +214,11 @@ export default function CashPage() {
   const selMoves = moves.filter(m => m.account === sel && inR(m.date))
   const ins = selMoves.filter(m => m.amount > 0)
   const outs = selMoves.filter(m => m.amount < 0)
+  const currencyRank = (code: string) => code === 'USD' ? 0 : code === 'TRY' ? 1 : 2
   const totals = (list: Move[]) => {
     const t = new Map<string, number>()
     for (const m of list) t.set(m.currency, (t.get(m.currency) ?? 0) + Math.abs(m.amount))
-    return [...t.entries()]
+    return [...t.entries()].sort(([a], [b]) => currencyRank(a) - currencyRank(b) || a.localeCompare(b))
   }
   const selBal = [...(balances.get(sel) ?? new Map<string, Bal>()).entries()].filter(([, x]) => Math.abs(x.balance) > 0.004)
   const owedRows = kindOf(sel) === 'personal' ? selBal.filter(([, x]) => x.balance < 0) : []
