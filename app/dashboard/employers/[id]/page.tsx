@@ -121,9 +121,10 @@ export default function EmployerCardPage() {
           </div>
           <div className="flex-1 min-w-[220px]">
             <div className="flex items-center gap-2">
-              {emp.yellow_card && <YellowCardMark lang={lang} />}
+              <span className="inline-flex w-4 shrink-0">
+                {emp.blacklist ? <BlacklistMark on lang={lang} size={16} /> : emp.yellow_card && <YellowCardMark lang={lang} size={16} />}
+              </span>
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{emp.full_name}</h2>
-              <BlacklistMark on={emp.blacklist} lang={lang} size={16} />
               {emp.blacklist && <Pill color={C.red} solid>{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</Pill>}
               <Stars value={emp.rank} size={12} />
             </div>

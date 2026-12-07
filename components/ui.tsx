@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { AlertCircle, Info, Star, UserRound } from 'lucide-react'
+import { AlertCircle, Info, Star, TriangleAlert, UserRound } from 'lucide-react'
 
 /** Bondlio palette used across pages. */
 export const C = {
@@ -135,10 +135,12 @@ export function Pill({ color, children, solid }: { color: string; children: Reac
   )
 }
 
-export function YellowCardMark({ lang }: { lang: string }) {
+export function YellowCardMark({ lang, size = 14 }: { lang: string; size?: number }) {
   const label = tx(lang, 'Sarı Kart', 'Yellow Card')
   return (
-    <span role="img" aria-label={label} title={label} className="inline-block h-3.5 w-2.5 shrink-0 rounded-[2px] border border-yellow-700 bg-yellow-400" />
+    <Tip label={label}>
+      <TriangleAlert role="img" aria-label={label} size={size} color="#854D0E" fill="#FDE047" />
+    </Tip>
   )
 }
 

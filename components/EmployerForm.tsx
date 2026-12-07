@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
-import { Star, X, DoorClosed, AlertCircle, RectangleVertical } from 'lucide-react'
+import { Star, X, DoorClosed, AlertCircle, TriangleAlert } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
@@ -260,7 +260,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               {[
                 { field: 'private_room', icon: DoorClosed, color: '#0EA5E9', trueLabel: L.privateRoom, falseLabel: L.noPrivateRoom },
                 { field: 'blacklist', icon: AlertCircle, color: '#EF4444', trueLabel: L.blacklist, falseLabel: L.notBlacklist },
-                { field: 'yellow_card', icon: RectangleVertical, color: '#A16207', trueLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart', falseLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart' },
+                { field: 'yellow_card', icon: TriangleAlert, color: '#A16207', trueLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart', falseLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart' },
               ].map(item => {
                 const checked = !!form[item.field as keyof typeof form]
                 const Icon = item.icon

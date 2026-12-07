@@ -79,12 +79,11 @@ export default function EmployersPage() {
         const r = row.original
         return (
           <div className="flex items-start gap-2 min-w-[170px]">
-            <div className="pt-0.5 w-3.5"><BlacklistMark on={r.blacklist} lang={lang} /></div>
+            <div className="w-3.5 shrink-0 pt-0.5">
+              {r.blacklist ? <BlacklistMark on lang={lang} /> : r.yellow_card && <YellowCardMark lang={lang} />}
+            </div>
             <div>
-              <div className="flex items-center gap-1.5">
-                {r.yellow_card && <YellowCardMark lang={lang} />}
-                <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
-              </div>
+              <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
               {r.phone && <p className="text-xs" style={{ color: C.muted }}>{r.phone}</p>}
               {r.whatsapp_phone && <p className="text-xs" style={{ color: C.muted }}>WhatsApp · {r.whatsapp_phone}</p>}
               {r.email && <p className="text-xs" style={{ color: C.muted }}>{r.email}</p>}
