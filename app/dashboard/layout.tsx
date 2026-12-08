@@ -19,6 +19,7 @@ import {
   ChevronDown,
   Menu,
   Settings,
+  ShieldCheck,
   X,
 } from 'lucide-react'
 import { LangProvider } from '@/lib/LangContext'
@@ -49,6 +50,7 @@ const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
     { href: '/dashboard/reports', labelTr: 'İş İlanları', labelEn: 'Job Offers', icon: Megaphone, tint: '#fff3c4' },
   ] },
   { tr: 'Ayarlar', en: 'Settings', items: [
+    { href: '/dashboard/users', labelTr: 'Kullanıcılar & Roller', labelEn: 'Users & Roles', icon: ShieldCheck, tint: '#eceaf0' },
     { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings, tint: '#eceaf0' },
   ] },
 ]
@@ -103,7 +105,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   // Para sayfaları sadece admin + personel, Admin sayfası sadece admin
   const canOpen = (href: string) => {
     if (!canSeeMoney && ['/dashboard/collections', '/dashboard/cash', '/dashboard/expenses'].includes(href)) return false
-    if (!isAdmin && href === '/dashboard/admin') return false
+    if (!isAdmin && ['/dashboard/admin', '/dashboard/users'].includes(href)) return false
     // Aracılar birbirlerini / komisyonları görmesin
     if (userRole === 'agent' && href === '/dashboard/agents') return false
     return true
