@@ -41,7 +41,7 @@ type Request = {
   employer_id: number
   created_at: string
   alert_date: string | null
-  employers?: { city: string; district: string; country: string; full_name: string }
+  employers?: { city: string; district: string; country: string; full_name: string; blacklist?: boolean | null }
 }
 
 export default function ReportsPage() {
@@ -145,8 +145,8 @@ export default function ReportsPage() {
       { data: svcLookup },
       { data: workLookup },
     ] = await Promise.all([
-      supabase.from('requests').select('*, employers(city, district, country, private_room, full_name)')
-        .not('stage', 'in', '("Yerleşti","Anlaşamadılar","Vazgeçti")')
+      supabase.from('requests').select('*, employers(city, district, country, private_room, full_name, blacklist)')
+        .not('stage', 'in', '("Aday Seçildi","Yerleşti","Anlaşamadılar","Vazgeçti")')
         .eq('is_active', true)
         .order('created_at', { ascending: false }),
       supabase.from('lookups').select('name, name_en').eq('type', 'nationalities'),
@@ -155,7 +155,8 @@ export default function ReportsPage() {
       supabase.from('lookups').select('name, name_en').eq('type', 'services'),
       supabase.from('lookups').select('name, name_en').eq('type', 'work_types')
     ])
-    if (data) setRequests(data)
+    // Kara listedeki işverenlerin ilanları çıkmaz
+    if (data) setRequests(data.filter((r: { employers?: { blacklist?: boolean | null } | null }) => !r.employers?.blacklist))
     if (natLookup) setNatLookup(natLookup)
     if (langLookup) setLangLookup(langLookup)
     if (relLookup) setRelLookup(relLookup)
