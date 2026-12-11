@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, ChartPie, ClipboardList } from 'lucide-react'
 import { Card, C, Empty, TINT, fmtDate, isOpenRequest, REQ_DONE, REQ_LOST, tx } from '@/components/ui'
@@ -25,7 +24,7 @@ const OUTCOMES = [
   { key: 'waiting', tr: 'Bekleyen', en: 'Pending', color: '#E39724' },
 ] as const
 type Outcome = typeof OUTCOMES[number]['key']
-type Filter = Outcome | 'unsent'
+export type Filter = Outcome | 'unsent'
 
 function outcome(order: DashboardOrder): Outcome | null {
   if (order.stage === REQ_DONE) return 'won'
@@ -33,8 +32,9 @@ function outcome(order: DashboardOrder): Outcome | null {
   return isOpenRequest(order) ? 'waiting' : null
 }
 
-export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrder[]; lang: string; today: string }) {
-  const [filter, setFilter] = useState<Filter>('unsent')
+export function DashboardOrders({ orders, lang, today, part, filter, setFilter }: {
+  orders: DashboardOrder[]; lang: string; today: string; part: 'performance' | 'tracking'; filter: Filter; setFilter: (f: Filter) => void
+}) {
   const { lookups } = useLookups()
   const groups: Record<Filter, DashboardOrder[]> = { won: [], lost: [], waiting: [], unsent: [] }
   for (const order of orders) {
@@ -47,12 +47,14 @@ export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrde
 
   const total = groups.won.length + groups.lost.length + groups.waiting.length
   const percentage = new Intl.NumberFormat(lang === 'en' ? 'en-GB' : 'tr-TR', { style: 'percent', maximumFractionDigits: 1 })
+  const segments: string[] = []
   let end = 0
-  const segments = OUTCOMES.filter(item => groups[item.key].length > 0).map(item => {
+  for (const item of OUTCOMES) {
+    if (!groups[item.key].length) continue
     const start = end
     end += groups[item.key].length / total * 100
-    return `${item.color} ${start}% ${end}%`
-  })
+    segments.push(`${item.color} ${start}% ${end}%`)
+  }
   const gradient = segments.length ? `conic-gradient(${segments.join(', ')})` : C.faint
   const filters = [{ key: 'unsent', tr: 'Aday sunulmamış', en: 'No applicants sent' }, ...OUTCOMES] as const
   const rows = [...groups[filter]].sort((a, b) => filter === 'unsent' || filter === 'waiting'
@@ -69,8 +71,7 @@ export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrde
   })
   const peak = Math.max(1, ...trend.map(point => point.total))
 
-  return (
-    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+  if (part === 'performance') return (
       <Card title={tx(lang, 'Talep Performansı', 'Order Performance')} tint={TINT.candidates} icon={<ChartPie size={17} color="#0F766E" />}>
         <div className="p-4">
           <div className="flex items-center gap-4 sm:gap-6">
@@ -111,7 +112,9 @@ export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrde
           </div>
         </div>
       </Card>
+  )
 
+  return (
       <Card title={tx(lang, 'Talep Takibi', 'Order Follow-up')} tint={TINT.employers} icon={<ClipboardList size={17} color="#9A3412" />}>
         <div className="flex flex-wrap gap-1.5 border-b border-gray-100 px-3 py-2.5">
           {filters.map(item => (
@@ -139,6 +142,5 @@ export function DashboardOrders({ orders, lang, today }: { orders: DashboardOrde
           </ul>
         )}
       </Card>
-    </div>
   )
 }
