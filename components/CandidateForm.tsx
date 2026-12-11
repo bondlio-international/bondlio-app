@@ -10,6 +10,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { notify } from '@/components/Dialogs'
 import { AgentSelect } from '@/components/AgentSelect'
+import { plainName } from '@/lib/plain-text'
 
 export type Candidate = {
   id: number
@@ -146,6 +147,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
       religion: form.religion || null,
       work_type: form.work_type || null,
       agent_id: form.agent_id || null,
+      full_name: plainName(form.full_name),
     }
     if (candidate) {
       const { error } = await supabase.from('candidates').update(payload).eq('id', candidate.id)

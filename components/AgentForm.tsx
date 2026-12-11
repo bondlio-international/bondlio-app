@@ -6,6 +6,7 @@ import { useLookups, citiesFor } from '@/lib/useLookups'
 import { X, Star } from 'lucide-react'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
+import { plainName } from '@/lib/plain-text'
 
 export type Agent = {
   id: number
@@ -55,10 +56,10 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
     if (!form.full_name) return notify(L.nameRequired)
     setSaving(true)
     if (agent) {
-      const { error } = await supabase.from('agents').update(form).eq('id', agent.id)
+      const { error } = await supabase.from('agents').update({ ...form, full_name: plainName(form.full_name) }).eq('id', agent.id)
       if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
     } else {
-      const { error } = await supabase.from('agents').insert(form)
+      const { error } = await supabase.from('agents').insert({ ...form, full_name: plainName(form.full_name) })
       if (error) { notify(L.errorPrefix + error.message); setSaving(false); return }
     }
     setSaving(false)

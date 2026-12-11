@@ -10,6 +10,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
 import { AgentSelect } from '@/components/AgentSelect'
 import { formatChildAges, isChildBirthDate, splitChildAges, todayForChildAges } from '@/lib/child-ages'
+import { plainName } from '@/lib/plain-text'
 
 export type Employer = {
   id: number
@@ -97,6 +98,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
       city: form.city || null,
       source: form.source || null,
       agent_id: form.agent_id || null,
+      full_name: plainName(form.full_name),
     }
     if (employer) {
       const { error } = await supabase.from('employers').update(payload).eq('id', employer.id)
