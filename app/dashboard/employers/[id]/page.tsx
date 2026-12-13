@@ -5,8 +5,9 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
-  UserCheck, Wallet, StickyNote, MessageCircle, Plus, Handshake,
+  UserCheck, Wallet, StickyNote, Plus, Handshake,
 } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -129,8 +130,8 @@ export default function EmployerCardPage() {
               <Stars value={emp.rank} size={12} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
-              {emp.phone && <a href={`tel:${emp.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color={C.brand} /> {emp.phone}</a>}
-              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp{emp.whatsapp_phone && ` · ${emp.whatsapp_phone}`}</a>}
+              {emp.phone && <a href={`tel:${emp.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#3B82F6" /> {emp.phone}</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><WhatsAppIcon size={12} /> WhatsApp{emp.whatsapp_phone && ` · ${emp.whatsapp_phone}`}</a>}
               {emp.email && <a href={`mailto:${emp.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {emp.email}</a>}
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
                 {[showName(emp.city, lookups.cities, lang), emp.district, showName(emp.country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}

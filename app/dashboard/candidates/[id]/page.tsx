@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
-  ArrowLeft, Pencil, Phone, Mail, MapPin, MessageCircle, FolderOpen, ClipboardList, Sparkles, UserCheck, StickyNote,
+  ArrowLeft, Pencil, Phone, Mail, MapPin, FolderOpen, ClipboardList, Sparkles, UserCheck, StickyNote,
   Cigarette, Wine, Waves, PawPrint, ArrowRightFromLine, Languages, BookOpen, Briefcase, Wallet, CalendarClock, Plus, ShieldCheck, Building2, Handshake,
 } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -147,8 +148,8 @@ export default function CandidateCardPage() {
               {isPlaced && <Pill color={C.green} solid>{tx(lang, 'Çalışıyor', 'Working')}</Pill>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
-              {cand.phone && <a href={`tel:${cand.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color={C.brand} /> {cand.phone}</a>}
-              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp{cand.whatsapp_phone && ` · ${cand.whatsapp_phone}`}</a>}
+              {cand.phone && <a href={`tel:${cand.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#3B82F6" /> {cand.phone}</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><WhatsAppIcon size={12} /> WhatsApp{cand.whatsapp_phone && ` · ${cand.whatsapp_phone}`}</a>}
               {cand.email && <a href={`mailto:${cand.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {cand.email}</a>}
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
                 {[cand.current_district, showName(cand.current_city, lookups.cities, lang), showName(cand.current_country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}

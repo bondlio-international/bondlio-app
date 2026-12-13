@@ -18,8 +18,9 @@ import {
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
-  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound, Phone, MessageCircle,
+  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound, Phone,
 } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
@@ -550,12 +551,12 @@ function ContactLine({ phone, whatsapp, lang }: { phone: string | null; whatsapp
     <p className="text-xs flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: '#9CA3AF' }}>
       {phone && (
         <a href={`tel:${phone}`} onClick={stop} className={link} title={lang === 'en' ? 'Call' : 'Ara'}>
-          <Phone size={12} color="#E8673A" /> {phone}
+          <Phone size={12} color="#3B82F6" /> {phone}
         </a>
       )}
       {wa && (
         <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={stop} className={link} title="WhatsApp">
-          <MessageCircle size={13} color="#16A34A" />{!sameNumber || !phone ? <> {whatsapp}</> : null}
+          <WhatsAppIcon size={12} />{!sameNumber || !phone ? <> {whatsapp}</> : null}
         </a>
       )}
     </p>

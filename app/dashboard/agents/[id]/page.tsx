@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
-  ArrowLeft, Pencil, Phone, Mail, MapPin, MessageCircle, ClipboardList, UserCheck, Wallet, StickyNote,
+  ArrowLeft, Pencil, Phone, Mail, MapPin, ClipboardList, UserCheck, Wallet, StickyNote,
   Building2, User, CheckCircle2, Circle, Percent, Receipt, Handshake,
 } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -154,8 +155,8 @@ export default function AgentCardPage() {
               )}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
-              {agent.phone && <a href={`tel:${agent.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color={C.brand} /> {agent.phone}</a>}
-              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><MessageCircle size={12} color={C.green} /> WhatsApp</a>}
+              {agent.phone && <a href={`tel:${agent.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#3B82F6" /> {agent.phone}</a>}
+              {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><WhatsAppIcon size={12} /> WhatsApp</a>}
               {agent.email && <a href={`mailto:${agent.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {agent.email}</a>}
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
                 {[showName(agent.city, lookups.cities, lang), showName(agent.country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}
