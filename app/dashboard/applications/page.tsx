@@ -1,0 +1,374 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  useReactTable, getCoreRowModel, getFilteredRowModel, getSortedRowModel, getPaginationRowModel,
+  flexRender, type ColumnDef, type SortingState, type ColumnFiltersState,
+} from '@tanstack/react-table'
+import {
+  Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
+  Trash2, UserPlus, ExternalLink, Cigarette, Wine, Ban, Phone, Mail,
+} from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { useLang } from '@/lib/LangContext'
+import { C, TINT, tx, IdCell, NotesTip, Lamp, Pill, Tip } from '@/components/ui'
+import { askConfirm, notify } from '@/components/Dialogs'
+import { MobileCards } from '@/components/MobileCards'
+import { WhatsAppIcon } from '@/components/WhatsAppIcon'
+import { type Txt, STATUS, waLink } from '@/lib/web-leads'
+import {
+  type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, LANG_LABEL, appLocation, appRows,
+} from '@/lib/web-applications'
+
+/** Aday notuna yazılacak Türkçe özet */
+function appSummary(a: Application) {
+  return [
+    `Web sitesi iş başvurusu (#${a.id}, ${new Date(a.created_at).toLocaleDateString('tr-TR')})`,
+    ...appRows(a).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
+  ].join('\n')
+}
+
+export default function ApplicationsPage() {
+  const router = useRouter()
+  const { lang, isAdmin } = useLang()
+  const t = (x: Txt) => (lang === 'en' ? x.en : x.tr)
+
+  const [rows, setRows] = useState<Application[]>([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState<number | null>(null)
+  const [sorting, setSorting] = useState<SortingState>([])
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
+  const [globalFilter, setGlobalFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
+  const [natFilter, setNatFilter] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    createClient()
+      .from('web_applications')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1000)
+      .then(({ data }) => {
+        if (!alive) return
+        if (data) setRows(data as Application[])
+        setLoading(false)
+      })
+    return () => { alive = false }
+  }, [])
+
+  const setStatus = async (a: Application, status: AppStatus) => {
+    const { error } = await createClient().from('web_applications').update({ status }).eq('id', a.id)
+    if (error) return notify(error.message)
+    setRows(rs => rs.map(r => (r.id === a.id ? { ...r, status } : r)))
+  }
+
+  const remove = async (a: Application) => {
+    if (!await askConfirm(tx(lang, 'Bu başvuru silinsin mi?', 'Delete this application?'))) return
+    const { error } = await createClient().from('web_applications').delete().eq('id', a.id)
+    if (error) return notify(error.message)
+    setRows(rs => rs.filter(r => r.id !== a.id))
+  }
+
+  /** Aday kaydı açar (Havuzda, kaynak Websitesi Formu), sonra aday kartına gider. */
+  const convert = async (a: Application) => {
+    if (!await askConfirm(tx(lang,
+      'Bu başvurudan yeni bir aday kaydı açılsın mı?',
+      'Create a new applicant from this application?'))) return
+    setBusy(a.id)
+    const supabase = createClient()
+    const { data: cand, error } = await supabase.from('candidates').insert({
+      full_name: a.full_name,
+      phone: a.phone,
+      whatsapp_phone: a.phone,
+      email: a.email,
+      nationality: a.nationality,
+      current_country: a.in_turkey ? 'Türkiye' : a.current_country,
+      current_city: a.in_turkey && a.current_city !== 'Diğer' ? a.current_city : null,
+      legal_status: a.legal_status ? LEGAL[a.legal_status]?.program ?? null : null,
+      work_type: a.work_type ? WORK[a.work_type]?.program ?? null : null,
+      skills: a.skills,
+      languages: a.languages,
+      smokes: a.smokes,
+      drinks: a.drinks,
+      tattoo: a.tattoo,
+      availability: 'Havuzda',
+      source: 'Websitesi Formu',
+      apply_date: a.created_at.slice(0, 10),
+      notes: appSummary(a),
+    }).select('id').single()
+    if (error || !cand) {
+      setBusy(null)
+      return notify(error?.message ?? tx(lang, 'Aday açılamadı.', 'Could not create applicant.'))
+    }
+    await supabase.from('web_applications').update({ status: 'converted', candidate_id: cand.id }).eq('id', a.id)
+    setBusy(null)
+    router.push(`/dashboard/candidates/${cand.id}`)
+  }
+
+  const columns = useMemo<ColumnDef<Application>[]>(() => [
+    {
+      accessorKey: 'id',
+      header: 'ID',
+      cell: ({ row }) => <IdCell id={row.original.id} createdAt={row.original.created_at} />,
+    },
+    {
+      accessorKey: 'full_name',
+      header: tx(lang, 'Ad Soyad', 'Full name'),
+      cell: ({ row }) => {
+        const r = row.original
+        return (
+          <div className="min-w-[170px]">
+            <p className="text-sm font-semibold" style={{ color: C.text }}>{r.full_name}</p>
+            <div className="flex items-center gap-2 mt-0.5" onClick={e => e.stopPropagation()}>
+              <a href={`tel:${r.phone.replace(/\s/g, '')}`} className="text-xs flex items-center gap-1 hover:underline" style={{ color: C.muted }}>
+                <Phone size={11} color="#2563EB" /> {r.phone}
+              </a>
+              <a href={waLink(r.phone)} target="_blank" rel="noreferrer" title="WhatsApp" className="inline-flex">
+                <WhatsAppIcon size={13} />
+              </a>
+              {r.email && (
+                <a href={`mailto:${r.email}`} title={r.email} className="inline-flex"><Mail size={13} color={C.brand} /></a>
+              )}
+            </div>
+            {r.lang && r.lang !== 'tr' && <p className="text-[11px] mt-0.5" style={{ color: C.faint }}>{tx(lang, 'Form dili', 'Form language')}: {LANG_LABEL[r.lang]}</p>}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'nationality',
+      accessorFn: r => r.nationality,
+      header: tx(lang, 'Uyruk / Konum', 'Nationality / Location'),
+      filterFn: 'equals',
+      cell: ({ row }) => {
+        const r = row.original
+        return (
+          <div className="min-w-[140px]">
+            <p className="text-sm font-medium" style={{ color: C.text }}>{r.nationality}</p>
+            <p className="text-xs" style={{ color: C.muted }}>{appLocation(r)}</p>
+            {r.legal_status && (
+              <p className="text-xs" style={{ color: r.legal_status === 'none' ? C.red : r.legal_status === 'in_progress' ? '#B45309' : '#16A34A' }}>
+                {t(LEGAL[r.legal_status])}
+              </p>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'skills',
+      header: tx(lang, 'İşler', 'Skills'),
+      cell: ({ row }) => {
+        const r = row.original
+        return (
+          <div className="min-w-[170px]">
+            {r.work_type && <Pill color="#0F766E">{t(WORK[r.work_type])}</Pill>}
+            {r.skills.length > 0 && <p className="text-xs mt-1" style={{ color: C.text }}>{r.skills.join(', ')}</p>}
+            {r.languages.length > 0 && <p className="text-xs" style={{ color: '#2563EB' }}>{r.languages.join(', ')}</p>}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'experience',
+      header: tx(lang, 'Deneyim', 'Experience'),
+      cell: ({ row }) => {
+        const r = row.original
+        return (
+          <div className="min-w-[110px]">
+            <p className="text-sm" style={{ color: C.text }}>{r.experience ? t(EXPERIENCE[r.experience]) : '—'}</p>
+            {r.availability && <p className="text-xs" style={{ color: r.availability === 'now' ? C.brand : C.muted }}>{t(AVAILABILITY[r.availability])}</p>}
+            {(r.smokes || r.drinks || r.tattoo) && (
+              <div className="flex items-center gap-2 mt-1">
+                {r.smokes && <Lamp icon={Cigarette} on color={C.red} label={tx(lang, 'Sigara içiyor', 'Smokes')} />}
+                {r.drinks && <Lamp icon={Wine} on color={C.red} label={tx(lang, 'Alkol kullanıyor', 'Drinks')} />}
+                {r.tattoo && <Tip label={tx(lang, 'Dövmesi var', 'Has tattoos')}><Ban size={14} color={C.red} /></Tip>}
+              </div>
+            )}
+          </div>
+        )
+      },
+    },
+    {
+      id: 'status',
+      accessorFn: r => r.status,
+      header: tx(lang, 'Durum', 'Status'),
+      filterFn: 'equals',
+      cell: ({ row }) => {
+        const r = row.original
+        const s = STATUS[r.status]
+        return (
+          <select value={r.status} onClick={e => e.stopPropagation()} onChange={e => setStatus(r, e.target.value as AppStatus)}
+            className="px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
+            style={{ background: `${s.color}1f`, color: s.color, border: 'none' }}>
+            {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Aday oldu', 'Converted') : t(STATUS[k])}</option>)}
+          </select>
+        )
+      },
+    },
+    {
+      id: 'actions',
+      header: '',
+      cell: ({ row }) => {
+        const r = row.original
+        return (
+          <div className="flex gap-1 justify-end items-center" onClick={e => e.stopPropagation()}>
+            <NotesTip notes={r.message} />
+            {r.candidate_id ? (
+              <button onClick={() => router.push(`/dashboard/candidates/${r.candidate_id}`)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-gray-100 whitespace-nowrap"
+                style={{ color: C.text, border: `1px solid ${C.border}` }}>
+                <ExternalLink size={13} /> {tx(lang, 'Aday', 'Applicant')}
+              </button>
+            ) : (
+              <button onClick={() => convert(r)} disabled={busy === r.id}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+                style={{ background: C.brand }}>
+                <UserPlus size={13} /> {tx(lang, 'Adaya dönüştür', 'Convert')}
+              </button>
+            )}
+            {isAdmin && (
+              <button onClick={() => remove(r)} className="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title={tx(lang, 'Sil', 'Delete')}>
+                <Trash2 size={15} color={C.red} />
+              </button>
+            )}
+          </div>
+        )
+      },
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [lang, isAdmin, busy])
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    state: { sorting, columnFilters, globalFilter },
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    onGlobalFilterChange: setGlobalFilter,
+    globalFilterFn: (row, _id, value: string) => {
+      const r = row.original
+      const q = value.toLocaleLowerCase('tr')
+      return [r.full_name, r.phone, r.email, r.nationality, r.current_city, r.current_country, r.message].some(v => v?.toLocaleLowerCase('tr').includes(q))
+    },
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 25 } },
+  })
+
+  const newCount = rows.filter(r => r.status === 'new').length
+  const inputStyle = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
+  const rowBg = (r: Application, hovered = false) =>
+    r.status === 'new' ? (hovered ? '#fff1ea' : '#fffaf7') : r.status === 'spam' ? '#fafafa' : hovered ? '#fffaf8' : undefined
+
+  return (
+    <div>
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: `1px solid ${C.border}` }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: C.text }}>
+          {tx(lang, 'Web Başvuruları', 'Web Applications')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
+        </h2>
+        {newCount > 0 && <Pill color={C.brand} solid>{newCount} {tx(lang, 'yeni', 'new')}</Pill>}
+        <div className="relative flex-1 min-w-48">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)}
+            placeholder={tx(lang, 'Ad, telefon, uyruk ara…', 'Search name, phone, nationality…')}
+            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+        </div>
+        <select value={natFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
+          onChange={e => { setNatFilter(e.target.value); table.getColumn('nationality')?.setFilterValue(e.target.value || undefined) }}>
+          <option value="">{tx(lang, 'Tüm uyruklar', 'All nationalities')}</option>
+          {[...new Set(rows.map(r => r.nationality))].sort((a, b) => a.localeCompare(b, 'tr')).map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <select value={statusFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
+          onChange={e => { setStatusFilter(e.target.value); table.getColumn('status')?.setFilterValue(e.target.value || undefined) }}>
+          <option value="">{tx(lang, 'Tüm durumlar', 'All statuses')}</option>
+          {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Aday oldu', 'Converted') : t(STATUS[k])}</option>)}
+        </select>
+        {(globalFilter || columnFilters.length > 0) && (
+          <button onClick={() => { setGlobalFilter(''); setColumnFilters([]); setStatusFilter(''); setNatFilter('') }}
+            className="px-3 py-2 rounded-lg text-sm" style={{ color: C.brand }}>
+            {tx(lang, 'Temizle', 'Clear')}
+          </button>
+        )}
+      </div>
+
+      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+        <div className="overflow-x-auto">
+          {loading ? (
+            <div className="p-12 text-center text-gray-400">{tx(lang, 'Yükleniyor…', 'Loading…')}</div>
+          ) : (
+            <>
+              <table className="w-full hidden md:table">
+                <thead>
+                  {table.getHeaderGroups().map(hg => (
+                    <tr key={hg.id} style={{ background: TINT.applications, borderBottom: `1px solid ${C.border}` }}>
+                      {hg.headers.map(header => (
+                        <th key={header.id} className="text-left px-4 py-3">
+                          {header.isPlaceholder ? null : (
+                            <div
+                              className={`flex items-center gap-1 text-xs font-semibold tracking-wide select-none ${header.column.getCanSort() ? 'cursor-pointer' : ''}`}
+                              style={{ color: '#0F766E' }}
+                              onClick={header.column.getToggleSortingHandler()}>
+                              {flexRender(header.column.columnDef.header, header.getContext())}
+                              {header.column.getCanSort() && (
+                                header.column.getIsSorted() === 'asc' ? <ChevronUp size={12} /> :
+                                  header.column.getIsSorted() === 'desc' ? <ChevronDown size={12} /> :
+                                    <ChevronsUpDown size={12} />
+                              )}
+                            </div>
+                          )}
+                        </th>
+                      ))}
+                    </tr>
+                  ))}
+                </thead>
+                <tbody>
+                  {table.getRowModel().rows.length === 0 ? (
+                    <tr><td colSpan={columns.length} className="p-12 text-center text-gray-400">{tx(lang, 'Henüz başvuru yok.', 'No applications yet.')}</td></tr>
+                  ) : (
+                    table.getRowModel().rows.map(row => (
+                      <tr key={row.id}
+                        style={{ borderBottom: '1px solid #f3f0eb', background: rowBg(row.original) }}
+                        onMouseEnter={e => e.currentTarget.style.background = rowBg(row.original, true) ?? ''}
+                        onMouseLeave={e => e.currentTarget.style.background = rowBg(row.original) ?? ''}>
+                        {row.getVisibleCells().map(cell => (
+                          <td key={cell.id} className="px-4 py-3 align-top">
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+              {/* Telefonda kart görünümü */}
+              <MobileCards table={table} mainId="full_name" rowBackground={row => rowBg(row.original)} empty={tx(lang, 'Henüz başvuru yok.', 'No applications yet.')} />
+
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-gray-500">{tx(lang, 'Sayfa başına', 'Per page')}:</span>
+                  <select value={table.getState().pagination.pageSize} onChange={e => table.setPageSize(Number(e.target.value))}
+                    className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
+                    {[10, 25, 50].map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <span className="text-xs text-gray-500">{table.getFilteredRowModel().rows.length} {tx(lang, 'sonuç', 'results')}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-gray-500">{table.getState().pagination.pageIndex + 1} / {Math.max(1, table.getPageCount())}</span>
+                  <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}
+                    className="p-1 rounded disabled:opacity-30" style={{ color: C.text }}><ChevronLeft size={16} /></button>
+                  <button onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}
+                    className="p-1 rounded disabled:opacity-30" style={{ color: C.text }}><ChevronRight size={16} /></button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

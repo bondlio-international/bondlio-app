@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
 import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendLeadEmail } from '@/lib/lead-email'
 import type { Lead } from '@/lib/web-leads'
+import { reply, preflight, isAllowedOrigin, pick, text, bool, fromList, clientIp, ipHashOf, verifyTurnstile } from '@/lib/public-api'
 
 /**
  * bondlio.com hızlı talep formu buraya gönderir.
@@ -11,7 +11,6 @@ import type { Lead } from '@/lib/web-leads'
  * IP başına saatlik sınır. Gizli anahtarlar sadece Vercel ortamında durur.
  */
 
-const ALLOWED_ORIGINS = ['https://bondlio.com', 'https://www.bondlio.com']
 const MAX_PER_IP_PER_HOUR = 5
 
 const WHO = ['baby', 'child', 'elderly', 'cleaning']
@@ -30,55 +29,13 @@ const MAIN_TASKS: Record<string, string[]> = {
   cleaning: [],
 }
 
-function cors(origin: string | null) {
-  const allowed = origin && ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0]
-  return {
-    'Access-Control-Allow-Origin': allowed,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Accept',
-    'Access-Control-Max-Age': '86400',
-    Vary: 'Origin',
-  }
-}
-
-function reply(origin: string | null, status: number, body: object) {
-  return Response.json(body, { status, headers: cors(origin) })
-}
-
 export async function OPTIONS(request: Request) {
-  return new Response(null, { status: 204, headers: cors(request.headers.get('origin')) })
-}
-
-const pick = (value: unknown, allowed: string[]) =>
-  typeof value === 'string' && allowed.includes(value) ? value : null
-const text = (value: unknown, max: number) =>
-  typeof value === 'string' ? value.trim().slice(0, max) : ''
-const bool = (value: unknown) => (typeof value === 'boolean' ? value : null)
-/** Programdaki listelerde (lookups) olan değerleri tutar; gerisini atar. */
-const fromList = (value: unknown, allowed: Set<string>, max = 12) =>
-  Array.isArray(value) ? [...new Set(value.filter((v): v is string => typeof v === 'string' && allowed.has(v)))].slice(0, max) : []
-
-async function verifyTurnstile(token: string, ip: string | null) {
-  const secret = process.env.TURNSTILE_SECRET_KEY
-  if (!secret) return false
-  const form = new URLSearchParams({ secret, response: token })
-  if (ip) form.set('remoteip', ip)
-  try {
-    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      body: form,
-      signal: AbortSignal.timeout(8000),
-    })
-    const data = await res.json()
-    return data.success === true
-  } catch {
-    return false
-  }
+  return preflight(request)
 }
 
 export async function POST(request: Request) {
   const origin = request.headers.get('origin')
-  if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
+  if (!isAllowedOrigin(origin)) {
     return reply(origin, 403, { error: 'forbidden' })
   }
 
@@ -98,7 +55,7 @@ export async function POST(request: Request) {
     return reply(origin, 400, { error: 'invalid' })
   }
 
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null
+  const ip = clientIp(request)
   const token = text(body.turnstileToken, 2048)
   if (!token || !(await verifyTurnstile(token, ip))) {
     return reply(origin, 403, { error: 'verification' })
@@ -107,9 +64,7 @@ export async function POST(request: Request) {
   const db = supabaseAdmin()
   if (!db) return reply(origin, 503, { error: 'unavailable' })
 
-  const ipHash = ip
-    ? createHash('sha256').update(`${ip}:${process.env.SUPABASE_SECRET_KEY ?? ''}`).digest('hex').slice(0, 32)
-    : null
+  const ipHash = ipHashOf(ip)
   if (ipHash) {
     const since = new Date(Date.now() - 3600_000).toISOString()
     const { count } = await db

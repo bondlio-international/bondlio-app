@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === '/api/tcmb') return NextResponse.next()
-  // bondlio.com hızlı talep formu: girişsiz, sadece yeni talep ekler (kendi korumaları route içinde)
-  if (request.nextUrl.pathname === '/api/public/leads') return NextResponse.next()
+  // bondlio.com hızlı talep ve iş başvuru formları: girişsiz, sadece yeni kayıt ekler (kendi korumaları route içinde)
+  if (request.nextUrl.pathname === '/api/public/leads' || request.nextUrl.pathname === '/api/public/applications') return NextResponse.next()
 
   let supabaseResponse = NextResponse.next({ request })
 

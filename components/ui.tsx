@@ -29,6 +29,7 @@ export const TINT = {
   income: '#caf3dd',
   expenses: '#ffccd3',
   leads: '#fde7dc',
+  applications: '#d7f5ee',
 }
 
 /** Request stages that mean the request fell out of the funnel, and the "placed" stage. */
