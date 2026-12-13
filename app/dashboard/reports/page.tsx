@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus } from 'lucide-react'
+import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import type { ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
@@ -44,6 +44,8 @@ type Request = {
   employers?: { city: string; district: string; country: string; full_name: string; blacklist?: boolean | null }
 }
 
+type SortKey = 'left' | 'start' | 'employer' | 'location' | 'order'
+
 export default function ReportsPage() {
   // Uygulama dili (tablo, başlıklar); ilan kartının kendi TR/EN düğmesi ayrı
   const { lang } = useLang()
@@ -57,6 +59,8 @@ export default function ReportsPage() {
   const [workLookup, setWorkLookup] = useState<{ name: string; name_en?: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [current, setCurrent] = useState(0)
+  // Liste sıralaması: varsayılan aciliyet (kalan gün)
+  const [sortBy, setSortBy] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'left', dir: 1 })
   const [cardScale, setCardScale] = useState(1)
   useEffect(() => {
     const fit = () => setCardScale(Math.min(1, (window.innerWidth - 48) / 390))
@@ -194,13 +198,48 @@ export default function ReportsPage() {
   )
 
   // Aciliyet: istenen başlangıca kalan gün (geçmiş olan en üstte), tarihi olmayanlar en altta
-  const sorted = [...requests].sort((a, b) => {
+  const byUrgency = (a: Request, b: Request) => {
     const da = daysUntil(a.desired_start), db = daysUntil(b.desired_start)
     if (da == null && db == null) return (b.created_at ?? '').localeCompare(a.created_at ?? '')
     if (da == null) return 1
     if (db == null) return -1
     return da - db
+  }
+  const cityOf = (q: Request) => (q.employers?.city ? showName(q.employers.city, lookups.cities, lang) : q.city ? showName(q.city, lookups.cities, lang) : '')
+  const areaOf = (q: Request) => (q.employers?.district ?? '').trim()
+  const text = (a: string, b: string) => {
+    if (!a && !b) return 0
+    if (!a) return 1          // boş olanlar hep en altta
+    if (!b) return -1
+    return a.localeCompare(b, 'tr', { sensitivity: 'base' })
+  }
+  const ordered = (key: SortKey, dir: 1 | -1) => [...requests].sort((a, b) => {
+    let r = 0
+    if (key === 'left' || key === 'start') r = byUrgency(a, b)
+    else if (key === 'employer') r = text(a.employers?.full_name ?? '', b.employers?.full_name ?? '')
+    else if (key === 'location') r = text(cityOf(a), cityOf(b)) || text(areaOf(a), areaOf(b))
+    else if (key === 'order') r = text(showName(a.service, lookups.services, lang), showName(b.service, lookups.services, lang))
+    return r * dir || byUrgency(a, b)
   })
+  const sorted = ordered(sortBy.key, sortBy.dir)
+  const sortOn = (key: SortKey) => {
+    const selectedId = sorted[current]?.id
+    const dir = (sortBy.key === key ? -sortBy.dir : 1) as 1 | -1
+    setSortBy({ key, dir })
+    // seçili ilan seçili kalsın
+    setCurrent(Math.max(0, ordered(key, dir).findIndex(q => q.id === selectedId)))
+  }
+  const th = (k: SortKey, label: string, className = '') => {
+    const on = sortBy.key === k
+    const Icon = !on ? ChevronsUpDown : sortBy.dir === 1 ? ChevronUp : ChevronDown
+    return (
+      <th key={k} className={`text-left px-3 py-2 text-xs font-semibold ${className}`}>
+        <button type="button" onClick={() => sortOn(k)} className="inline-flex items-center gap-0.5 hover:underline">
+          {label} <Icon size={12} style={{ opacity: on ? 1 : 0.45 }} />
+        </button>
+      </th>
+    )
+  }
   const r = sorted[current]
 
   if (!r) return null
@@ -223,15 +262,18 @@ export default function ReportsPage() {
       <div className="bg-white rounded-2xl overflow-hidden w-full xl:w-[52%] flex-shrink-0" style={{ border: `1px solid ${C.border}` }}>
         <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
           <h2 className="text-lg font-bold" style={{ color: C.text }}>{tx(lang, 'İş İlanları', 'Job Offers')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({sorted.length})</span></h2>
-          <span className="text-xs" style={{ color: C.muted }}>· {tx(lang, 'en acil en üstte (istenen başlangıca kalan gün)', 'most urgent first (days left to wanted start)')}</span>
+          <span className="text-xs" style={{ color: C.muted }}>· {sortBy.key === 'left' || sortBy.key === 'start'
+            ? (sortBy.dir === 1 ? tx(lang, 'en acil en üstte (istenen başlangıca kalan gün)', 'most urgent first (days left to wanted start)') : tx(lang, 'en az acil en üstte', 'least urgent first'))
+            : tx(lang, 'sıralamak için sütun başlığına tıkla', 'click a column title to sort')}</span>
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr style={{ background: TINT.requests, color: '#0E7490' }}>
-              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Kalan', 'Left')}</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold hidden sm:table-cell">{tx(lang, 'Başlangıç', 'Start')}</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'İşveren', 'Employer')}</th>
-              <th className="text-left px-3 py-2 text-xs font-semibold">{tx(lang, 'Talep', 'Order')}</th>
+              {th('left', tx(lang, 'Kalan', 'Left'))}
+              {th('start', tx(lang, 'Başlangıç', 'Start'), 'hidden sm:table-cell')}
+              {th('employer', tx(lang, 'İşveren', 'Employer'))}
+              {th('location', tx(lang, 'Konum', 'Location'))}
+              {th('order', tx(lang, 'Talep', 'Order'))}
             </tr>
           </thead>
           <tbody>
@@ -251,7 +293,10 @@ export default function ReportsPage() {
                     <Link href={`/dashboard/employers/${q.employer_id}`} onClick={e => e.stopPropagation()} className="font-medium hover:underline" style={{ color: C.text }}>
                       {q.employers?.full_name ?? '—'}
                     </Link>
-                    <p className="text-[11px]" style={{ color: '#6B7280' }}>{[q.employers?.city ? showName(q.employers.city, lookups.cities, lang) : null, q.employers?.district].filter(Boolean).join(', ') || (q.city ? showName(q.city, lookups.cities, lang) : '')}</p>
+                  </td>
+                  <td className="px-3 py-2">
+                    <p className="text-xs font-semibold" style={{ color: C.text }}>{cityOf(q) || '—'}</p>
+                    {areaOf(q) && <p className="text-[11px]" style={{ color: '#6B7280' }}>{areaOf(q)}</p>}
                   </td>
                   <td className="px-3 py-2">
                     <p className="text-xs font-semibold" style={{ color: C.text }}>{showName(q.service, lookups.services, lang)}</p>
