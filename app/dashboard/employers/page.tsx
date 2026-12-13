@@ -66,7 +66,28 @@ export default function EmployersPage() {
   useEffect(() => { fetchEmployers() }, [fetchEmployers])
 
   const handleDelete = async (id: number) => {
+    const row = rows.find(r => r.id === id)
+    // Yerleşmeye taksit/ödeme kayıtları bağlı: para kayıtları yanlışlıkla gitmesin
+    if (row?.matches.length) {
+      await notify(tx(lang,
+        `Bu işverenin ${row.matches.length} yerleşme kaydı var (ödeme ve taksitler dahil). Silmeden önce işveren kartından yerleşmeleri kaldırın.`,
+        `This employer has ${row.matches.length} placement(s) with payments. Remove the placements on the employer card first.`))
+      router.push(`/dashboard/employers/${id}`)
+      return
+    }
+    // Talebi olan işveren silinmez: talepleri tek tek görüp silmek için işveren kartına gider
+    const reqCount = row?.requests.length ?? 0
+    if (reqCount) {
+      await notify(tx(lang,
+        `Bu işverenin ${reqCount} talebi var. Önce işveren kartında talepleri silin, sonra işvereni silebilirsiniz.`,
+        `This employer has ${reqCount} order(s). Delete them on the employer card first, then delete the employer.`))
+      router.push(`/dashboard/employers/${id}`)
+      return
+    }
     if (!await askConfirm(tx(lang, 'Bu işvereni silmek istediğinizden emin misiniz?', 'Delete this employer?'))) return
+
+    // Web sitesinden geldiyse talep tekrar "Yeni" olsun, gerekirse yeniden dönüştürülebilsin
+    await supabase.from('web_leads').update({ status: 'new' }).eq('employer_id', id)
     const { error } = await supabase.from('employers').delete().eq('id', id)
     if (error) notify(error.message)
     fetchEmployers()

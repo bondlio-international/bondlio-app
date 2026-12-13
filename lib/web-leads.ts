@@ -1,0 +1,92 @@
+// bondlio.com hızlı talep formu: tipler ve etiketler.
+// Web Talepleri sayfası ve yeni talep e-postası aynı adları kullansın diye tek yerde.
+
+export type Status = 'new' | 'contacted' | 'converted' | 'spam'
+
+export type Lead = {
+  id: number
+  created_at: string
+  who: 'baby' | 'child' | 'elderly' | 'cleaning'
+  arrangement: string | null
+  condition: string | null
+  frequency: string | null
+  timing: string | null
+  city: string
+  district: string | null
+  name: string
+  phone: string
+  message: string | null
+  main_tasks: string[] | null
+  extra_services: string[] | null
+  private_room: boolean | null
+  no_smoking: boolean | null
+  no_alcohol: boolean | null
+  no_tattoo: boolean | null
+  red_lines_other: string | null
+  nationality_pref: string[] | null
+  language_pref: string[] | null
+  home_type: string | null
+  home_rooms: string | null
+  page: string | null
+  status: Status
+  employer_id: number | null
+}
+
+export type Txt = { tr: string; en: string }
+
+// bondlio.com hızlı talep formundaki seçeneklerin karşılıkları
+export const WHO: Record<Lead['who'], Txt & { color: string }> = {
+  baby: { tr: 'Bebek (0–2 yaş)', en: 'Baby (0–2)', color: '#DB2777' },
+  child: { tr: 'Çocuk (3 yaş +)', en: 'Child (3+)', color: '#E8673A' },
+  elderly: { tr: 'Yaşlı yakını', en: 'Elderly relative', color: '#7C3AED' },
+  cleaning: { tr: 'Ev/Ofis temizliği', en: 'Home/office cleaning', color: '#0891B2' },
+}
+
+export const OPTION: Record<string, Txt> = {
+  live_in: { tr: 'Yatılı', en: 'Live-in' },
+  daytime: { tr: 'Gündüzlü', en: 'Live-out' },
+  undecided: { tr: 'Düzen belirsiz', en: 'Undecided' },
+  independent: { tr: 'Kendi işini görüyor', en: 'Independent' },
+  partial: { tr: 'Kısmen destek', en: 'Partial support' },
+  full: { tr: 'Tam bakım', en: 'Full care' },
+  weekly: { tr: 'Haftada 1', en: 'Once a week' },
+  few_days: { tr: 'Haftada birkaç gün', en: 'Few days a week' },
+  daily: { tr: 'Her gün', en: 'Daily' },
+  asap: { tr: 'Hemen', en: 'ASAP' },
+  within_month: { tr: '1 ay içinde', en: 'Within a month' },
+  one_three_months: { tr: '1–3 ay', en: '1–3 months' },
+  researching: { tr: 'Araştırıyor', en: 'Researching' },
+}
+
+// Asıl görevler → programdaki hizmet (lookups.services) + ek sorumluluk
+export const TASK: Record<string, Txt & { service: string; also?: string }> = {
+  newborn: { tr: 'Yeni Doğan Bakımı', en: 'Newborn Care', service: 'Yeni Doğan Bakımı' },
+  care: { tr: 'Çocuk Bakımı', en: 'Childcare', service: 'Çocuk Bakımı' },
+  care_house: { tr: 'Çocuk Bakımı + Ev Yardımcısı', en: 'Nanny & Housekeeper', service: 'Çocuk Bakımı + Ev Yardımcısı' },
+  care_english: { tr: 'Çocuk Bakımı + İngilizce Öğretimi', en: 'Childcare + Teaching English', service: 'Çocuk Bakımı', also: 'İngilizce Öğretimi' },
+  house_only: { tr: 'Ev Yardımcısı', en: 'Housekeeper', service: 'Ev Yardımcısı' },
+  elderly_care: { tr: 'Yaşlı Bakımı', en: 'Elderly Care', service: 'Yaşlı Bakımı' },
+  patient_care: { tr: 'Hasta Bakımı', en: 'Patient Care', service: 'Hasta Bakımı' },
+  elderly_care_house: { tr: 'Yaşlı Bakımı + Ev Yardımcısı', en: 'Elderly Care + Housekeeper', service: 'Yaşlı Bakımı', also: 'Ev Yardımcısı' },
+}
+
+export const STATUS: Record<Status, Txt & { color: string }> = {
+  new: { tr: 'Yeni', en: 'New', color: '#E8673A' },
+  contacted: { tr: 'Arandı', en: 'Contacted', color: '#2563EB' },
+  converted: { tr: 'İşveren oldu', en: 'Converted', color: '#16A34A' },
+  spam: { tr: 'Spam', en: 'Spam', color: '#9CA3AF' },
+}
+
+export const PROGRAM_HOME_TYPES = ['3+1', '4+1', '5+1']
+export const ANY = 'Fark etmez'
+
+export const waLink = (phone: string) => {
+  let d = phone.replace(/\D/g, '')
+  if (d.startsWith('0')) d = '90' + d.slice(1)
+  else if (d.length === 10) d = '90' + d
+  return `https://wa.me/${d}`
+}
+
+export const redLines = (l: Lead) =>
+  [l.no_smoking && 'Sigara içmesin', l.no_alcohol && 'Alkol kullanmasın', l.no_tattoo && 'Dövmesi olmasın', l.red_lines_other]
+    .filter(Boolean) as string[]

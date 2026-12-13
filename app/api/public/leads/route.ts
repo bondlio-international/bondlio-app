@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
+import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
+import { sendLeadEmail } from '@/lib/lead-email'
+import type { Lead } from '@/lib/web-leads'
 
 /**
  * bondlio.com hızlı talep formu buraya gönderir.
@@ -125,7 +128,7 @@ export async function POST(request: Request) {
   nationalities.add(ANY)
   const languages = list('languages')
 
-  const { error } = await db.from('web_leads').insert({
+  const { data: lead, error } = await db.from('web_leads').insert({
     who,
     arrangement: pick(body.arrangement, ARRANGEMENT),
     condition: pick(body.condition, CONDITION),
@@ -149,8 +152,11 @@ export async function POST(request: Request) {
     home_type: pick(body.home_type, HOME_TYPES),
     home_rooms: pick(body.home_rooms, HOME_ROOMS),
     ip_hash: ipHash,
-  })
-  if (error) return reply(origin, 500, { error: 'unavailable' })
+  }).select('*').single()
+  if (error || !lead) return reply(origin, 500, { error: 'unavailable' })
+
+  // Bilgi e-postası yanıt gönderildikten sonra gider; ziyaretçi beklemez, hata talebi etkilemez
+  after(() => sendLeadEmail(lead as Lead))
 
   return reply(origin, 201, { ok: true })
 }
