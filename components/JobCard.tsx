@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import Link from 'next/link'
+import { createPortal } from 'react-dom'
 import {
   Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
   Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
-  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare,
+  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, Search,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -121,7 +122,6 @@ export function JobCard({
     return () => cancelAnimationFrame(frame)
   }, [job.id])
   const [showSuggest, setShowSuggest] = useState(false)
-  const [addId, setAddId] = useState('')
   const [editingNote, setEditingNote] = useState<number | null>(null)
   const [noteText, setNoteText] = useState('')
   const [placing, setPlacing] = useState<number | null>(null)   // candidate id being placed
@@ -167,7 +167,7 @@ export function JobCard({
     const { error } = await supabase.from('request_candidates').insert({ request_id: job.id, candidate_id: candidateId, status })
     if (error) notify(error.message)
     else await advanceJob(JOB_STAGE_FOR[status])
-    setAddId(''); setBusy(false); onChanged()
+    setBusy(false); onChanged()
   }
 
   async function setStatus(row: FunnelRow, status: string) {
@@ -308,19 +308,10 @@ export function JobCard({
                 {tx(lang, 'Adaylar', 'Applicants')} ({funnel.length})
               </p>
               <span className="flex-1" />
-              <select value={addId} onChange={e => setAddId(e.target.value)} disabled={busy}
-                className="px-2 py-1 rounded-lg text-xs outline-none max-w-[220px]" style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}>
-                <option value="">{tx(lang, '+ Aday ekle…', '+ Add applicant…')}</option>
-                {[...candidates.values()].filter(c => !inFunnel.has(c.id)).sort((a, b) => a.full_name.localeCompare(b.full_name)).map(c => (
-                  <option key={c.id} value={c.id}>{c.blacklist ? '⚠ ' : ''}{c.full_name}{c.origin_country ? ` · ${showName(c.origin_country, lookups.countries, lang)}` : ''}</option>
-                ))}
-              </select>
-              {addId && (
-                <button onClick={() => addCandidate(Number(addId), 'Sunuldu')} disabled={busy}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.brand }}>
-                  <Plus size={12} /> {tx(lang, 'Ekle', 'Add')}
-                </button>
-              )}
+              <CandidatePicker
+                options={[...candidates.values()].filter(c => !inFunnel.has(c.id) && !placedIds.has(c.id) && c.availability !== 'Yerleşti')}
+                countryName={code => showName(code, lookups.countries, lang)} lang={lang} disabled={busy}
+                onPick={id => addCandidate(id, 'Sunuldu')} />
               <button onClick={() => setShowSuggest(s => !s)}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold"
                 style={showSuggest ? { background: '#8B5CF6', color: '#fff' } : { background: '#f3efff', color: '#7C3AED' }}>
@@ -619,8 +610,27 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [form, setForm] = useState<InstForm>(blank())
   const [busy, setBusy] = useState(false)
+  const [closing, setClosing] = useState(false)   // bu ödeme kalan borcu kapatır
   const set = (k: keyof InstForm, v: string | boolean) => setForm(f => ({ ...f, [k]: v }))
   const waived = placement.fee_waived_amount
+
+  async function undoWaive() {
+    if (busy || waived == null) return
+    if (!await askConfirm(tx(lang,
+      `Tahsilattan vazgeçme geri alınsın mı? ${fmtMoney(waived, feeCur)} yeniden alacak olarak görünür; sonra ödeme girebilir ya da borcu kapatabilirsiniz.`,
+      `Undo the waiver? ${fmtMoney(waived, feeCur)} becomes due again; you can then add payments or close the balance.`))) return
+    setBusy(true)
+    const { error } = await supabase.rpc('undo_placement_waiver', { p_match_id: placement.id })
+    setBusy(false)
+    if (error) return notify(error.message)
+    onChanged()
+  }
+
+  /** Müşteri farklı bir tutar / para birimiyle ödeyip borcu kapattıysa: alınan ödemeyi gir, kalanın tamamı kapanır. */
+  function startClose() {
+    setClosing(true); setEditing('new')
+    setForm({ ...blank(), amount: String(remaining), paid: true, paid_date: today() })
+  }
 
   async function waiveBalance() {
     if (busy || waived != null || remaining <= 0) return
@@ -643,7 +653,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
       due_date: i.due_date ?? '', paid: i.paid, paid_date: i.paid_date ?? '', account: i.account ?? '', note: i.note ?? '',
     })
   }
-  function startNew() { setEditing('new'); setForm(blank()) }
+  function startNew() { setClosing(false); setEditing('new'); setForm(blank()) }
 
   async function save() {
     const amount = Number(form.amount)
@@ -651,18 +661,25 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
     const sameCur = form.currency === feeCur
     const row = {
       amount, currency: form.currency,
-      fee_equiv: sameCur ? amount : (form.fee_equiv ? Number(form.fee_equiv) : null),
+      fee_equiv: closing ? remaining : sameCur ? amount : (form.fee_equiv ? Number(form.fee_equiv) : null),
       due_date: form.due_date || null,
       paid: form.paid, paid_date: form.paid ? (form.paid_date || today()) : null,
       account: form.account || null, note: form.note || null,
     }
+    if (closing && !form.paid) return notify(tx(lang, 'Borcu kapatan ödeme "Ödendi" olmalı.', 'The closing payment must be marked paid.'))
     setBusy(true)
+    const unpaid = installments.filter(i => !i.paid)
+    if (closing && unpaid.length) {
+      const del = await supabase.from('installments').delete().in('id', unpaid.map(i => i.id))
+      if (del.error) { setBusy(false); return notify(del.error.message) }
+    }
+    const paidCount = installments.length - (closing ? unpaid.length : 0)
     const { error } = editing === 'new'
-      ? await supabase.from('installments').insert({ ...row, match_id: placement.id, seq: installments.length + 1 })
+      ? await supabase.from('installments').insert({ ...row, match_id: placement.id, seq: paidCount + 1 })
       : await supabase.from('installments').update(row).eq('id', editing as number)
     setBusy(false)
     if (error) return notify(error.message)
-    setEditing(null); onChanged()
+    setEditing(null); setClosing(false); onChanged()
   }
 
   async function togglePaid(i: Installment) {
@@ -706,7 +723,13 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
       <select value={form.currency} onChange={e => set('currency', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
         {currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
       </select>
-      {form.currency !== feeCur && (
+      {closing && (
+        <span className="w-full text-[11px] font-semibold" style={{ color: C.green }}>
+          {tx(lang, `Müşterinin gerçekte ödediği tutarı ve para birimini girin. Kaydedince kalan ${fmtMoney(remaining, feeCur)} borç kapanır${installments.some(i => !i.paid) ? ', ödenmemiş taksitler silinir' : ''}.`,
+            `Enter what the client actually paid. Saving closes the remaining ${fmtMoney(remaining, feeCur)}${installments.some(i => !i.paid) ? ' and deletes unpaid instalments' : ''}.`)}
+        </span>
+      )}
+      {!closing && form.currency !== feeCur && (
         <Tip label={tx(lang, `Ücret para birimindeki karşılığı (${feeCur}) — kalan bununla hesaplanır`, `Equivalent in ${feeCur}`)}>
           <input type="number" value={form.fee_equiv} onChange={e => set('fee_equiv', e.target.value)}
             placeholder={`≈ ${feeCur}`} className="w-20 px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
@@ -730,7 +753,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
       <input value={form.note} onChange={e => set('note', e.target.value)} placeholder={tx(lang, 'Not', 'Note')}
         className="flex-1 min-w-[100px] px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
       <button onClick={save} disabled={busy} className="px-3 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.green }}>{tx(lang, 'Kaydet', 'Save')}</button>
-      <button onClick={() => setEditing(null)} title={tx(lang, 'Vazgeç', 'Cancel')}><X size={14} color={C.muted} /></button>
+      <button onClick={() => { setEditing(null); setClosing(false) }} title={tx(lang, 'Vazgeç', 'Cancel')}><X size={14} color={C.muted} /></button>
     </div>
   )
 
@@ -745,7 +768,12 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
           </button>
         </Tip>}
         {waived != null && (
-          <Pill color="#6D28D9">{tx(lang, 'Tahsilattan vazgeçildi', 'Collection waived')}: {fmtMoney(waived, feeCur)}</Pill>
+          <>
+            <Pill color="#6D28D9">{tx(lang, 'Tahsilattan vazgeçildi', 'Collection waived')}: {fmtMoney(waived, feeCur)}</Pill>
+            <button type="button" onClick={undoWaive} disabled={busy} className="rounded-md bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-900 disabled:opacity-50">
+              {tx(lang, 'Vazgeçmeyi geri al', 'Undo waiver')}
+            </button>
+          </>
         )}
         {fee > 0 && (
           <>
@@ -757,6 +785,13 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
           </>
         )}
         <span className="flex-1" />
+        {waived == null && fee > 0 && remaining > 0 && (
+          <Tip label={tx(lang, 'Müşteri farklı tutar / para birimiyle ödeyip borcu kapattıysa', 'Client paid a different amount or currency and the balance is settled')}>
+            <button type="button" onClick={startClose} disabled={busy} className="rounded-md px-2 py-0.5 text-xs font-semibold disabled:opacity-50" style={{ background: '#ecfdf5', color: C.green }}>
+              {tx(lang, 'Borcu kapat', 'Close balance')}
+            </button>
+          </Tip>
+        )}
         {waived == null && fee > 0 && remaining > 0 && (
           <button type="button" onClick={waiveBalance} disabled={busy} className="rounded-md bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-900 disabled:opacity-50">
             {tx(lang, 'Tahsilattan vazgeç', 'Waive balance')}
@@ -974,6 +1009,101 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+/* ====================================================================== */
+
+/** Harfleri sadeleştir: büyük/küçük, Türkçe ve aksanlı harfler fark etmesin. */
+const fold = (v: string) => v.toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+
+/** Yazdıkça arayan aday seçici: adın, ülkenin, telefonun ya da numaranın herhangi bir yerinde geçenleri getirir. */
+function CandidatePicker({ options, countryName, lang, disabled, onPick }: {
+  options: MatchCandidate[]; countryName: (code: string) => string; lang: string; disabled: boolean; onPick: (id: number) => void
+}) {
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [hi, setHi] = useState(0)
+  const box = useRef<HTMLDivElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  // Liste kartın dışına (sayfanın en üstüne) açılır; böylece alttaki talep kartının arkasında kalmaz
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const place = () => {
+      const r = box.current?.getBoundingClientRect()
+      if (!r) return
+      const width = Math.max(r.width, Math.min(320, window.innerWidth - 16))
+      const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8))
+      const up = window.innerHeight - r.bottom < 300 && r.top > window.innerHeight - r.bottom
+      setPos({ top: up ? r.top - 4 : r.bottom + 4, left, width, up })
+    }
+    place()
+    const close = (e: MouseEvent) => {
+      const t = e.target as Node
+      if (!box.current?.contains(t) && !menu.current?.contains(t)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open])
+  const list = useMemo(() => {
+    const words = fold(q).split(/\s+/).filter(Boolean)
+    const digits = q.replace(/\D/g, '')
+    return options
+      .map(c => ({ c, country: c.origin_country ? countryName(c.origin_country) : '' }))
+      .filter(({ c, country }) => {
+        if (!words.length) return true
+        const hay = fold(`${c.full_name} ${country} #${c.id}`)
+        if (words.every(w => hay.includes(w))) return true
+        return digits.length >= 3 && (c.phone ?? '').replace(/\D/g, '').includes(digits)
+      })
+      .sort((a, b) => {
+        const f = fold(q.trim())
+        const sa = f && fold(a.c.full_name).startsWith(f) ? 0 : 1
+        const sb = f && fold(b.c.full_name).startsWith(f) ? 0 : 1
+        return sa - sb || a.c.full_name.localeCompare(b.c.full_name, 'tr')
+      })
+      .slice(0, 30)
+  }, [q, options, countryName])
+  const pick = (id: number) => { onPick(id); setQ(''); setOpen(false); setHi(0) }
+  return (
+    <div ref={box} className="relative w-full sm:w-[260px]">
+      <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg" style={{ background: C.bg, border: `1px solid ${C.border}` }}>
+        <Search size={12} color={C.muted} />
+        <input value={q} disabled={disabled} placeholder={tx(lang, '+ Aday ekle: adını yaz…', '+ Add applicant: type a name…')}
+          onChange={e => { setQ(e.target.value); setOpen(true); setHi(0) }} onFocus={() => setOpen(true)}
+          onKeyDown={e => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setHi(h => Math.min(h + 1, list.length - 1)) }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(h => Math.max(h - 1, 0)) }
+            else if (e.key === 'Enter' && list[hi]) { e.preventDefault(); pick(list[hi].c.id) }
+            else if (e.key === 'Escape') setOpen(false)
+          }}
+          className="flex-1 min-w-0 bg-transparent text-xs outline-none" style={{ color: C.text }} />
+        {q && <button type="button" onClick={() => { setQ(''); setHi(0) }}><X size={12} color={C.muted} /></button>}
+      </div>
+      {open && pos && createPortal(
+        <div ref={menu} className="fixed z-[60] max-h-72 overflow-y-auto rounded-xl bg-white shadow-lg"
+          style={{ border: `1px solid ${C.border}`, left: pos.left, width: pos.width, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}>
+          {list.length === 0 ? (
+            <p className="px-3 py-2 text-xs" style={{ color: C.muted }}>{tx(lang, 'Eşleşen aday yok', 'No matching applicant')}</p>
+          ) : list.map(({ c, country }, k) => (
+            <button key={c.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(c.id)} onMouseEnter={() => setHi(k)}
+              className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? '#f3efff' : undefined, color: C.text }}>
+              {c.blacklist && <span title={tx(lang, 'Kara listede', 'Blacklisted')}>⚠</span>}
+              <span className="font-medium truncate">{c.full_name}</span>
+              <span className="ml-auto shrink-0" style={{ color: C.muted }}>{country}{country ? ' · ' : ''}#{c.id}</span>
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

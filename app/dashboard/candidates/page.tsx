@@ -18,7 +18,7 @@ import {
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
-  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound,
+  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound, Phone, MessageCircle,
 } from 'lucide-react'
 
 import { useLang } from '@/lib/LangContext'
@@ -109,8 +109,7 @@ export default function CandidatesPage() {
           {row.original.blacklist && <AlertCircle size={13} color="#EF4444" />}
           <div>
             <p className="text-sm font-medium" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
-            {row.original.phone && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.phone}</p>}
-            {row.original.whatsapp_phone && <p className="text-xs" style={{ color: '#9CA3AF' }}>WhatsApp · {row.original.whatsapp_phone}</p>}
+            <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} lang={lang} />
             {row.original.email && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
           </div>
         </div>
@@ -536,5 +535,29 @@ export default function CandidatesPage() {
         />
       )}
     </div>
+  )
+}
+
+/** Telefon ve WhatsApp: yazı yerine simge, tıklayınca arar ya da WhatsApp'ı açar. */
+function ContactLine({ phone, whatsapp, lang }: { phone: string | null; whatsapp: string | null; lang: string }) {
+  if (!phone && !whatsapp) return null
+  const digits = (v: string | null) => (v ?? '').replace(/\D/g, '').replace(/^00/, '')
+  const wa = digits(whatsapp) || digits(phone)
+  const sameNumber = !whatsapp || digits(whatsapp) === digits(phone)
+  const stop = (e: React.MouseEvent) => e.stopPropagation()
+  const link = 'inline-flex items-center gap-1 hover:underline'
+  return (
+    <p className="text-xs flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: '#9CA3AF' }}>
+      {phone && (
+        <a href={`tel:${phone}`} onClick={stop} className={link} title={lang === 'en' ? 'Call' : 'Ara'}>
+          <Phone size={12} color="#E8673A" /> {phone}
+        </a>
+      )}
+      {wa && (
+        <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={stop} className={link} title="WhatsApp">
+          <MessageCircle size={13} color="#16A34A" />{!sameNumber || !phone ? <> {whatsapp}</> : null}
+        </a>
+      )}
+    </p>
   )
 }
