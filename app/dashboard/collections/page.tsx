@@ -7,7 +7,8 @@ import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
-import { notify } from '@/components/Dialogs'
+import { askConfirm, notify } from '@/components/Dialogs'
+import { payCommission } from '@/components/CommissionPay'
 import { gcalSyncSoon } from '@/lib/gcal-client'
 import { C, TINT, tx, Tip, Pill, fmtDate, fmtMoney, daysUntil } from '@/components/ui'
 
@@ -91,9 +92,16 @@ export default function CollectionsPage() {
     if (error) return notify(error.message)
     load(); gcalSyncSoon()
   }
-  async function toggleAgentPaid(m: M, side: 'employer' | 'candidate') {
+  async function toggleAgentPaid(r: { m: M; side: 'employer' | 'candidate'; agent: string; agentId: number; share: number; cur: string }) {
+    const { m, side } = r
     const f = `${side}_agent_paid` as const
-    const { error } = await supabase.from('matches').update({ [f]: !m[f] }).eq('id', m.id)
+    if (!m[f]) {
+      const about = [m.employers?.full_name, m.candidates?.full_name].filter(Boolean).join(' → ')
+      if (await payCommission({ matchId: m.id, side, agentId: r.agentId, agentName: r.agent, amount: r.share, currency: r.cur, about })) load()
+      return
+    }
+    if (!await askConfirm(tx(lang, 'Ödeme işareti kaldırılsın mı? Giderlere yazılmış ödeme kaydı silinmez; gerekirse Giderler sayfasından silin.', 'Mark as unpaid? The expense already recorded is kept; delete it on the Expenses page if needed.'))) return
+    const { error } = await supabase.from('matches').update({ [f]: false }).eq('id', m.id)
     if (error) return notify(error.message)
     load()
   }
@@ -359,7 +367,7 @@ export default function CollectionsPage() {
                       <tr key={`${r.m.id}|${r.side}`} style={{ borderTop: '1px solid #f3f0eb' }}>
                         <td className="px-3 py-2">
                           <Tip label={r.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: aracıya ödendi', 'Click: paid to agent')}>
-                            <button onClick={() => toggleAgentPaid(r.m, r.side)}>{r.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color="#C2410C" />}</button>
+                            <button onClick={() => toggleAgentPaid(r)}>{r.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color="#C2410C" />}</button>
                           </Tip>
                         </td>
                         <td className="px-3 py-2 font-medium">{r.agent}</td>

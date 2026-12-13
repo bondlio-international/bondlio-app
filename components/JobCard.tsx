@@ -19,6 +19,7 @@ import {
   C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom, ReferringAgentBadge,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { payCommission } from '@/components/CommissionPay'
 
 type Lookups = ReturnType<typeof useLookups>['lookups']
 
@@ -984,9 +985,21 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                         <Pill color={paid ? '#15803D' : '#92400E'}>{paid ? tx(lang, 'Ödendi', 'Paid') : tx(lang, 'Ödenmedi', 'Unpaid')}</Pill>
                         <button type="button" className="ml-auto rounded-md border border-gray-200 px-2 py-1 font-medium hover:bg-gray-50"
                           onClick={async () => {
-                            if (paid || await askConfirm(tx(lang, 'Bu komisyonun ödemesi yapıldı mı?', 'Has this commission actually been paid?'))) {
-                              set(`${side}_agent_paid`, !paid)
+                            if (paid) {
+                              if (await askConfirm(tx(lang, 'Ödeme işareti kaldırılsın mı? Giderlere yazılmış ödeme kaydı silinmez; gerekirse Giderler sayfasından silin.', 'Mark as unpaid? The expense already recorded is kept; delete it on the Expenses page if needed.'))) set(`${side}_agent_paid`, false)
+                              return
                             }
+                            // Ödeme hemen Giderler'e yazılır; bunun için yerleşme ve aracı kaydedilmiş olmalı
+                            if (!placement || String(placement[`${side}_agent_id`] ?? '') !== agentId) {
+                              notify(tx(lang, 'Önce yerleşmeyi bu aracıyla kaydedin, sonra ödemeyi girin.', 'Save the placement with this agent first, then record the payment.'))
+                              return
+                            }
+                            const ok = await payCommission({
+                              matchId: placement.id, side, agentId: Number(agentId),
+                              agentName: agents.find(a => a.id === Number(agentId))?.full_name ?? `#${agentId}`,
+                              amount: commission, currency: feeCurrency, about: candidate?.full_name,
+                            })
+                            if (ok) set(`${side}_agent_paid`, true)
                           }}>
                           {paid ? tx(lang, 'Ödeme işaretini kaldır', 'Mark as unpaid') : tx(lang, 'Ödendi olarak işaretle', 'Mark as paid')}
                         </button>

@@ -13,7 +13,8 @@ import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { showName } from '@/lib/i18n'
 import { AgentModal, type Agent } from '@/components/AgentForm'
-import { notify } from '@/components/Dialogs'
+import { askConfirm, notify } from '@/components/Dialogs'
+import { payCommission } from '@/components/CommissionPay'
 import { C, TINT, tx, Card, Pill, StageProgress, Tip, BlacklistMark, fmtDate, fmtMoney, REQ_LOST, isOpenRequest } from '@/components/ui'
 
 type Side = 'employer' | 'candidate'
@@ -102,9 +103,15 @@ export default function AgentCardPage() {
     placements: placements.filter(p => p[`${side}_agent_id`] === aid).length,
   })
 
-  async function togglePaid(p: Placement, side: Side) {
+  async function togglePaid(p: Placement, side: Side, share: number, cur: string) {
     const f = `${side}_agent_paid` as const
-    const { error } = await supabase.from('matches').update({ [f]: !p[f] }).eq('id', p.id)
+    if (!p[f]) {
+      const about = [p.employers?.full_name, p.candidates?.full_name].filter(Boolean).join(' → ')
+      if (agent && await payCommission({ matchId: p.id, side, agentId: aid, agentName: agent.full_name, amount: share, currency: cur, about })) load()
+      return
+    }
+    if (!await askConfirm(tx(lang, 'Ödeme işareti kaldırılsın mı? Giderlere yazılmış ödeme kaydı silinmez; gerekirse Giderler sayfasından silin.', 'Mark as unpaid? The expense already recorded is kept; delete it on the Expenses page if needed.'))) return
+    const { error } = await supabase.from('matches').update({ [f]: false }).eq('id', p.id)
     if (error) return notify(error.message)
     load()
   }
@@ -260,7 +267,7 @@ export default function AgentCardPage() {
                         <span className="text-sm font-bold min-w-[90px] text-right" style={{ color: c.paid ? C.green : '#C2410C' }}>{fmtMoney(c.share, c.cur)}</span>
                       </Tip>
                       <Tip label={c.paid ? tx(lang, 'Aracıya ödendi — tıkla: geri al', 'Paid to agent — click to undo') : tx(lang, 'Tıkla: aracıya ödendi', 'Click: paid to agent')}>
-                        <button onClick={() => togglePaid(c.p, c.side)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold"
+                        <button onClick={() => togglePaid(c.p, c.side, c.share, c.cur)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold"
                           style={{ background: c.paid ? '#ecfdf5' : '#fff7ed', color: c.paid ? C.green : '#C2410C' }}>
                           {c.paid ? <CheckCircle2 size={13} /> : <Circle size={13} />} {c.paid ? tx(lang, 'Ödendi', 'Paid') : tx(lang, 'Ödenmedi', 'Unpaid')}
                         </button>

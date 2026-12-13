@@ -25,6 +25,7 @@ import {
 import { LangProvider } from '@/lib/LangContext'
 import { LookupsProvider } from '@/lib/useLookups'
 import { DialogHost } from '@/components/Dialogs'
+import { CommissionPayHost } from '@/components/CommissionPay'
 import { useLang } from '@/lib/LangContext'
 
 
@@ -240,6 +241,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Content */}
         <DialogHost lang={lang} />
+        <CommissionPayHost lang={lang} />
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4">
           {children}
         </main>
