@@ -76,13 +76,14 @@ const OPTION: Record<string, Txt> = {
 
 // Asıl görevler → programdaki hizmet (lookups.services) + ek sorumluluk
 const TASK: Record<string, Txt & { service: string; also?: string }> = {
-  care: { tr: 'Bakım', en: 'Care', service: 'Çocuk Bakımı' },
-  care_house: { tr: 'Bakım + Ev işleri', en: 'Care + housework', service: 'Çocuk Bakımı + Ev Yardımcısı' },
-  care_english: { tr: 'Bakım + Temel İngilizce', en: 'Care + basic English', service: 'Çocuk Bakımı', also: 'İngilizce Öğretimi' },
-  house_only: { tr: 'Sadece ev işleri', en: 'Housework only', service: 'Ev Yardımcısı' },
-  elderly_care: { tr: 'Yaşlı bakımı', en: 'Elderly care', service: 'Yaşlı Bakımı' },
-  patient_care: { tr: 'Hasta bakımı', en: 'Patient care', service: 'Hasta Bakımı' },
-  elderly_care_house: { tr: 'Yaşlı bakımı + Ev işleri', en: 'Elderly care + housework', service: 'Yaşlı Bakımı', also: 'Ev Yardımcısı' },
+  newborn: { tr: 'Yeni Doğan Bakımı', en: 'Newborn Care', service: 'Yeni Doğan Bakımı' },
+  care: { tr: 'Çocuk Bakımı', en: 'Childcare', service: 'Çocuk Bakımı' },
+  care_house: { tr: 'Çocuk Bakımı + Ev Yardımcısı', en: 'Nanny & Housekeeper', service: 'Çocuk Bakımı + Ev Yardımcısı' },
+  care_english: { tr: 'Çocuk Bakımı + İngilizce Öğretimi', en: 'Childcare + Teaching English', service: 'Çocuk Bakımı', also: 'İngilizce Öğretimi' },
+  house_only: { tr: 'Ev Yardımcısı', en: 'Housekeeper', service: 'Ev Yardımcısı' },
+  elderly_care: { tr: 'Yaşlı Bakımı', en: 'Elderly Care', service: 'Yaşlı Bakımı' },
+  patient_care: { tr: 'Hasta Bakımı', en: 'Patient Care', service: 'Hasta Bakımı' },
+  elderly_care_house: { tr: 'Yaşlı Bakımı + Ev Yardımcısı', en: 'Elderly Care + Housekeeper', service: 'Yaşlı Bakımı', also: 'Ev Yardımcısı' },
 }
 
 const STATUS: Record<Status, Txt & { color: string }> = {

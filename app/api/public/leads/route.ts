@@ -21,7 +21,7 @@ const HOME_TYPES = ['Apartman', 'Villa', 'Ofis']
 const HOME_ROOMS = ['1+1', '2+1', '3+1', '4+1', '5+1', '6+1 ve üzeri']
 const ANY = 'Fark etmez'
 const MAIN_TASKS: Record<string, string[]> = {
-  baby: ['care', 'care_house', 'care_english', 'house_only'],
+  baby: ['newborn', 'care', 'care_house', 'house_only'],
   child: ['care', 'care_house', 'care_english', 'house_only'],
   elderly: ['elderly_care', 'patient_care', 'elderly_care_house', 'house_only'],
   cleaning: [],
