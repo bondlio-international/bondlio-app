@@ -66,17 +66,20 @@ export default function EmployersPage() {
   useEffect(() => { fetchEmployers() }, [fetchEmployers])
 
   const handleDelete = async (id: number) => {
-    const row = rows.find(r => r.id === id)
+    // Sayılar o anki veritabanından: başka sekmede talep silindiyse eski liste yanıltmasın
+    const [{ count: matchCount }, { count: reqCount }] = await Promise.all([
+      supabase.from('matches').select('id', { count: 'exact', head: true }).eq('employer_id', id),
+      supabase.from('requests').select('id', { count: 'exact', head: true }).eq('employer_id', id),
+    ])
     // Yerleşmeye taksit/ödeme kayıtları bağlı: para kayıtları yanlışlıkla gitmesin
-    if (row?.matches.length) {
+    if (matchCount) {
       await notify(tx(lang,
-        `Bu işverenin ${row.matches.length} yerleşme kaydı var (ödeme ve taksitler dahil). Silmeden önce işveren kartından yerleşmeleri kaldırın.`,
-        `This employer has ${row.matches.length} placement(s) with payments. Remove the placements on the employer card first.`))
+        `Bu işverenin ${matchCount} yerleşme kaydı var (ödeme ve taksitler dahil). Silmeden önce işveren kartından yerleşmeleri kaldırın.`,
+        `This employer has ${matchCount} placement(s) with payments. Remove the placements on the employer card first.`))
       router.push(`/dashboard/employers/${id}`)
       return
     }
     // Talebi olan işveren silinmez: talepleri tek tek görüp silmek için işveren kartına gider
-    const reqCount = row?.requests.length ?? 0
     if (reqCount) {
       await notify(tx(lang,
         `Bu işverenin ${reqCount} talebi var. Önce işveren kartında talepleri silin, sonra işvereni silebilirsiniz.`,
@@ -86,10 +89,17 @@ export default function EmployersPage() {
     }
     if (!await askConfirm(tx(lang, 'Bu işvereni silmek istediğinizden emin misiniz?', 'Delete this employer?'))) return
 
-    // Web sitesinden geldiyse talep tekrar "Yeni" olsun, gerekirse yeniden dönüştürülebilsin
-    await supabase.from('web_leads').update({ status: 'new' }).eq('employer_id', id)
-    const { error } = await supabase.from('employers').delete().eq('id', id)
-    if (error) notify(error.message)
+    // Web sitesinden gelen talepler (silinince bağlantıları kendiliğinden boşalır)
+    const { data: leads } = await supabase.from('web_leads').select('id').eq('employer_id', id)
+    const { data: deleted, error } = await supabase.from('employers').delete().eq('id', id).select('id')
+    if (error) {
+      await notify(tx(lang, `İşveren silinemedi: ${error.message}`, `Could not delete the employer: ${error.message}`))
+    } else if (!deleted?.length) {
+      await notify(tx(lang, 'İşveren silinemedi. Silme yetkiniz olmayabilir.', 'The employer was not deleted. You may not have permission.'))
+    } else if (leads?.length) {
+      // Web Talepleri'nde tekrar "Yeni" olsun, gerekirse yeniden dönüştürülebilsin
+      await supabase.from('web_leads').update({ status: 'new' }).in('id', leads.map(l => l.id))
+    }
     fetchEmployers()
   }
 

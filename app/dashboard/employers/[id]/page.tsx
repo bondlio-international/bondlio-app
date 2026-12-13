@@ -5,8 +5,9 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
-  UserCheck, Wallet, StickyNote, Plus, Handshake,
+  UserCheck, Wallet, StickyNote, Plus, Handshake, Trash2,
 } from 'lucide-react'
+import { askConfirm, notify } from '@/components/Dialogs'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
@@ -25,7 +26,7 @@ export default function EmployerCardPage() {
   const router = useRouter()
   const supabase = createClient()
   const { lookups, legalColor } = useLookups()
-  const { lang, canSeeMoney } = useLang()
+  const { lang, canSeeMoney, isAdmin } = useLang()
 
   const [emp, setEmp] = useState<Employer | null>(null)
   const [jobs, setJobs] = useState<JobRow[]>([])
@@ -73,6 +74,24 @@ export default function EmployerCardPage() {
   useEffect(() => { load() }, [load])
   // Değişiklikten sonra: yeniden yükle + Google takvimini güncelle (arka planda)
   const changed = () => { load(); gcalSyncSoon() }
+
+  // Sadece talebi ve yerleşmesi kalmamış işveren silinir (buton da ancak o zaman görünür)
+  const deleteEmployer = async () => {
+    if (!emp) return
+    if (!await askConfirm(tx(lang, `${emp.full_name} silinsin mi? Bu geri alınamaz.`, `Delete ${emp.full_name}? This cannot be undone.`))) return
+    const { data: leads } = await supabase.from('web_leads').select('id').eq('employer_id', emp.id)
+    const { data: deleted, error } = await supabase.from('employers').delete().eq('id', emp.id).select('id')
+    if (error || !deleted?.length) {
+      await notify(error
+        ? tx(lang, `İşveren silinemedi: ${error.message}`, `Could not delete the employer: ${error.message}`)
+        : tx(lang, 'İşveren silinemedi. Silme yetkiniz olmayabilir.', 'The employer was not deleted. You may not have permission.'))
+      load()
+      return
+    }
+    // Web sitesinden geldiyse Web Talepleri'nde tekrar "Yeni" olsun
+    if (leads?.length) await supabase.from('web_leads').update({ status: 'new' }).in('id', leads.map(l => l.id))
+    router.push('/dashboard/employers')
+  }
 
   // En yeni talep üstte; numara açılış sırasına göre (Talep 1, Talep 2 …)
   const ordered = useMemo(() => jobs.map((j, i) => ({ j, n: i + 1 })).reverse(), [jobs])
@@ -149,6 +168,13 @@ export default function EmployerCardPage() {
             style={{ border: `1px solid ${C.border}`, color: C.text }}>
             <Pencil size={13} /> {tx(lang, 'Düzenle', 'Edit')}
           </button>
+          {isAdmin && jobs.length === 0 && placements.length === 0 && (
+            <button onClick={deleteEmployer}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium bg-white hover:opacity-90"
+              style={{ border: `1px solid ${C.border}`, color: C.red }}>
+              <Trash2 size={13} /> {tx(lang, 'Sil', 'Delete')}
+            </button>
+          )}
         </div>
 
         {/* Özet rozetler + para */}
