@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import Link from 'next/link'
-import { Landmark, Banknote, UserRound, HelpCircle, ArrowRightLeft, Plus, Trash2, X, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { Landmark, Banknote, UserRound, HelpCircle, ArrowRightLeft, Plus, Trash2, X, ArrowDownLeft, ArrowUpRight, ListOrdered, Coins, Info } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
 import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { CashCount } from '@/components/CashCount'
 import { C, tx, Tip, Card, Empty, fmtDate, fmtMoney } from '@/components/ui'
 
 type Kind = 'bank' | 'cash' | 'personal' | 'none'
@@ -56,6 +57,7 @@ export default function CashPage() {
   const [loading, setLoading] = useState(true)
   const [target, setTarget] = useState('TRY')
   const [accFilter, setAccFilter] = useState('')
+  const [view, setView] = useState<'moves' | 'count' | 'info'>('moves')   // seçili hesabın sekmesi
   const [period, setPeriodState] = useState<Period>(() =>
     (typeof localStorage !== 'undefined' && (localStorage.getItem(PERIOD_KEY) as Period)) || 'all')
   const setPeriod = (p: Period) => { setPeriodState(p); localStorage.setItem(PERIOD_KEY, p) }
@@ -258,7 +260,7 @@ export default function CashPage() {
                 if (acc === NONE && !bals.length) return null
                 const active = acc === sel
                 return (
-                  <button key={acc} onClick={() => setAccFilter(acc)}
+                  <button key={acc} onClick={() => { setAccFilter(acc); if (view === 'count' && kindOf(acc) !== 'cash') setView('moves') }}
                     className="w-full flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-left transition-colors"
                     style={active ? { background: meta.tint, outline: `2px solid ${meta.color}33` } : undefined}>
                     <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: meta.tint }}><Icon size={15} color={meta.color} /></span>
@@ -278,13 +280,36 @@ export default function CashPage() {
           <div className="space-y-3 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-base font-bold flex-1" style={{ color: C.text }}>{accLabel(sel)}</p>
-              <div className="inline-flex rounded-lg p-0.5 bg-white" style={{ border: `1px solid ${C.border}` }}>
+              {view === 'moves' && <div className="inline-flex rounded-lg p-0.5 bg-white" style={{ border: `1px solid ${C.border}` }}>
                 {periods.map(p => (
                   <button key={p.key} onClick={() => setPeriod(p.key)} className="px-2.5 py-1 rounded-md text-xs font-semibold"
                     style={period === p.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>{p.label}</button>
                 ))}
-              </div>
+              </div>}
             </div>
+
+            {sel !== NONE && (
+              <div className="flex flex-wrap gap-1 bg-white rounded-2xl p-1.5" style={{ border: `1px solid ${C.border}` }}>
+                {([
+                  ['moves', tx(lang, 'Hareketler', 'Movements'), ListOrdered],
+                  ['count', tx(lang, 'Kasa sayımı', 'Cash count'), Coins],
+                  ['info', tx(lang, 'Hesap bilgileri', 'Details'), Info],
+                ] as const).filter(([k]) => k !== 'count' || kindOf(sel) === 'cash').map(([k, label, Icon]) => (
+                  <button key={k} type="button" onClick={() => setView(k)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium"
+                    style={view === k ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+                    <Icon size={14} /> {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {sel !== NONE && view === 'count' && kindOf(sel) === 'cash' ? (
+              <CashCount key={sel} account={sel} accountLabel={accLabel(sel)} lang={lang} isAdmin={isAdmin}
+                systemBalance={cur => balances.get(sel)?.get(cur)?.balance ?? 0} />
+            ) : sel !== NONE && view === 'info' ? (
+              <AccountInfo name={sel} label={accLabel(sel)} kind={kindOf(sel)} nameEn={lookups.accounts.find(a => a.name === sel)?.name_en ?? null}
+                bals={[...(balances.get(sel) ?? new Map<string, Bal>()).entries()]} moves={moves.filter(m => m.account === sel)} lang={lang} isAdmin={isAdmin} />
+            ) : (<>
 
             {owedRows.map(([cur, x]) => (
               <div key={cur} className="flex flex-wrap items-center gap-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: '#fee2e2', color: '#991B1B' }}>
@@ -315,6 +340,7 @@ export default function CashPage() {
                 </Card>
               ))}
             </div>
+            </>)}
           </div>
         </div>
         <p className="text-[11px]" style={{ color: C.muted }}>
@@ -416,6 +442,57 @@ function MoveRow({ m, lang, isAdmin, onDelete }: { m: Move; lang: string; isAdmi
           <Trash2 size={13} color={C.red} />
         </button>
       )}
+    </div>
+  )
+}
+
+/** Hesap bilgileri: türü, adları, para birimi bazında giren / çıkan / bakiye, hareket sayısı ve son hareket. */
+function AccountInfo({ name, label, kind, nameEn, bals, moves, lang, isAdmin }: {
+  name: string; label: string; kind: Kind; nameEn: string | null; bals: [string, Bal][]; moves: Move[]; lang: string; isAdmin: boolean
+}) {
+  const meta = KIND_META[kind]
+  const Icon = meta.icon
+  const dated = moves.map(m => m.date).filter(Boolean).sort() as string[]
+  const row = 'flex justify-between gap-3 py-1.5 text-sm'
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+      <Card title={tx(lang, 'Hesap', 'Account')} icon={<Icon size={15} color={meta.color} />} tint={meta.tint}>
+        <div className="px-4 py-2 divide-y" style={{ borderColor: C.border }}>
+          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Ad', 'Name')}</span><b style={{ color: C.text }}>{name}</b></p>
+          {nameEn && nameEn !== name && <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'İngilizce ad', 'English name')}</span><b style={{ color: C.text }}>{nameEn}</b></p>}
+          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Türü', 'Type')}</span><b style={{ color: meta.color }}>{tx(lang, meta.tr, meta.en)}</b></p>
+          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Hareket sayısı', 'Movements')}</span><b style={{ color: C.text }}>{moves.length}</b></p>
+          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'İlk hareket', 'First movement')}</span><b style={{ color: C.text }}>{fmtDate(dated[0]) || '—'}</b></p>
+          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Son hareket', 'Last movement')}</span><b style={{ color: C.text }}>{fmtDate(dated[dated.length - 1]) || '—'}</b></p>
+        </div>
+        {isAdmin && (
+          <p className="px-4 pb-3 text-[11px]" style={{ color: C.muted }}>
+            {tx(lang, 'Adı ve türü ', 'Name and type can be changed in ')}<Link href="/dashboard/admin" className="font-semibold hover:underline" style={{ color: C.brand }}>Admin → {tx(lang, 'Hesaplar', 'Accounts')}</Link>{tx(lang, ' bölümünden değiştirilir.', '.')}
+          </p>
+        )}
+      </Card>
+      <Card title={tx(lang, 'Para birimine göre (tüm zamanlar)', 'By currency (all time)')} icon={<Banknote size={15} color={C.green} />}>
+        {!bals.length ? <Empty>{tx(lang, 'Henüz hareket yok.', 'No movements yet.')}</Empty> : (
+          <table className="w-full text-sm">
+            <thead><tr className="text-xs" style={{ background: '#faf7f2', color: C.muted }}>
+              <th className="text-left px-3 py-1.5 font-semibold">{tx(lang, 'Para b.', 'Cur.')}</th>
+              <th className="text-right px-3 py-1.5 font-semibold">{tx(lang, 'Giren', 'In')}</th>
+              <th className="text-right px-3 py-1.5 font-semibold">{tx(lang, 'Çıkan', 'Out')}</th>
+              <th className="text-right px-3 py-1.5 font-semibold">{tx(lang, 'Bakiye', 'Balance')}</th>
+            </tr></thead>
+            <tbody>
+              {bals.map(([cur, b]) => (
+                <tr key={cur} style={{ borderTop: `1px solid ${C.border}` }}>
+                  <td className="px-3 py-1.5 font-semibold" style={{ color: C.text }}>{cur}</td>
+                  <td className="px-3 py-1.5 text-right whitespace-nowrap" style={{ color: C.green }}>{fmtMoney(b.in + b.tin, cur)}</td>
+                  <td className="px-3 py-1.5 text-right whitespace-nowrap" style={{ color: C.red }}>{fmtMoney(b.out + b.tout, cur)}</td>
+                  <td className="px-3 py-1.5 text-right whitespace-nowrap font-bold" style={{ color: b.balance < 0 ? C.red : C.text }}>{fmtMoney(b.balance, cur)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
     </div>
   )
 }

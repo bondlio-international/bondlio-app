@@ -6,7 +6,9 @@ import { AlertTriangle, CheckCircle2, Circle, Wallet, Building2, CalendarRange, 
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
-import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
+import { fetchRates, findRate, type ExchangeRate } from '@/lib/rates'
+import { rangeOf, inRange, type PeriodKind } from '@/lib/period'
+import { PeriodPicker } from '@/components/PeriodPicker'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { payCommission } from '@/components/CommissionPay'
 import { gcalSyncSoon } from '@/lib/gcal-client'
@@ -35,8 +37,11 @@ export default function CollectionsPage() {
   const [rates, setRates] = useState<ExchangeRate[]>([])
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('employer')
-  const [cur, setCur] = useState('')            // filtre: '' = tümü
-  const [target, setTarget] = useState('TRY')   // tek para biriminde göster
+  const [bulletin, setBulletin] = useState<{ date: string; rates: { currency: string; rate: number }[] } | null>(null)
+  const [target, setTarget] = useState('TRY')   // toplamlar bu para biriminde (kurla çevrilir)
+  const [kind, setKind] = useState<PeriodKind>('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [instFilter, setInstFilter] = useState<InstFilter>('late')
 
@@ -56,6 +61,24 @@ export default function CollectionsPage() {
   }, [])
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
+  useEffect(() => {
+    let alive = true
+    fetch('/api/tcmb').then(r => (r.ok ? r.json() : null)).then(b => { if (alive) setBulletin(b) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+
+  // Dönem: yerleşmenin başlangıç tarihine göre (Aylık sekmesi: vade / ödeme tarihine göre)
+  const range = rangeOf(kind, from, to)
+  const rFrom = range.from, rTo = range.to
+  const inR = useCallback((d: string | null | undefined) => inRange({ from: rFrom, to: rTo }, d), [rFrom, rTo])
+
+  // Kur: 1 birim = kaç TRY (önce TCMB, yoksa Admin → Kurlar) — Genel Bakış ile aynı
+  const tryRate = useCallback((c: string): number | null => {
+    if (c === 'TRY') return 1
+    return bulletin?.rates.find(r => r.currency === c)?.rate ?? findRate(rates, c, 'TRY')
+  }, [bulletin, rates])
+  const currencyChoices = ['TRY', ...lookups.currencies.map(c => c.code ?? ''), ...(bulletin?.rates.map(r => r.currency) ?? [])]
+    .filter((c, i, all) => c && all.indexOf(c) === i && tryRate(c) != null)
 
   const byMatch = useMemo(() => new Map(matches.map(m => [m.id, m])), [matches])
   const feeCurOf = (m?: M) => m?.fee_currency ?? 'USD'
@@ -69,7 +92,7 @@ export default function CollectionsPage() {
     const thisMonth = mi.filter(i => !i.paid && month(i.due_date) === new Date().toISOString().slice(0, 7)).reduce((s, i) => s + eq(i), 0)
     return { m, cur: feeCurOf(m), fee: Number(m.bondlio_fee), paid, remaining: Number(m.bondlio_fee) - paid, late, thisMonth }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }).filter(b => !cur || b.cur === cur), [matches, inst, cur])
+  }).filter(b => inR(b.m.start_date)), [matches, inst, inR])
 
   const totals = useMemo(() => {
     const by = new Map<string, { fee: number; paid: number; remaining: number; late: number; thisMonth: number }>()
@@ -81,11 +104,18 @@ export default function CollectionsPage() {
     return [...by.entries()].sort((a, b) => a[0].localeCompare(b[0]))
   }, [balances])
 
+  // Tüm para birimlerinin toplamı, seçilen para biriminde
   const equiv = useMemo(() => {
-    const pick = (k: 'fee' | 'paid' | 'remaining' | 'late') => convertTotals(totals.map(([c, g]) => [c, g[k]] as [string, number]), target, rates)
-    const fee = pick('fee'), paid = pick('paid'), remaining = pick('remaining'), late = pick('late')
-    return { fee: fee.total, paid: paid.total, remaining: remaining.total, late: late.total, missing: [...new Set([...fee.missing, ...remaining.missing])] }
-  }, [totals, target, rates])
+    const missing = new Set<string>()
+    const conv = (v: number, c: string) => {
+      if (!v) return 0
+      const a = tryRate(c), b = tryRate(target)
+      if (a == null || b == null) { missing.add(a == null ? c : target); return 0 }
+      return v * a / b
+    }
+    const sum = (k: 'fee' | 'paid' | 'remaining' | 'late' | 'thisMonth') => totals.reduce((s, [c, g]) => s + conv(g[k], c), 0)
+    return { fee: sum('fee'), paid: sum('paid'), remaining: sum('remaining'), late: sum('late'), thisMonth: sum('thisMonth'), missing: [...missing] }
+  }, [totals, target, tryRate])
 
   async function togglePaid(i: I) {
     const { error } = await supabase.from('installments').update({ paid: !i.paid, paid_date: !i.paid ? new Date().toISOString().slice(0, 10) : null }).eq('id', i.id)
@@ -127,7 +157,7 @@ export default function CollectionsPage() {
 
   const instRows = useMemo(() => inst.filter(i => {
     const m = byMatch.get(i.match_id)
-    if (cur && feeCurOf(m) !== cur) return false
+    if (!m || !inR(m.start_date)) return false
     const d = daysUntil(i.due_date)
     switch (instFilter) {
       case 'late': return !i.paid && d != null && d < 0
@@ -136,18 +166,19 @@ export default function CollectionsPage() {
       case 'paid': return i.paid
       default: return true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }).sort((a, b) => (instFilter === 'paid' ? (b.paid_date ?? '').localeCompare(a.paid_date ?? '') : (a.due_date ?? '9').localeCompare(b.due_date ?? '9'))), [inst, instFilter, cur, byMatch])
+     
+  }).sort((a, b) => (instFilter === 'paid' ? (b.paid_date ?? '').localeCompare(a.paid_date ?? '') : (a.due_date ?? '9').localeCompare(b.due_date ?? '9'))), [inst, instFilter, inR, byMatch])
 
   const monthly = useMemo(() => {
     const g = new Map<string, { m: string; cur: string; due: number; collected: number }>()
     for (const i of inst) {
       const c = feeCurOf(byMatch.get(i.match_id))
-      if (cur && c !== cur) continue
       const kDue = `${month(i.due_date)}|${c}`
-      const a = g.get(kDue) ?? { m: month(i.due_date), cur: c, due: 0, collected: 0 }
-      a.due += eq(i); g.set(kDue, a)
-      if (i.paid) {
+      if (inR(i.due_date)) {
+        const a = g.get(kDue) ?? { m: month(i.due_date), cur: c, due: 0, collected: 0 }
+        a.due += eq(i); g.set(kDue, a)
+      }
+      if (i.paid && inR(i.paid_date ?? i.due_date)) {
         const kPaid = `${month(i.paid_date ?? i.due_date)}|${c}`
         const b = g.get(kPaid) ?? { m: month(i.paid_date ?? i.due_date), cur: c, due: 0, collected: 0 }
         b.collected += eq(i); g.set(kPaid, b)
@@ -155,7 +186,7 @@ export default function CollectionsPage() {
     }
     return [...g.values()].sort((a, b) => b.m.localeCompare(a.m) || a.cur.localeCompare(b.cur))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inst, cur, byMatch])
+  }, [inst, inR, byMatch])
 
   const agentRows = useMemo(() => matches.flatMap(m => (['employer', 'candidate'] as const).map(side => {
     const id = m[`${side}_agent_id`]; const rate = Number(m[`${side}_agent_rate`] ?? 0)
@@ -163,10 +194,10 @@ export default function CollectionsPage() {
     if (m.fee_waived_amount != null && !paid) return null
     const commissionBase = Number(m.bondlio_fee ?? 0) + Number(m.fee_waived_amount ?? 0)
     if (!id || !rate || !commissionBase) return null
-    if (cur && feeCurOf(m) !== cur) return null
+    if (!inR(m.start_date)) return null
     return { m, side, agent: agents.get(id) ?? `#${id}`, agentId: id, rate, share: Math.round(commissionBase * rate) / 100, cur: feeCurOf(m), paid }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  })).filter(Boolean) as { m: M; side: 'employer' | 'candidate'; agent: string; agentId: number; rate: number; share: number; cur: string; paid: boolean }[], [matches, agents, cur])
+     
+  })).filter(Boolean) as { m: M; side: 'employer' | 'candidate'; agent: string; agentId: number; rate: number; share: number; cur: string; paid: boolean }[], [matches, agents, inR])
 
   const agentTotals = useMemo(() => {
     const g = new Map<string, { agent: string; cur: string; owed: number; paid: number }>()
@@ -191,54 +222,42 @@ export default function CollectionsPage() {
       {/* başlık + filtreler */}
       <div className="bg-white rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3" style={{ border: `1px solid ${C.border}` }}>
         <h2 className="text-lg font-bold" style={{ color: C.text }}>{tx(lang, 'Tahsilat', 'Collections')}</h2>
+        <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
         <span className="flex-1" />
-        <select value={cur} onChange={e => setCur(e.target.value)} className="px-3 py-2 rounded-lg text-sm outline-none" style={selectSt}>
-          <option value="">{tx(lang, 'Tüm para birimleri', 'All currencies')}</option>
-          {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
-        </select>
+        <Tip label={tx(lang, 'Toplamlar bu para biriminde gösterilir (kur: TCMB, yoksa Admin → Kurlar)', 'Totals are shown in this currency (rate: CBRT, else Admin → Rates)')}>
+          <select value={target} onChange={e => setTarget(e.target.value)} className="px-3 py-2 rounded-lg text-sm font-semibold outline-none" style={selectSt}>
+            {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Tip>
       </div>
 
       {loading ? <p className="p-8 text-center text-sm" style={{ color: C.muted }}>{tx(lang, 'Yükleniyor...', 'Loading...')}</p> : (
         <>
-          {/* para birimi kartları */}
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-            {totals.map(([c, g]) => (
-              <div key={c} className="bg-white rounded-2xl p-4" style={{ border: `1px solid ${C.border}` }}>
-                <p className="text-sm font-semibold mb-2" style={{ color: '#4B5563' }}>{c}</p>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  {[
-                    [tx(lang, 'Ücret', 'Fees'), g.fee, C.text],
-                    [tx(lang, 'Tahsil edilen', 'Collected'), g.paid, C.green],
-                    [tx(lang, 'Kalan', 'To collect'), g.remaining, g.remaining > 0 ? '#C2410C' : C.text],
-                    [tx(lang, 'Gecikmiş', 'Overdue'), g.late, g.late > 0 ? C.red : C.muted],
-                    [tx(lang, 'Bu ay vadeli', 'Due this month'), g.thisMonth, '#D97706'],
-                  ].map(([label, v, color]) => (
-                    <div key={label as string}>
-                      <p className="text-[11px]" style={{ color: C.muted }}>{label}</p>
-                      <p className="text-base font-bold" style={{ color: color as string }}>{fmtMoney(v as number, c)}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* tek para biriminde karşılık (kurlar Admin'den) */}
-          <div className="bg-white rounded-2xl px-4 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm" style={{ border: `1px solid ${C.border}`, background: TINT.income }}>
-            <span style={{ color: '#4B5563' }}>{tx(lang, 'Toplam karşılığı', 'Total in')}</span>
-            <select value={target} onChange={e => setTarget(e.target.value)} className="px-2 py-1 rounded-lg text-sm font-semibold outline-none" style={{ ...selectSt, background: '#fff' }}>
-              {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
-            </select>
-            <span><span style={{ color: C.muted }}>{tx(lang, 'Ücret', 'Fees')}:</span> <b>{fmtMoney(Math.round(equiv.fee), target)}</b></span>
-            <span><span style={{ color: C.green }}>{tx(lang, 'Tahsil', 'Collected')}:</span> <b>{fmtMoney(Math.round(equiv.paid), target)}</b></span>
-            <span><span style={{ color: '#C2410C' }}>{tx(lang, 'Kalan', 'To collect')}:</span> <b>{fmtMoney(Math.round(equiv.remaining), target)}</b></span>
-            {equiv.late > 0 && <span><span style={{ color: C.red }}>{tx(lang, 'Gecikmiş', 'Overdue')}:</span> <b>{fmtMoney(Math.round(equiv.late), target)}</b></span>}
+          {/* toplam: tüm para birimleri seçilen para biriminde */}
+          <div className="bg-white rounded-2xl p-4" style={{ border: `1px solid ${C.border}` }}>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              {([
+                [tx(lang, 'Ücret', 'Fees'), equiv.fee, C.text, 'fee'],
+                [tx(lang, 'Tahsil edilen', 'Collected'), equiv.paid, C.green, 'paid'],
+                [tx(lang, 'Kalan', 'To collect'), equiv.remaining, equiv.remaining > 0.5 ? '#C2410C' : C.text, 'remaining'],
+                [tx(lang, 'Gecikmiş', 'Overdue'), equiv.late, equiv.late > 0.5 ? C.red : C.muted, 'late'],
+                [tx(lang, 'Bu ay vadeli', 'Due this month'), equiv.thisMonth, '#D97706', 'thisMonth'],
+              ] as const).map(([label, v, color, k]) => {
+                const parts = totals.filter(([, g]) => Math.abs(g[k]) > 0.004)
+                const breakdown = parts.map(([c, g]) => fmtMoney(g[k], c)).join(' + ')
+                return (
+                  <div key={k} title={parts.length > 1 || (parts[0] && parts[0][0] !== target) ? breakdown : undefined}>
+                    <p className="text-[11px]" style={{ color: C.muted }}>{label}</p>
+                    <p className="text-lg font-bold" style={{ color }}>{fmtMoney(Math.round(v), target)}</p>
+                    {breakdown && (parts.length > 1 || parts[0][0] !== target) && <p className="text-[10px] truncate" style={{ color: C.muted }}>{breakdown}</p>}
+                  </div>
+                )
+              })}
+            </div>
             {equiv.missing.length > 0 && (
-              <Tip label={tx(lang, 'Admin → Kurlar bölümünden ekleyin', 'Add in Admin → Exchange rates')}>
-                <span className="inline-flex items-center gap-1 text-xs" style={{ color: C.amber }}>
-                  <AlertTriangle size={13} /> {tx(lang, 'Kur eksik', 'Missing rate')}: {equiv.missing.join(', ')} → {target}
-                </span>
-              </Tip>
+              <p className="mt-2 inline-flex items-center gap-1 text-xs" style={{ color: C.amber }}>
+                <AlertTriangle size={13} /> {tx(lang, 'Kur bulunamadı, toplama katılmadı:', 'No rate found, left out of totals:')} {equiv.missing.join(', ')}
+              </p>
             )}
           </div>
 

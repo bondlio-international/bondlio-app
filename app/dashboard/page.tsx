@@ -13,26 +13,13 @@ import { useLang } from '@/lib/LangContext'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
 import { fetchRates, findRate, type ExchangeRate } from '@/lib/rates'
-import { DateInput } from '@/components/DateInput'
+import { PeriodPicker } from '@/components/PeriodPicker'
+import { rangeOf, inRange, todayIso, type PeriodKind } from '@/lib/period'
 import { DashboardOrders, type DashboardOrder, type Filter as OrderFilter } from '@/components/DashboardOrders'
 import { C, Card, Empty, TINT, daysUntil, fmtDate, isOpenRequest, tx } from '@/components/ui'
 
 // ── Dönem ────────────────────────────────────────────────────────────────
-type Kind = 'all' | '1y' | '6m' | '3m' | 'month' | 'custom'
-const todayIso = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date())
-function monthStart(monthsBack: number) {
-  const [y, m] = todayIso().split('-').map(Number)
-  const d = new Date(Date.UTC(y, m - 1 - monthsBack, 1))
-  return d.toISOString().slice(0, 10)
-}
-function rangeOf(kind: Kind, from: string, to: string): { from: string | null; to: string | null } {
-  if (kind === '1y') return { from: monthStart(11), to: null }
-  if (kind === '6m') return { from: monthStart(5), to: null }
-  if (kind === '3m') return { from: monthStart(2), to: null }
-  if (kind === 'month') return { from: monthStart(0), to: null }
-  if (kind === 'custom') return { from: from || null, to: to || null }
-  return { from: null, to: null }
-}
+type Kind = PeriodKind
 
 // ── Veri ─────────────────────────────────────────────────────────────────
 type Named = { full_name: string | null } | null
@@ -142,12 +129,8 @@ export default function DashboardPage() {
   }, [canSeeMoney])
 
   const range = rangeOf(kind, from, to)
-  const inR = (d: string | null | undefined) => {
-    if (!range.from && !range.to) return true
-    if (!d) return false
-    const day = d.slice(0, 10)
-    return (!range.from || day >= range.from) && (!range.to || day <= range.to)
-  }
+  const inR = (d: string | null | undefined) => inRange(range, d)
+
 
   // ── Kur: 1 birim = kaç TRY (önce TCMB, yoksa Admin → Kurlar) ──
   const tryRate = (cur: string): number | null => {
@@ -264,11 +247,6 @@ export default function DashboardPage() {
   const nations = tally(newCands.map(c => c.origin_country))
   const services = tally(base?.orders.filter(o => inR(o.created_at)).map(o => o.service) ?? [])
 
-  const periods: [Kind, string, string][] = [
-    ['all', 'Tüm zamanlar', 'All time'], ['1y', 'Son 1 yıl', 'Last year'], ['6m', 'Son 6 ay', 'Last 6 months'],
-    ['3m', 'Son 3 ay', 'Last 3 months'], ['month', 'Bu ay', 'This month'], ['custom', 'Özel', 'Custom'],
-  ]
-  const rangeLabel = range.from || range.to ? `${range.from ? fmtDate(range.from) : '…'} – ${range.to ? fmtDate(range.to) : tx(lang, 'bugün', 'today')}` : ''
   const loading = !base && !failed
   const orderKpis = (
     <>
@@ -303,23 +281,7 @@ export default function DashboardPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-white" style={{ border: `1px solid ${C.border}` }}>
-            {periods.map(([k, trL, enL]) => (
-              <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap"
-                style={kind === k ? { background: C.brand, color: '#fff' } : { color: C.text }}>{tx(lang, trL, enL)}</button>
-            ))}
-          </div>
-          {kind === 'custom' && (
-            <div className="flex items-center gap-1.5 text-xs">
-              <DateInput value={from} onValueChange={setFrom} aria-label={tx(lang, 'Başlangıç', 'From')}
-                className="rounded-lg px-2 py-1.5 text-xs bg-white w-32" style={{ border: `1px solid ${C.border}` }} />
-              <span style={{ color: C.muted }}>–</span>
-              <DateInput value={to} onValueChange={setTo} aria-label={tx(lang, 'Bitiş', 'To')}
-                className="rounded-lg px-2 py-1.5 text-xs bg-white w-32" style={{ border: `1px solid ${C.border}` }} />
-            </div>
-          )}
-          {rangeLabel && <span className="text-xs" style={{ color: C.muted }}>{rangeLabel}</span>}
+          <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
           {bulletin && (
             <a href="https://www.tcmb.gov.tr/kurlar/kurlar_tr.html" target="_blank" rel="noreferrer" title={tx(lang, 'TCMB döviz alış kuru', 'CBRT forex buying rate')}
               className="ml-auto flex flex-wrap items-center gap-1.5 rounded-xl bg-white px-2 py-1 hover:border-orange-300" style={{ border: `1px solid ${C.border}` }}>
