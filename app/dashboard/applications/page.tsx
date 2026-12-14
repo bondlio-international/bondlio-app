@@ -354,7 +354,7 @@ export default function ApplicationsPage() {
     <div>
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: `1px solid ${C.border}` }}>
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: C.text }}>
-          {tx(lang, 'Web › Aday Başvuruları', 'Web › Job Applications')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
+          {tx(lang, 'Web Aday', 'Web Applicant')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
         </h2>
         {newCount > 0 && <Pill color={C.brand} solid>{newCount} {tx(lang, 'yeni', 'new')}</Pill>}
         <div className="relative flex-1 min-w-48">
