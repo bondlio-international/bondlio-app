@@ -235,7 +235,7 @@ export default function ApplicationsPage() {
           <select value={r.status} onClick={e => e.stopPropagation()} onChange={e => setStatus(r, e.target.value as AppStatus)}
             className="px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
             style={{ background: `${s.color}1f`, color: s.color, border: 'none' }}>
-            {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Aday oldu', 'Converted') : t(STATUS[k])}</option>)}
+            {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Adaylara eklendi', 'Added to applicants') : t(STATUS[k])}</option>)}
           </select>
         )
       },
@@ -258,7 +258,7 @@ export default function ApplicationsPage() {
               <button onClick={() => convert(r)} disabled={busy === r.id}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
                 style={{ background: C.brand }}>
-                <UserPlus size={13} /> {tx(lang, 'Adaya dönüştür', 'Convert')}
+                <UserPlus size={13} /> {tx(lang, 'Adaylara ekle', 'Add to applicants')}
               </button>
             )}
             {isAdmin && (
@@ -318,7 +318,7 @@ export default function ApplicationsPage() {
         <select value={statusFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
           onChange={e => { setStatusFilter(e.target.value); table.getColumn('status')?.setFilterValue(e.target.value || undefined) }}>
           <option value="">{tx(lang, 'Tüm durumlar', 'All statuses')}</option>
-          {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Aday oldu', 'Converted') : t(STATUS[k])}</option>)}
+          {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Adaylara eklendi', 'Added to applicants') : t(STATUS[k])}</option>)}
         </select>
         {(globalFilter || columnFilters.length > 0) && (
           <button onClick={() => { setGlobalFilter(''); setColumnFilters([]); setStatusFilter(''); setNatFilter('') }}
