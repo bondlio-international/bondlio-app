@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import Link from 'next/link'
-import { Landmark, Banknote, UserRound, HelpCircle, ArrowRightLeft, Plus, Trash2, X, ArrowDownLeft, ArrowUpRight, ListOrdered, Coins, Info } from 'lucide-react'
+import { Landmark, Banknote, UserRound, HelpCircle, ArrowRightLeft, Plus, Trash2, X, ArrowDownLeft, ArrowUpRight, ListOrdered, Coins, Info, Pencil } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
-import { fetchRates, convertTotals, type ExchangeRate } from '@/lib/rates'
+import { useRates } from '@/lib/useRates'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { CashCount } from '@/components/CashCount'
 import { C, tx, Tip, Card, Empty, fmtDate, fmtMoney } from '@/components/ui'
@@ -48,12 +48,12 @@ const KIND_META: Record<Kind, { icon: typeof Landmark; tint: string; color: stri
 
 export default function CashPage() {
   const supabase = createClient()
-  const { lookups } = useLookups()
+  const { lookups, reload: reloadLookups } = useLookups()
   const { lang, isAdmin, canSeeMoney, userRole } = useLang()
   const [inst, setInst] = useState<Inst[]>([])
   const [exp, setExp] = useState<Exp[]>([])
   const [trs, setTrs] = useState<Tr[]>([])
-  const [rates, setRates] = useState<ExchangeRate[]>([])
+  const { sumIn } = useRates()   // TCMB kuru, yoksa Admin → Kurlar
   const [loading, setLoading] = useState(true)
   const [target, setTarget] = useState('TRY')
   const [accFilter, setAccFilter] = useState('')
@@ -64,16 +64,14 @@ export default function CashPage() {
   const [form, setForm] = useState<null | { from: string; to: string; amount: string; currency: string; date: string; note: string }>(null)
 
   const load = useCallback(async () => {
-    const [{ data: i }, { data: e }, { data: t }, r] = await Promise.all([
+    const [{ data: i }, { data: e }, { data: t }] = await Promise.all([
       supabase.from('installments').select('id, amount, currency, account, paid_date, due_date, match_id, matches(employer_id, employers(full_name), candidates(full_name))').eq('paid', true),
       supabase.from('expenses').select('id, amount, currency, account, expense_date, description, category'),
       supabase.from('account_transfers').select('*').order('transfer_date', { ascending: false }),
-      fetchRates(),
     ])
     setInst((i ?? []) as unknown as Inst[])
     setExp((e ?? []) as Exp[])
     setTrs((t ?? []) as Tr[])
-    setRates(r)
     setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -206,7 +204,7 @@ export default function CashPage() {
     { key: 'all', label: tx(lang, 'Tümü', 'All time') },
   ]
 
-  const box = { target, rates, lang }
+  const box = { target, sumIn, lang }
 
   const inputCls = 'w-full rounded-lg px-3 py-2 text-sm outline-none'
   const inputStyle = { border: `1px solid ${C.border}`, color: C.text }
@@ -307,7 +305,9 @@ export default function CashPage() {
               <CashCount key={sel} account={sel} accountLabel={accLabel(sel)} lang={lang} isAdmin={isAdmin}
                 systemBalance={cur => balances.get(sel)?.get(cur)?.balance ?? 0} />
             ) : sel !== NONE && view === 'info' ? (
-              <AccountInfo name={sel} label={accLabel(sel)} kind={kindOf(sel)} nameEn={lookups.accounts.find(a => a.name === sel)?.name_en ?? null}
+              <AccountInfo key={sel} name={sel} kind={kindOf(sel)} accountId={lookups.accounts.find(a => a.name === sel)?.id ?? null}
+                nameEn={lookups.accounts.find(a => a.name === sel)?.name_en ?? null}
+                onSaved={async newName => { await reloadLookups(); if (newName !== sel) { setAccFilter(newName); load() } }}
                 bals={[...(balances.get(sel) ?? new Map<string, Bal>()).entries()]} moves={moves.filter(m => m.account === sel)} lang={lang} isAdmin={isAdmin} />
             ) : (<>
 
@@ -405,11 +405,12 @@ export default function CashPage() {
   )
 }
 
-function SummaryBox({ title, hint, m, color, icon: Icon, target, rates, lang }: {
-  title: string; hint: string; m: Map<string, number>; color: string; icon: typeof Landmark; target: string; rates: ExchangeRate[]; lang: string
+function SummaryBox({ title, hint, m, color, icon: Icon, target, sumIn, lang }: {
+  title: string; hint: string; m: Map<string, number>; color: string; icon: typeof Landmark; target: string
+  sumIn: ReturnType<typeof useRates>['sumIn']; lang: string
 }) {
   const lines = [...m.entries()].filter(([, v]) => Math.abs(v) > 0.004)
-  const c = convertTotals(m, target, rates)
+  const c = sumIn(m, target)
   return (
     <div className="bg-white rounded-2xl p-4" style={{ border: `1px solid ${C.border}` }}>
       <div className="flex items-center gap-2 mb-2">
@@ -446,31 +447,102 @@ function MoveRow({ m, lang, isAdmin, onDelete }: { m: Move; lang: string; isAdmi
   )
 }
 
-/** Hesap bilgileri: türü, adları, para birimi bazında giren / çıkan / bakiye, hareket sayısı ve son hareket. */
-function AccountInfo({ name, label, kind, nameEn, bals, moves, lang, isAdmin }: {
-  name: string; label: string; kind: Kind; nameEn: string | null; bals: [string, Bal][]; moves: Move[]; lang: string; isAdmin: boolean
+/** Hesap bilgileri: türü, adları, hareket özeti; admin hesabı düzenleyebilir. Sağda para birimine göre giren / çıkan / bakiye. */
+function AccountInfo({ name, kind, accountId, nameEn, bals, moves, lang, isAdmin, onSaved }: {
+  name: string; kind: Kind; accountId: number | null; nameEn: string | null; bals: [string, Bal][]; moves: Move[]; lang: string; isAdmin: boolean
+  onSaved: (newName: string) => void
 }) {
+  const supabase = createClient()
   const meta = KIND_META[kind]
   const Icon = meta.icon
   const dated = moves.map(m => m.date).filter(Boolean).sort() as string[]
-  const row = 'flex justify-between gap-3 py-1.5 text-sm'
+  const [edit, setEdit] = useState<null | { name: string; name_en: string; code: string }>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function save() {
+    if (!edit || accountId == null) return
+    const newName = edit.name.trim()
+    if (!newName) return notify(tx(lang, 'Hesap adı boş olamaz.', 'Account name is required.'))
+    setSaving(true)
+    if (newName !== name) {
+      const r = await supabase.rpc('rename_account', { p_id: accountId, p_new: newName })
+      if (r.error) { setSaving(false); return notify(r.error.message) }
+    }
+    const u = await supabase.from('lookups').update({ name_en: edit.name_en.trim() || null, code: edit.code }).eq('id', accountId)
+    setSaving(false)
+    if (u.error) return notify(u.error.message)
+    setEdit(null)
+    onSaved(newName)
+  }
+
+  const tile = (label: string, value: string) => (
+    <div className="rounded-xl px-3 py-2.5" style={{ background: C.bg }}>
+      <p className="text-[11px]" style={{ color: C.muted }}>{label}</p>
+      <p className="text-sm font-bold" style={{ color: C.text }}>{value}</p>
+    </div>
+  )
+  const inputSt = { border: `1px solid ${C.border}`, color: C.text }
+  const lbl = 'block text-[11px] font-medium mb-1'
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-      <Card title={tx(lang, 'Hesap', 'Account')} icon={<Icon size={15} color={meta.color} />} tint={meta.tint}>
-        <div className="px-4 py-2 divide-y" style={{ borderColor: C.border }}>
-          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Ad', 'Name')}</span><b style={{ color: C.text }}>{name}</b></p>
-          {nameEn && nameEn !== name && <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'İngilizce ad', 'English name')}</span><b style={{ color: C.text }}>{nameEn}</b></p>}
-          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Türü', 'Type')}</span><b style={{ color: meta.color }}>{tx(lang, meta.tr, meta.en)}</b></p>
-          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Hareket sayısı', 'Movements')}</span><b style={{ color: C.text }}>{moves.length}</b></p>
-          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'İlk hareket', 'First movement')}</span><b style={{ color: C.text }}>{fmtDate(dated[0]) || '—'}</b></p>
-          <p className={row}><span style={{ color: C.muted }}>{tx(lang, 'Son hareket', 'Last movement')}</span><b style={{ color: C.text }}>{fmtDate(dated[dated.length - 1]) || '—'}</b></p>
-        </div>
-        {isAdmin && (
-          <p className="px-4 pb-3 text-[11px]" style={{ color: C.muted }}>
-            {tx(lang, 'Adı ve türü ', 'Name and type can be changed in ')}<Link href="/dashboard/admin" className="font-semibold hover:underline" style={{ color: C.brand }}>Admin → {tx(lang, 'Hesaplar', 'Accounts')}</Link>{tx(lang, ' bölümünden değiştirilir.', '.')}
-          </p>
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
+      <div className="bg-white rounded-2xl p-4" style={{ border: `1px solid ${C.border}` }}>
+        {!edit ? (
+          <>
+            <div className="flex items-start gap-3">
+              <span className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: meta.tint }}><Icon size={20} color={meta.color} /></span>
+              <div className="flex-1 min-w-0">
+                <p className="text-base font-bold truncate" style={{ color: C.text }}>{name}</p>
+                {nameEn && nameEn !== name && <p className="text-xs truncate" style={{ color: C.muted }}>{nameEn}</p>}
+                <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold" style={{ background: meta.tint, color: meta.color }}>{tx(lang, meta.tr, meta.en)}</span>
+              </div>
+              {isAdmin && accountId != null && (
+                <button type="button" onClick={() => setEdit({ name, name_en: nameEn ?? '', code: kind === 'none' ? 'bank' : kind })}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-orange-50" style={{ color: C.brand, border: `1px solid ${C.border}` }}>
+                  <Pencil size={12} /> {tx(lang, 'Düzenle', 'Edit')}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-2 mt-4">
+              {tile(tx(lang, 'Hareket', 'Movements'), String(moves.length))}
+              {tile(tx(lang, 'İlk hareket', 'First'), fmtDate(dated[0]) || '—')}
+              {tile(tx(lang, 'Son hareket', 'Last'), fmtDate(dated[dated.length - 1]) || '—')}
+            </div>
+          </>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm font-bold" style={{ color: C.text }}>{tx(lang, 'Hesabı düzenle', 'Edit account')}</p>
+            <div>
+              <label className={lbl} style={{ color: C.muted }}>{tx(lang, 'Hesap adı', 'Account name')}</label>
+              <input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} className="w-full px-3 py-2 rounded-lg text-sm outline-none" style={inputSt} />
+              {edit.name.trim() !== name && (
+                <p className="text-[11px] mt-1" style={{ color: C.amber }}>{tx(lang, 'Ad, bu hesabın geçtiği tüm tahsilat, gider, transfer ve sayımlarda da değişir.', 'The name also changes on every collection, expense, transfer and count of this account.')}</p>
+              )}
+            </div>
+            <div>
+              <label className={lbl} style={{ color: C.muted }}>{tx(lang, 'İngilizce adı', 'English name')}</label>
+              <input value={edit.name_en} onChange={e => setEdit({ ...edit, name_en: e.target.value })} className="w-full px-3 py-2 rounded-lg text-sm outline-none" style={inputSt} />
+            </div>
+            <div>
+              <label className={lbl} style={{ color: C.muted }}>{tx(lang, 'Türü', 'Type')}</label>
+              <div className="flex flex-wrap gap-1.5">
+                {(['bank', 'cash', 'personal'] as const).map(k => (
+                  <button key={k} type="button" onClick={() => setEdit({ ...edit, code: k })} className="px-3 py-1.5 rounded-full text-xs font-semibold"
+                    style={edit.code === k ? { background: KIND_META[k].color, color: '#fff' } : { background: KIND_META[k].tint, color: KIND_META[k].color }}>
+                    {tx(lang, KIND_META[k].tr, KIND_META[k].en)}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setEdit(null)} className="px-3 py-1.5 rounded-xl text-sm" style={{ color: C.muted }}>{tx(lang, 'Vazgeç', 'Cancel')}</button>
+              <button type="button" onClick={save} disabled={saving} className="px-4 py-1.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.brand }}>
+                {saving ? '…' : tx(lang, 'Kaydet', 'Save')}
+              </button>
+            </div>
+          </div>
         )}
-      </Card>
+      </div>
       <Card title={tx(lang, 'Para birimine göre (tüm zamanlar)', 'By currency (all time)')} icon={<Banknote size={15} color={C.green} />}>
         {!bals.length ? <Empty>{tx(lang, 'Henüz hareket yok.', 'No movements yet.')}</Empty> : (
           <table className="w-full text-sm">

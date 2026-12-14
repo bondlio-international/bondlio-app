@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
-import { fetchRates, findRate, type ExchangeRate } from '@/lib/rates'
+import { useRates } from '@/lib/useRates'
 import { PeriodPicker } from '@/components/PeriodPicker'
 import { rangeOf, inRange, todayIso, type PeriodKind } from '@/lib/period'
 import { DashboardOrders, type DashboardOrder, type Filter as OrderFilter } from '@/components/DashboardOrders'
@@ -35,7 +35,6 @@ type Cand = { nationality: string | null; origin_country: string | null; availab
 type Alert = { id: number; employer_id: number | null; employers: Named; stage: string | null; is_active: boolean | null; alert_date: string; alert_time: string | null }
 type Base = { orders: DashboardOrder[]; matches: Match[]; rcs: RC[]; cands: Cand[]; alerts: Alert[]; employerCount: number; agentCount: number; activeAgents: number }
 type Money = { inst: Inst[]; exp: Expense[]; trs: Transfer[] }
-type Bulletin = { date: string; rates: { currency: string; rate: number }[] }
 
 async function fetchOrders(supabase: ReturnType<typeof createClient>) {
   const orders: DashboardOrder[] = []
@@ -77,8 +76,7 @@ export default function DashboardPage() {
   const [base, setBase] = useState<Base | null>(null)
   const [failed, setFailed] = useState(false)
   const [money, setMoney] = useState<Money | null>(null)
-  const [dbRates, setDbRates] = useState<ExchangeRate[]>([])
-  const [bulletin, setBulletin] = useState<Bulletin | null>(null)
+  const { bulletin, tryRate } = useRates()   // TCMB kuru, yoksa Admin → Kurlar
   const [kind, setKind] = useState<Kind>('all')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -107,7 +105,6 @@ export default function DashboardPage() {
       setBase({ orders, matches: m.data, rcs: (rc.data ?? []) as RC[], cands: (c.data ?? []) as Cand[], alerts: a.data.filter(isOpenRequest),
         employerCount: emp.count ?? 0, agentCount: ag.data?.length ?? 0, activeAgents: ag.data?.filter(x => x.active !== false).length ?? 0 })
     }).catch(() => { if (alive) setFailed(true) })
-    fetch('/api/tcmb').then(r => (r.ok ? r.json() : null)).then(b => { if (alive) setBulletin(b) }).catch(() => {})
     return () => { alive = false }
   }, [])
 
@@ -119,11 +116,9 @@ export default function DashboardPage() {
       sb.from('installments').select('match_id, account, amount, currency, fee_equiv, paid, due_date, paid_date'),
       sb.from('expenses').select('amount, currency, account, expense_date'),
       sb.from('account_transfers').select('from_account, to_account, amount, currency'),
-      fetchRates(),
-    ]).then(([i, e, t, r]) => {
+    ]).then(([i, e, t]) => {
       if (!alive) return
       setMoney({ inst: (i.data ?? []) as Inst[], exp: (e.data ?? []) as Expense[], trs: (t.data ?? []) as Transfer[] })
-      setDbRates(r)
     })
     return () => { alive = false }
   }, [canSeeMoney])
@@ -132,12 +127,6 @@ export default function DashboardPage() {
   const inR = (d: string | null | undefined) => inRange(range, d)
 
 
-  // ── Kur: 1 birim = kaç TRY (önce TCMB, yoksa Admin → Kurlar) ──
-  const tryRate = (cur: string): number | null => {
-    if (cur === 'TRY') return 1
-    const t = bulletin?.rates.find(r => r.currency === cur)?.rate
-    return t ?? findRate(dbRates, cur, 'TRY')
-  }
   const missing = new Set<string>()
   const conv = (amount: number, cur: string | null | undefined) => {
     const c = cur || 'TRY'

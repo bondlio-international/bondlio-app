@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, Circle, Wallet, Building2, CalendarRange, 
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
-import { fetchRates, findRate, type ExchangeRate } from '@/lib/rates'
+import { useRates } from '@/lib/useRates'
 import { rangeOf, inRange, type PeriodKind } from '@/lib/period'
 import { PeriodPicker } from '@/components/PeriodPicker'
 import { askConfirm, notify } from '@/components/Dialogs'
@@ -34,11 +34,10 @@ export default function CollectionsPage() {
   const [matches, setMatches] = useState<M[]>([])
   const [inst, setInst] = useState<I[]>([])
   const [agents, setAgents] = useState<Map<number, string>>(new Map())
-  const [rates, setRates] = useState<ExchangeRate[]>([])
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('employer')
-  const [bulletin, setBulletin] = useState<{ date: string; rates: { currency: string; rate: number }[] } | null>(null)
-  const [target, setTarget] = useState('TRY')   // toplamlar bu para biriminde (kurla çevrilir)
+  const { bulletin, tryRate } = useRates()
+  const [target, setTarget] = useState('TRY')   // toplam kartı bu para biriminde (kurla çevrilir)
   const [kind, setKind] = useState<PeriodKind>('all')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -46,37 +45,25 @@ export default function CollectionsPage() {
   const [instFilter, setInstFilter] = useState<InstFilter>('late')
 
   const load = useCallback(async () => {
-    const [{ data: m }, { data: i }, { data: a }, r] = await Promise.all([
+    const [{ data: m }, { data: i }, { data: a }] = await Promise.all([
       supabase.from('matches').select('id, employer_id, candidate_id, start_date, is_active, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'),
       supabase.from('installments').select('id, match_id, seq, amount, currency, fee_equiv, due_date, paid, paid_date, account').order('due_date'),
       supabase.from('agents').select('id, full_name'),
-      fetchRates(),
     ])
     setMatches((m ?? []) as unknown as M[])
     setInst((i ?? []) as I[])
     setAgents(new Map((a ?? []).map(x => [x.id, x.full_name])))
-    setRates(r)
     setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
-  useEffect(() => {
-    let alive = true
-    fetch('/api/tcmb').then(r => (r.ok ? r.json() : null)).then(b => { if (alive) setBulletin(b) }).catch(() => {})
-    return () => { alive = false }
-  }, [])
 
   // Dönem: yerleşmenin başlangıç tarihine göre (Aylık sekmesi: vade / ödeme tarihine göre)
   const range = rangeOf(kind, from, to)
   const rFrom = range.from, rTo = range.to
   const inR = useCallback((d: string | null | undefined) => inRange({ from: rFrom, to: rTo }, d), [rFrom, rTo])
 
-  // Kur: 1 birim = kaç TRY (önce TCMB, yoksa Admin → Kurlar) — Genel Bakış ile aynı
-  const tryRate = useCallback((c: string): number | null => {
-    if (c === 'TRY') return 1
-    return bulletin?.rates.find(r => r.currency === c)?.rate ?? findRate(rates, c, 'TRY')
-  }, [bulletin, rates])
   const currencyChoices = ['TRY', ...lookups.currencies.map(c => c.code ?? ''), ...(bulletin?.rates.map(r => r.currency) ?? [])]
     .filter((c, i, all) => c && all.indexOf(c) === i && tryRate(c) != null)
 
@@ -224,40 +211,26 @@ export default function CollectionsPage() {
         <h2 className="text-lg font-bold" style={{ color: C.text }}>{tx(lang, 'Tahsilat', 'Collections')}</h2>
         <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
         <span className="flex-1" />
-        <Tip label={tx(lang, 'Toplamlar bu para biriminde gösterilir (kur: TCMB, yoksa Admin → Kurlar)', 'Totals are shown in this currency (rate: CBRT, else Admin → Rates)')}>
-          <select value={target} onChange={e => setTarget(e.target.value)} className="px-3 py-2 rounded-lg text-sm font-semibold outline-none" style={selectSt}>
-            {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </Tip>
       </div>
 
       {loading ? <p className="p-8 text-center text-sm" style={{ color: C.muted }}>{tx(lang, 'Yükleniyor...', 'Loading...')}</p> : (
         <>
-          {/* toplam: tüm para birimleri seçilen para biriminde */}
-          <div className="bg-white rounded-2xl p-4" style={{ border: `1px solid ${C.border}` }}>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-              {([
-                [tx(lang, 'Ücret', 'Fees'), equiv.fee, C.text, 'fee'],
-                [tx(lang, 'Tahsil edilen', 'Collected'), equiv.paid, C.green, 'paid'],
-                [tx(lang, 'Kalan', 'To collect'), equiv.remaining, equiv.remaining > 0.5 ? '#C2410C' : C.text, 'remaining'],
-                [tx(lang, 'Gecikmiş', 'Overdue'), equiv.late, equiv.late > 0.5 ? C.red : C.muted, 'late'],
-                [tx(lang, 'Bu ay vadeli', 'Due this month'), equiv.thisMonth, '#D97706', 'thisMonth'],
-              ] as const).map(([label, v, color, k]) => {
-                const parts = totals.filter(([, g]) => Math.abs(g[k]) > 0.004)
-                const breakdown = parts.map(([c, g]) => fmtMoney(g[k], c)).join(' + ')
-                return (
-                  <div key={k} title={parts.length > 1 || (parts[0] && parts[0][0] !== target) ? breakdown : undefined}>
-                    <p className="text-[11px]" style={{ color: C.muted }}>{label}</p>
-                    <p className="text-lg font-bold" style={{ color }}>{fmtMoney(Math.round(v), target)}</p>
-                    {breakdown && (parts.length > 1 || parts[0][0] !== target) && <p className="text-[10px] truncate" style={{ color: C.muted }}>{breakdown}</p>}
-                  </div>
-                )
-              })}
-            </div>
-            {equiv.missing.length > 0 && (
-              <p className="mt-2 inline-flex items-center gap-1 text-xs" style={{ color: C.amber }}>
-                <AlertTriangle size={13} /> {tx(lang, 'Kur bulunamadı, toplama katılmadı:', 'No rate found, left out of totals:')} {equiv.missing.join(', ')}
-              </p>
+          {/* her para birimi kendi kartında; en sağda hepsinin seçilen para birimindeki toplamı */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
+            {totals.map(([c, g]) => (
+              <MoneyCard key={c} title={c} lang={lang} cur={c} v={g} />
+            ))}
+            {totals.length > 0 && (
+              <MoneyCard lang={lang} cur={target} v={equiv} highlight
+                title={tx(lang, 'Toplam', 'Total')}
+                sub={bulletin ? tx(lang, `TCMB kuru · ${fmtDate(bulletin.date)}`, `CBRT rate · ${fmtDate(bulletin.date)}`) : tx(lang, 'Admin → Kurlar', 'Admin → Rates')}
+                action={
+                  <select value={target} onChange={e => setTarget(e.target.value)} aria-label={tx(lang, 'Para birimi', 'Currency')}
+                    className="px-2 py-1 rounded-lg text-sm font-semibold outline-none bg-white" style={selectSt}>
+                    {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                }
+                note={equiv.missing.length ? tx(lang, `Kur bulunamadı, toplama katılmadı: ${equiv.missing.join(', ')}`, `No rate, left out: ${equiv.missing.join(', ')}`) : undefined} />
             )}
           </div>
 
@@ -404,6 +377,40 @@ export default function CollectionsPage() {
           )}
         </>
       )}
+    </div>
+  )
+}
+
+/** Bir para biriminin tahsilat özeti: ücret, tahsil edilen, kalan, gecikmiş, bu ay vadeli. */
+function MoneyCard({ title, sub, cur, v, lang, highlight, action, note }: {
+  title: string; sub?: string; cur: string; lang: string; highlight?: boolean; action?: React.ReactNode; note?: string
+  v: { fee: number; paid: number; remaining: number; late: number; thisMonth: number }
+}) {
+  const rows: [string, number, string][] = [
+    [tx(lang, 'Ücret', 'Fees'), v.fee, C.text],
+    [tx(lang, 'Tahsil edilen', 'Collected'), v.paid, C.green],
+    [tx(lang, 'Kalan', 'To collect'), v.remaining, v.remaining > 0.5 ? '#C2410C' : C.text],
+    [tx(lang, 'Gecikmiş', 'Overdue'), v.late, v.late > 0.5 ? C.red : C.muted],
+    [tx(lang, 'Bu ay vadeli', 'Due this month'), v.thisMonth, '#D97706'],
+  ]
+  return (
+    <div className="rounded-2xl p-4" style={{ border: `1px solid ${highlight ? '#bbf7d0' : C.border}`, background: highlight ? TINT.income : '#fff' }}>
+      <div className="flex items-start gap-2 mb-2">
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold" style={{ color: C.text }}>{title}</p>
+          {sub && <p className="text-[10px]" style={{ color: C.muted }}>{sub}</p>}
+        </div>
+        {action}
+      </div>
+      <div className="space-y-1">
+        {rows.map(([label, n, color]) => (
+          <p key={label} className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="text-xs" style={{ color: C.muted }}>{label}</span>
+            <b className="tabular-nums" style={{ color }}>{fmtMoney(highlight ? Math.round(n) : Math.round(n * 100) / 100, cur)}</b>
+          </p>
+        ))}
+      </div>
+      {note && <p className="mt-2 inline-flex items-center gap-1 text-[11px]" style={{ color: C.amber }}><AlertTriangle size={12} /> {note}</p>}
     </div>
   )
 }
