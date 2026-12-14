@@ -18,7 +18,7 @@ import { MobileCards } from '@/components/MobileCards'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { type Txt, STATUS, waLink } from '@/lib/web-leads'
 import {
-  type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, LANG_LABEL, appLocation, appRows,
+  type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, AGE_GROUPS, LANG_LABEL, appLocation, appRows, ageOf,
 } from '@/lib/web-applications'
 
 /** Aday notuna yazılacak Türkçe özet */
@@ -93,6 +93,18 @@ export default function ApplicationsPage() {
       smokes: a.smokes,
       drinks: a.drinks,
       tattoo: a.tattoo,
+      current_district: a.in_turkey ? a.current_district : null,
+      turkey_arrival_date: a.in_turkey && a.turkey_arrival ? `${a.turkey_arrival}-01` : null,
+      birth_date: a.birth_date,
+      religion: a.religion,
+      expected_salary: a.expected_salary,
+      salary_currency: a.expected_salary ? a.salary_currency : null,
+      num_children: a.num_children,
+      children_ages: a.num_children ? a.children_ages : null,
+      ok_to_relocate: a.ok_to_relocate,
+      pet_ok: a.pet_ok,
+      reference_name: a.has_reference ? a.reference_name : null,
+      reference_contact: a.has_reference ? a.reference_contact : null,
       availability: 'Havuzda',
       source: 'Websitesi Formu',
       apply_date: a.created_at.slice(0, 10),
@@ -146,7 +158,10 @@ export default function ApplicationsPage() {
         const r = row.original
         return (
           <div className="min-w-[140px]">
-            <p className="text-sm font-medium" style={{ color: C.text }}>{r.nationality}</p>
+            <p className="text-sm font-medium" style={{ color: C.text }}>
+              {r.nationality}
+              {r.birth_date && <span className="font-normal" style={{ color: C.muted }}> · {ageOf(r.birth_date)} {tx(lang, 'yaş', 'yo')}</span>}
+            </p>
             <p className="text-xs" style={{ color: C.muted }}>{appLocation(r)}</p>
             {r.legal_status && (
               <p className="text-xs" style={{ color: r.legal_status === 'none' ? C.red : r.legal_status === 'in_progress' ? '#B45309' : '#16A34A' }}>
@@ -167,6 +182,11 @@ export default function ApplicationsPage() {
             {r.work_type && <Pill color="#0F766E">{t(WORK[r.work_type])}</Pill>}
             {r.skills.length > 0 && <p className="text-xs mt-1" style={{ color: C.text }}>{r.skills.join(', ')}</p>}
             {r.languages.length > 0 && <p className="text-xs" style={{ color: '#2563EB' }}>{r.languages.join(', ')}</p>}
+            {r.expected_salary ? (
+              <p className="text-xs font-semibold mt-0.5" style={{ color: '#16A34A' }}>
+                {Number(r.expected_salary).toLocaleString('tr-TR')} {r.salary_currency}
+              </p>
+            ) : null}
           </div>
         )
       },
@@ -177,8 +197,20 @@ export default function ApplicationsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="min-w-[110px]">
-            <p className="text-sm" style={{ color: C.text }}>{r.experience ? t(EXPERIENCE[r.experience]) : '—'}</p>
+          <div className="min-w-[160px]">
+            <p className="text-sm" style={{ color: C.text }}>
+              {r.experience ? t(EXPERIENCE[r.experience]) : '—'}
+              {r.employer_count && <span style={{ color: C.muted }}> · {r.employer_count} {tx(lang, 'işveren', 'employers')}</span>}
+            </p>
+            {r.work_countries?.length > 0 && <p className="text-xs" style={{ color: C.text }}>{r.work_countries.join(', ')}</p>}
+            {r.age_groups?.length > 0 && <p className="text-xs" style={{ color: '#7C3AED' }}>{r.age_groups.map(g => AGE_GROUPS[g] ? t(AGE_GROUPS[g]) : g).join(', ')}</p>}
+            {r.has_reference != null && (
+              <p className="text-xs" style={{ color: r.has_reference ? '#16A34A' : C.muted }}
+                title={[r.reference_name, r.reference_contact].filter(Boolean).join(' · ') || undefined}>
+                {r.has_reference ? tx(lang, 'Referansı var', 'Has reference') : tx(lang, 'Referans yok', 'No reference')}
+                {r.has_reference && r.reference_name ? `: ${r.reference_name}` : ''}
+              </p>
+            )}
             {r.availability && <p className="text-xs" style={{ color: r.availability === 'now' ? C.brand : C.muted }}>{t(AVAILABILITY[r.availability])}</p>}
             {(r.smokes || r.drinks || r.tattoo) && (
               <div className="flex items-center gap-2 mt-1">

@@ -1,7 +1,10 @@
 import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendApplicationEmail } from '@/lib/lead-email'
-import { type Application, APP_SKILLS, APP_CITIES, LEGAL, WORK, EXPERIENCE, AVAILABILITY } from '@/lib/web-applications'
+import {
+  type Application, APP_SKILLS, APP_CITIES, LEGAL, WORK, EXPERIENCE, AVAILABILITY, WORK_COUNTRIES, EMPLOYER_COUNTS, AGE_GROUPS,
+  SALARY_CURRENCIES,
+} from '@/lib/web-applications'
 import { reply, preflight, isAllowedOrigin, pick, text, bool, fromList, clientIp, ipHashOf, verifyTurnstile } from '@/lib/public-api'
 
 /**
@@ -12,6 +15,25 @@ import { reply, preflight, isAllowedOrigin, pick, text, bool, fromList, clientIp
 
 const MAX_PER_IP_PER_HOUR = 5
 const LANGS = ['tr', 'en', 'tl']
+
+/** "YYYY-MM", son 40 yıl ve gelecek değil */
+function yearMonth(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}$/.test(value)) return null
+  const [y, m] = value.split('-').map(Number)
+  const now = new Date()
+  if (m < 1 || m > 12 || y < now.getFullYear() - 40 || y * 12 + m > now.getFullYear() * 12 + now.getMonth() + 1) return null
+  return value
+}
+function birthDate(value: unknown) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const d = new Date(value + 'T00:00:00Z')
+  if (Number.isNaN(d.getTime()) || value < '1950-01-01' || value > '2010-12-31') return null
+  return value
+}
+function intIn(value: unknown, min: number, max: number) {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN
+  return Number.isInteger(n) && n >= min && n <= max ? n : null
+}
 
 export async function OPTIONS(request: Request) {
   return preflight(request)
@@ -32,7 +54,7 @@ export async function POST(request: Request) {
   if (!db) return reply(origin, 503, { error: 'unavailable' })
 
   // Uyruk, ülke ve diller programın kendi listelerinden doğrulanır
-  const { data: lookups } = await db.from('lookups').select('type, name').in('type', ['nationalities', 'countries', 'languages'])
+  const { data: lookups } = await db.from('lookups').select('type, name').in('type', ['nationalities', 'countries', 'languages', 'religions'])
   const list = (type: string) => new Set((lookups ?? []).filter(l => l.type === type).map(l => l.name))
 
   const fullName = text(body.full_name, 80)
@@ -81,6 +103,22 @@ export async function POST(request: Request) {
     drinks: bool(body.drinks),
     tattoo: bool(body.tattoo),
     message: text(body.message, 600) || null,
+    employer_count: pick(body.employer_count, EMPLOYER_COUNTS),
+    work_countries: fromList(body.work_countries, new Set(WORK_COUNTRIES)),
+    age_groups: fromList(body.age_groups, new Set(Object.keys(AGE_GROUPS))),
+    has_reference: bool(body.has_reference),
+    reference_name: bool(body.has_reference) ? text(body.reference_name, 80) || null : null,
+    reference_contact: bool(body.has_reference) ? text(body.reference_contact, 80) || null : null,
+    turkey_arrival: inTurkey ? yearMonth(body.turkey_arrival) : null,
+    current_district: inTurkey ? text(body.current_district, 60) || null : null,
+    birth_date: birthDate(body.birth_date),
+    religion: pick(body.religion, [...list('religions')]),
+    expected_salary: intIn(body.expected_salary, 1, 999999),
+    salary_currency: intIn(body.expected_salary, 1, 999999) ? pick(body.salary_currency, SALARY_CURRENCIES) : null,
+    num_children: intIn(body.num_children, 0, 15),
+    children_ages: (intIn(body.num_children, 1, 15) && text(body.children_ages, 80)) || null,
+    ok_to_relocate: bool(body.ok_to_relocate),
+    pet_ok: bool(body.pet_ok),
     page: text(body.page, 200) || null,
     ip_hash: ipHash,
   }).select('*').single()
