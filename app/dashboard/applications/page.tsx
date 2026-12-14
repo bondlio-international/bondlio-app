@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
-import { C, TINT, tx, IdCell, NotesTip, Lamp, Pill, Tip } from '@/components/ui'
+import { C, TINT, tx, IdCell, Lamp, Pill, Tip } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { MobileCards } from '@/components/MobileCards'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
@@ -253,6 +253,30 @@ export default function ApplicationsPage() {
       },
     },
     {
+      id: 'message',
+      header: tx(lang, 'Mesaj', 'Message'),
+      cell: ({ row }) => {
+        const r = row.original
+        if (!r.message && !r.notes) return <span className="text-xs" style={{ color: C.muted }}>—</span>
+        return (
+          <div className="min-w-[200px] max-w-[300px] space-y-1">
+            {r.message && (
+              <p className="text-xs leading-snug whitespace-pre-wrap rounded-lg px-2.5 py-1.5 line-clamp-4"
+                title={r.message} style={{ background: '#FFF7ED', color: C.text, borderLeft: '3px solid #E8673A' }}>
+                {r.message}
+              </p>
+            )}
+            {r.notes && (
+              <p className="text-xs leading-snug whitespace-pre-wrap rounded-lg px-2.5 py-1.5 line-clamp-3"
+                title={r.notes} style={{ background: '#EFF6FF', color: C.text, borderLeft: '3px solid #2563EB' }}>
+                <span className="font-semibold" style={{ color: '#2563EB' }}>{tx(lang, 'Ekip: ', 'Team: ')}</span>{r.notes}
+              </p>
+            )}
+          </div>
+        )
+      },
+    },
+    {
       id: 'status',
       accessorFn: r => r.status,
       header: tx(lang, 'Durum', 'Status'),
@@ -276,7 +300,6 @@ export default function ApplicationsPage() {
         const r = row.original
         return (
           <div className="flex gap-1 justify-end items-center" onClick={e => e.stopPropagation()}>
-            <NotesTip notes={r.message} />
             {r.candidate_id ? (
               <button onClick={() => router.push(`/dashboard/candidates/${r.candidate_id}`)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-gray-100 whitespace-nowrap"

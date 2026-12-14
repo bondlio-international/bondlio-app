@@ -44,6 +44,7 @@ export type Application = {
   page: string | null
   status: AppStatus
   candidate_id: number | null
+  notes: string | null
 }
 
 // Formda sorulan işler: değerler programdaki hizmet adlarıyla (lookups.services) birebir aynı
