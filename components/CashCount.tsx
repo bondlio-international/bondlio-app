@@ -88,7 +88,7 @@ export function CashCount({ account, accountLabel, systemBalance, lang, isAdmin 
   const inputSt = { border: `1px solid ${C.border}`, color: C.text }
   return (
     <Card title={tx(lang, 'Kasa sayımı', 'Cash count')} icon={<Coins size={15} color="#B45309" />} tint="#fffbeb">
-      <div className="grid 2xl:grid-cols-2 2xl:divide-x" style={{ borderColor: C.border }}>
+      <div className="grid 2xl:grid-cols-2 2xl:divide-x 2xl:divide-[#ede9e3]">
         {/* Sayım */}
         <div className="p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -157,7 +157,7 @@ export function CashCount({ account, accountLabel, systemBalance, lang, isAdmin 
         <div className="p-4 border-t 2xl:border-t-0" style={{ borderColor: C.border }}>
           <p className="text-sm font-semibold mb-2" style={{ color: C.text }}>{tx(lang, 'Geçmiş sayımlar', 'Past counts')}</p>
           {history.length === 0 ? <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Henüz sayım yok.', 'No counts yet.')}</p> : (
-            <div className="divide-y" style={{ borderColor: C.border }}>
+            <div className="divide-y divide-[#ede9e3]">
               {history.map(h => {
                 const d = Number(h.total) - Number(h.system_balance ?? 0)
                 const match = Math.abs(d) < 0.005

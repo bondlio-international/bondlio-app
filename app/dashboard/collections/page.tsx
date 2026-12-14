@@ -394,7 +394,7 @@ function MoneyCard({ title, sub, cur, v, lang, highlight, action, note }: {
     [tx(lang, 'Bu ay vadeli', 'Due this month'), v.thisMonth, '#D97706'],
   ]
   return (
-    <div className="rounded-2xl p-4" style={{ border: `1px solid ${highlight ? '#bbf7d0' : C.border}`, background: highlight ? TINT.income : '#fff' }}>
+    <div className="rounded-2xl p-4" style={{ border: `1px solid ${highlight ? '#bbf7d0' : C.border}`, background: highlight ? '#ffebeb' : '#fff' }}>
       <div className="flex items-start gap-2 mb-2">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold" style={{ color: C.text }}>{title}</p>
