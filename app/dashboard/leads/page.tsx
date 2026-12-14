@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Trash2, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, Phone,
+  Trash2, Pencil, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, Phone,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -16,6 +16,7 @@ import { C, TINT, tx, IdCell, NotesTip, Lamp, Pill, Tip } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { MobileCards } from '@/components/MobileCards'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
+import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
 import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, waLink, redLines } from '@/lib/web-leads'
 
 /** Talebin işveren notuna yazılacak Türkçe özeti */
@@ -68,10 +69,26 @@ export default function LeadsPage() {
     setRows(rs => rs.map(r => (r.id === lead.id ? { ...r, status } : r)))
   }
 
+  const [editing, setEditing] = useState<Lead | null>(null)
+  const pick = (keys: string[]): [string, string][] => keys.map(k => [k, t(OPTION[k])])
+  const editFields: EditField[] = [
+    { key: 'name', label: tx(lang, 'Ad', 'Name'), required: true, max: 80 },
+    { key: 'phone', label: tx(lang, 'Telefon', 'Phone'), required: true, max: 20 },
+    { key: 'city', label: tx(lang, 'Şehir', 'City'), required: true, max: 40 },
+    { key: 'district', label: tx(lang, 'İlçe', 'District'), max: 60 },
+    { key: 'arrangement', label: tx(lang, 'Çalışma düzeni', 'Arrangement'), type: 'select', options: pick(['live_in', 'daytime', 'undecided']) },
+    { key: 'condition', label: tx(lang, 'Yaşlının durumu', 'Condition'), type: 'select', options: pick(['independent', 'partial', 'full']) },
+    { key: 'frequency', label: tx(lang, 'Temizlik sıklığı', 'Cleaning frequency'), type: 'select', options: pick(['weekly', 'few_days', 'daily']) },
+    { key: 'timing', label: tx(lang, 'Ne zaman', 'Timing'), type: 'select', options: pick(['asap', 'within_month', 'one_three_months', 'researching']) },
+    { key: 'red_lines_other', label: tx(lang, 'Diğer kırmızı çizgi', 'Other deal-breaker'), max: 200, wide: true },
+    { key: 'message', label: tx(lang, 'Not', 'Note'), type: 'textarea', max: 600 },
+  ]
+
   const remove = async (lead: Lead) => {
     if (!await askConfirm(tx(lang, 'Bu talep silinsin mi?', 'Delete this lead?'))) return
-    const { error } = await createClient().from('web_leads').delete().eq('id', lead.id)
+    const { data, error } = await createClient().from('web_leads').delete().eq('id', lead.id).select('id')
     if (error) return notify(error.message)
+    if (!data?.length) return notify(tx(lang, 'Silinemedi: bu işlem için yönetici yetkisi gerekiyor.', 'Not deleted: admin rights are needed.'))
     setRows(rs => rs.filter(r => r.id !== lead.id))
   }
 
@@ -271,6 +288,9 @@ export default function LeadsPage() {
                 <UserPlus size={13} /> {tx(lang, 'İşverenlere ekle', 'Add to employers')}
               </button>
             )}
+            <button onClick={() => setEditing(r)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title={tx(lang, 'Düzenle', 'Edit')}>
+              <Pencil size={15} color="#6B7280" />
+            </button>
             {isAdmin && (
               <button onClick={() => remove(r)} className="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title={tx(lang, 'Sil', 'Delete')}>
                 <Trash2 size={15} color={C.red} />
@@ -411,6 +431,22 @@ export default function LeadsPage() {
           )}
         </div>
       </div>
+      {editing && (
+        <WebRecordEdit
+          title={`${tx(lang, 'Talebi düzenle', 'Edit lead')} #${editing.id}`}
+          fields={editFields}
+          initial={editing as unknown as Record<string, string | number | null>}
+          lang={lang}
+          onClose={() => setEditing(null)}
+          onSave={async patch => {
+            const { data, error } = await createClient().from('web_leads').update(patch).eq('id', editing.id).select('*').single()
+            if (error) return error.message
+            setRows(rs => rs.map(r => (r.id === editing.id ? (data as Lead) : r)))
+            setEditing(null)
+            return null
+          }}
+        />
+      )}
     </div>
   )
 }

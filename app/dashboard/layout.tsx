@@ -113,6 +113,8 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
     if (!isAdmin && ['/dashboard/admin', '/dashboard/users'].includes(href)) return false
     // Aracılar birbirlerini / komisyonları görmesin
     if (userRole === 'agent' && href === '/dashboard/agents') return false
+    // Aracılar genel bakışı (şirket rakamları) görmesin
+    if (userRole === 'agent' && href === '/dashboard') return false
     return true
   }
   const visibleGroups = menuGroups
@@ -268,7 +270,11 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
     if (!roleReady) return
     const allowed = new Set(groups.flatMap(g => g.items.map(i => i.href)))
     const hidden = menuGroups.flatMap(g => g.items.map(i => i.href)).filter(h => h !== '/dashboard' && !allowed.has(h))
-    if (hidden.some(h => pathname.startsWith(h))) router.replace('/dashboard')
+    // Genel bakış kapalıysa açılış sayfası Adaylar (yoksa ilk açık sayfa)
+    const home = allowed.has('/dashboard') ? '/dashboard' : allowed.has('/dashboard/candidates') ? '/dashboard/candidates' : [...allowed][0]
+    if (!home) return
+    if (pathname === '/dashboard' && home !== '/dashboard') router.replace(home)
+    else if (hidden.some(h => pathname.startsWith(h))) router.replace(home)
   }, [roleReady, groups, pathname, router])
   const isActiveHref = (href: string) => href === '/dashboard' ? pathname === href : pathname.startsWith(href)
   return (

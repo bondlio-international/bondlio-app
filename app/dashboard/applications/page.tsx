@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Trash2, UserPlus, ExternalLink, Cigarette, Wine, Ban, Phone, Mail,
+  Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Ban, Phone, Mail,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -16,9 +16,11 @@ import { C, TINT, tx, IdCell, NotesTip, Lamp, Pill, Tip } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { MobileCards } from '@/components/MobileCards'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
+import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
 import { type Txt, STATUS, waLink } from '@/lib/web-leads'
 import {
   type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, AGE_GROUPS, LANG_LABEL, appLocation, appRows, ageOf,
+  APP_CITIES, SALARY_CURRENCIES,
 } from '@/lib/web-applications'
 
 /** Aday notuna yazılacak Türkçe özet */
@@ -42,6 +44,32 @@ export default function ApplicationsPage() {
   const [globalFilter, setGlobalFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [natFilter, setNatFilter] = useState('')
+  const [editing, setEditing] = useState<Application | null>(null)
+
+  const opts = (o: Record<string, Txt>): [string, string][] => Object.entries(o).map(([k, v]) => [k, t(v)])
+  const editFields: EditField[] = [
+    { key: 'full_name', label: tx(lang, 'Ad Soyad', 'Full name'), required: true, max: 80 },
+    { key: 'phone', label: tx(lang, 'Telefon', 'Phone'), required: true, max: 24 },
+    { key: 'email', label: 'E-posta', max: 120 },
+    { key: 'nationality', label: tx(lang, 'Uyruk', 'Nationality'), required: true, max: 40 },
+    { key: 'current_city', label: tx(lang, 'Şehir (Türkiye)', 'City (Turkey)'), type: 'select', options: APP_CITIES.map(c => [c, c]) },
+    { key: 'current_district', label: tx(lang, 'Semt', 'District'), max: 60 },
+    { key: 'current_country', label: tx(lang, 'Ülke (yurt dışı)', 'Country (abroad)'), max: 40 },
+    { key: 'birth_date', label: tx(lang, 'Doğum tarihi', 'Birth date'), type: 'date' },
+    { key: 'religion', label: tx(lang, 'Din', 'Religion'), max: 40 },
+    { key: 'legal_status', label: tx(lang, 'Yasal durum', 'Legal status'), type: 'select', options: opts(LEGAL) },
+    { key: 'work_type', label: tx(lang, 'Çalışma şekli', 'Work type'), type: 'select', options: opts(WORK) },
+    { key: 'experience', label: tx(lang, 'Deneyim', 'Experience'), type: 'select', options: opts(EXPERIENCE) },
+    { key: 'availability', label: tx(lang, 'Ne zaman', 'Available'), type: 'select', options: opts(AVAILABILITY) },
+    { key: 'expected_salary', label: tx(lang, 'Maaş beklentisi', 'Expected salary'), type: 'number' },
+    { key: 'salary_currency', label: tx(lang, 'Para birimi', 'Currency'), type: 'select', options: SALARY_CURRENCIES.map(c => [c, c]) },
+    { key: 'num_children', label: tx(lang, 'Çocuk sayısı', 'Children'), type: 'number' },
+    { key: 'children_ages', label: tx(lang, 'Çocuk yaşları', 'Children ages'), max: 80 },
+    { key: 'reference_name', label: tx(lang, 'Referans adı', 'Reference name'), max: 80 },
+    { key: 'reference_contact', label: tx(lang, 'Referans iletişim', 'Reference contact'), max: 80 },
+    { key: 'message', label: tx(lang, 'Mesaj', 'Message'), type: 'textarea', max: 600 },
+    { key: 'notes', label: tx(lang, 'Ekip notu', 'Team note'), type: 'textarea' },
+  ]
 
   useEffect(() => {
     let alive = true
@@ -66,8 +94,9 @@ export default function ApplicationsPage() {
 
   const remove = async (a: Application) => {
     if (!await askConfirm(tx(lang, 'Bu başvuru silinsin mi?', 'Delete this application?'))) return
-    const { error } = await createClient().from('web_applications').delete().eq('id', a.id)
+    const { data, error } = await createClient().from('web_applications').delete().eq('id', a.id).select('id')
     if (error) return notify(error.message)
+    if (!data?.length) return notify(tx(lang, 'Silinemedi: bu işlem için yönetici yetkisi gerekiyor.', 'Not deleted: admin rights are needed.'))
     setRows(rs => rs.filter(r => r.id !== a.id))
   }
 
@@ -261,6 +290,9 @@ export default function ApplicationsPage() {
                 <UserPlus size={13} /> {tx(lang, 'Adaylara ekle', 'Add to applicants')}
               </button>
             )}
+            <button onClick={() => setEditing(r)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title={tx(lang, 'Düzenle', 'Edit')}>
+              <Pencil size={15} color="#6B7280" />
+            </button>
             {isAdmin && (
               <button onClick={() => remove(r)} className="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title={tx(lang, 'Sil', 'Delete')}>
                 <Trash2 size={15} color={C.red} />
@@ -401,6 +433,22 @@ export default function ApplicationsPage() {
           )}
         </div>
       </div>
+      {editing && (
+        <WebRecordEdit
+          title={`${tx(lang, 'Başvuruyu düzenle', 'Edit application')} #${editing.id}`}
+          fields={editFields}
+          initial={editing as unknown as Record<string, string | number | null>}
+          lang={lang}
+          onClose={() => setEditing(null)}
+          onSave={async patch => {
+            const { data, error } = await createClient().from('web_applications').update(patch).eq('id', editing.id).select('*').single()
+            if (error) return error.message
+            setRows(rs => rs.map(r => (r.id === editing.id ? (data as Application) : r)))
+            setEditing(null)
+            return null
+          }}
+        />
+      )}
     </div>
   )
 }

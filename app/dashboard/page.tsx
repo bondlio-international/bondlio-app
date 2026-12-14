@@ -282,6 +282,9 @@ export default function DashboardPage() {
     </>
   )
 
+  // Aracılar genel bakışı görmez; menü onları Adaylar sayfasına yönlendirir
+  if (userRole === 'agent') return null
+
   return (
     <div className="space-y-4">
       {/* Başlık + dönem + para birimi + kurlar */}
