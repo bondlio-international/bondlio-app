@@ -268,7 +268,7 @@ export default function LeadsPage() {
               <button onClick={() => convert(r)} disabled={busy === r.id}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
                 style={{ background: C.brand }}>
-                <UserPlus size={13} /> {tx(lang, 'İşverene dönüştür', 'Convert')}
+                <UserPlus size={13} /> {tx(lang, 'İşverenlere ekle', 'Add to employers')}
               </button>
             )}
             {isAdmin && (

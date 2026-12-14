@@ -73,7 +73,7 @@ export const TASK: Record<string, Txt & { service: string; also?: string }> = {
 export const STATUS: Record<Status, Txt & { color: string }> = {
   new: { tr: 'Yeni', en: 'New', color: '#E8673A' },
   contacted: { tr: 'Arandı', en: 'Contacted', color: '#2563EB' },
-  converted: { tr: 'İşveren oldu', en: 'Converted', color: '#16A34A' },
+  converted: { tr: 'İşverenlere eklendi', en: 'Added to employers', color: '#16A34A' },
   spam: { tr: 'Spam', en: 'Spam', color: '#9CA3AF' },
 }
 
