@@ -35,29 +35,39 @@ type MenuItem = { href: string; labelTr: string; labelEn: string; icon: typeof L
 
 // Her sayfanın kendi pastel rengi (tablo başlıklarıyla aynı)
 const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
-  { tr: 'Çalışma', en: 'Work', items: [
-    { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: '#fde7dc' },
-    { href: '/dashboard/calendar', labelTr: 'Takvim', labelEn: 'Calendar', icon: CalendarDays, tint: '#E8F0FE' },
-    { href: '/dashboard/leads', labelTr: 'Web İşveren', labelEn: 'Web Employer', icon: Globe, tint: '#fde7dc' },
-    { href: '/dashboard/applications', labelTr: 'Web Aday', labelEn: 'Web Applicant', icon: Inbox, tint: '#d7f5ee' },
-  ] },
-  { tr: 'Kişiler', en: 'People', items: [
-    { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2, tint: '#f7ede4' },
-    { href: '/dashboard/candidates', labelTr: 'Adaylar', labelEn: 'Applicants', icon: Users, tint: '#d7f5ee' },
-    { href: '/dashboard/agents', labelTr: 'Aracılar', labelEn: 'Agents', icon: Handshake, tint: '#d9d3f1' },
-  ] },
-  { tr: 'Para', en: 'Money', items: [
-    { href: '/dashboard/collections', labelTr: 'Tahsilat', labelEn: 'Collections', icon: Wallet, tint: '#caf3dd' },
-    { href: '/dashboard/cash', labelTr: 'Kasa & Hesaplar', labelEn: 'Cash & Accounts', icon: Landmark, tint: '#fdf1c7' },
-    { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown, tint: '#ffccd3' },
-  ] },
-  { tr: 'İçerik', en: 'Content', items: [
-    { href: '/dashboard/reports', labelTr: 'İş İlanları', labelEn: 'Job Offers', icon: Megaphone, tint: '#fff3c4' },
-  ] },
-  { tr: 'Ayarlar', en: 'Settings', items: [
-    { href: '/dashboard/users', labelTr: 'Kullanıcılar & Roller', labelEn: 'Users & Roles', icon: ShieldCheck, tint: '#eceaf0' },
-    { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings, tint: '#eceaf0' },
-  ] },
+  {
+    tr: 'Çalışma', en: 'Work', items: [
+      { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: '#fde7dc' },
+      { href: '/dashboard/calendar', labelTr: 'Takvim', labelEn: 'Calendar', icon: CalendarDays, tint: '#E8F0FE' },
+      { href: '/dashboard/leads', labelTr: 'Web · İşveren', labelEn: 'Web · Employer', icon: Globe, tint: '#fde7dc' },
+      { href: '/dashboard/applications', labelTr: 'Web · Aday', labelEn: 'Web · Applicant', icon: Inbox, tint: '#d7f5ee' },
+    ]
+  },
+  {
+    tr: 'Kişiler', en: 'People', items: [
+      { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2, tint: '#f7ede4' },
+      { href: '/dashboard/candidates', labelTr: 'Adaylar', labelEn: 'Applicants', icon: Users, tint: '#d7f5ee' },
+      { href: '/dashboard/agents', labelTr: 'Aracılar', labelEn: 'Agents', icon: Handshake, tint: '#d9d3f1' },
+    ]
+  },
+  {
+    tr: 'Para', en: 'Money', items: [
+      { href: '/dashboard/collections', labelTr: 'Tahsilat', labelEn: 'Collections', icon: Wallet, tint: '#caf3dd' },
+      { href: '/dashboard/cash', labelTr: 'Kasa & Hesaplar', labelEn: 'Cash & Accounts', icon: Landmark, tint: '#fdf1c7' },
+      { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown, tint: '#ffccd3' },
+    ]
+  },
+  {
+    tr: 'İçerik', en: 'Content', items: [
+      { href: '/dashboard/reports', labelTr: 'İş İlanları', labelEn: 'Job Offers', icon: Megaphone, tint: '#fff3c4' },
+    ]
+  },
+  {
+    tr: 'Ayarlar', en: 'Settings', items: [
+      { href: '/dashboard/users', labelTr: 'Kullanıcılar & Roller', labelEn: 'Users & Roles', icon: ShieldCheck, tint: '#eceaf0' },
+      { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings, tint: '#eceaf0' },
+    ]
+  },
 ]
 
 const ROLE_LABEL: Record<string, { tr: string; en: string; color: string }> = {
