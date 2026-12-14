@@ -261,14 +261,12 @@ export default function ApplicationsPage() {
         return (
           <div className="min-w-[200px] max-w-[300px] space-y-1">
             {r.message && (
-              <p className="text-xs leading-snug whitespace-pre-wrap rounded-lg px-2.5 py-1.5 line-clamp-4"
-                title={r.message} style={{ background: '#FFF7ED', color: C.text, borderLeft: '3px solid #E8673A' }}>
+              <p className="text-xs leading-snug whitespace-pre-wrap" style={{ color: C.text }}>
                 {r.message}
               </p>
             )}
             {r.notes && (
-              <p className="text-xs leading-snug whitespace-pre-wrap rounded-lg px-2.5 py-1.5 line-clamp-3"
-                title={r.notes} style={{ background: '#EFF6FF', color: C.text, borderLeft: '3px solid #2563EB' }}>
+              <p className="text-xs leading-snug whitespace-pre-wrap" style={{ color: C.text }}>
                 <span className="font-semibold" style={{ color: '#2563EB' }}>{tx(lang, 'Ekip: ', 'Team: ')}</span>{r.notes}
               </p>
             )}
@@ -356,7 +354,7 @@ export default function ApplicationsPage() {
     <div>
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: `1px solid ${C.border}` }}>
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: C.text }}>
-          {tx(lang, 'Web Başvuruları', 'Web Applications')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
+          {tx(lang, 'Web › Aday Başvuruları', 'Web › Job Applications')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
         </h2>
         {newCount > 0 && <Pill color={C.brand} solid>{newCount} {tx(lang, 'yeni', 'new')}</Pill>}
         <div className="relative flex-1 min-w-48">

@@ -1,6 +1,6 @@
 'use client'
 
-// Web Talepleri / Web Başvuruları: siteden gelen kaydın düzeltilebilen alanları için küçük düzenleme penceresi.
+// Web › İşveren Talepleri / Aday Başvuruları: siteden gelen kaydın düzeltilebilen alanları için küçük düzenleme penceresi.
 
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'

@@ -38,8 +38,10 @@ const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
   { tr: 'Çalışma', en: 'Work', items: [
     { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: '#fde7dc' },
     { href: '/dashboard/calendar', labelTr: 'Takvim', labelEn: 'Calendar', icon: CalendarDays, tint: '#E8F0FE' },
-    { href: '/dashboard/leads', labelTr: 'Web Talepleri', labelEn: 'Web Leads', icon: Globe, tint: '#fde7dc' },
-    { href: '/dashboard/applications', labelTr: 'Web Başvuruları', labelEn: 'Web Applications', icon: Inbox, tint: '#d7f5ee' },
+  ] },
+  { tr: 'Web', en: 'Web', items: [
+    { href: '/dashboard/leads', labelTr: 'İşveren Talepleri', labelEn: 'Employer Requests', icon: Globe, tint: '#fde7dc' },
+    { href: '/dashboard/applications', labelTr: 'Aday Başvuruları', labelEn: 'Job Applications', icon: Inbox, tint: '#d7f5ee' },
   ] },
   { tr: 'Kişiler', en: 'People', items: [
     { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2, tint: '#f7ede4' },

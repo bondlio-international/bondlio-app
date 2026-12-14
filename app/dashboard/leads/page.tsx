@@ -259,8 +259,7 @@ export default function LeadsPage() {
         return (
           <div className="min-w-[200px] max-w-[300px] space-y-1">
             {r.message && (
-              <p className="text-xs leading-snug whitespace-pre-wrap rounded-lg px-2.5 py-1.5 line-clamp-4"
-                title={r.message} style={{ background: '#FFF7ED', color: C.text, borderLeft: '3px solid #E8673A' }}>
+              <p className="text-xs leading-snug whitespace-pre-wrap" style={{ color: C.text }}>
                 {r.message}
               </p>
             )}
@@ -348,7 +347,7 @@ export default function LeadsPage() {
     <div>
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: `1px solid ${C.border}` }}>
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: C.text }}>
-          {tx(lang, 'Web Talepleri', 'Web Leads')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
+          {tx(lang, 'Web › İşveren Talepleri', 'Web › Employer Requests')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
         </h2>
         {newCount > 0 && <Pill color={C.brand} solid>{newCount} {tx(lang, 'yeni', 'new')}</Pill>}
         <div className="relative flex-1 min-w-48">
