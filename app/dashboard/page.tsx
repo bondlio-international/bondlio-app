@@ -24,7 +24,7 @@ type Kind = PeriodKind
 // ── Veri ─────────────────────────────────────────────────────────────────
 type Named = { full_name: string | null } | null
 type Match = {
-  id: number; employer_id: number | null; request_id: number | null; start_date: string | null; is_active: boolean | null; replacement_requested: boolean | null
+  id: number; employer_id: number | null; request_id: number | null; start_date: string | null; is_active: boolean | null; replacement_requested: boolean | null; replacement_requested_on: string | null
   bondlio_fee: number | null; fee_currency: string | null; employers: Named; candidates: Named
 }
 type Inst = { match_id: number; account: string | null; amount: number; currency: string; fee_equiv: number | null; paid: boolean; due_date: string | null; paid_date: string | null }
@@ -90,7 +90,7 @@ export default function DashboardPage() {
     const until = new Date(today + 'T00:00:00Z'); until.setUTCDate(until.getUTCDate() + 2)
     Promise.all([
       fetchOrders(sb),
-      sb.from('matches').select('id, employer_id, request_id, start_date, is_active, replacement_requested, bondlio_fee, fee_currency, employers(full_name), candidates(full_name)')
+      sb.from('matches').select('id, employer_id, request_id, start_date, is_active, replacement_requested, replacement_requested_on, bondlio_fee, fee_currency, employers(full_name), candidates(full_name)')
         .overrideTypes<Match[], { merge: false }>(),
       sb.from('request_candidates').select('status, created_at, updated_at'),
       sb.from('candidates').select('nationality, origin_country, availability, blacklist, created_at, apply_date'),
@@ -442,7 +442,7 @@ export default function DashboardPage() {
                                 <li key={r.id}>
                                   <Link href={`/dashboard/employers/${r.employer_id}`} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-orange-50">
                                     <span style={{ color: C.text }}><strong className="font-medium">{r.employers?.full_name ?? '—'}</strong> · {r.candidates?.full_name ?? '—'}</span>
-                                    {r.start_date && <span className="shrink-0 text-xs tabular-nums" style={{ color: C.muted }}>{fmtDate(r.start_date)}</span>}
+                                    <span className="shrink-0 text-xs tabular-nums" style={{ color: '#B45309' }}>{r.replacement_requested_on ? fmtDate(r.replacement_requested_on) : tx(lang, 'tarih yok', 'no date')}</span>
                                   </Link>
                                 </li>
                               ))}

@@ -29,7 +29,7 @@ export type Placement = {
   start_date: string | null; end_date: string | null; status: string | null; is_active: boolean | null
   service_type: string | null; work_type: string | null
   followup_week1: boolean | null; followup_month1: boolean | null; followup_month3: boolean | null
-  replacement_requested: boolean | null; salary: number | null; salary_currency: string | null
+  replacement_requested: boolean | null; replacement_requested_on?: string | null; salary: number | null; salary_currency: string | null
   bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount?: number | null
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
@@ -207,11 +207,21 @@ export function JobCard({
     if (!await askConfirm(tx(lang, 'Garanti kapsamında aynı kriterlerle yeni bir talep açılsın mı?', 'Open a new order with the same criteria under guarantee?'))) return
     const { id: _id, created_at: _c, ...criteria } = job
     void _id; void _c
-    await supabase.from('requests').insert({
+    const ins = await supabase.from('requests').insert({
       ...criteria, stage: 'Aday Aranıyor', is_active: true, alert_date: null, alert_time: null,
       notes: tx(lang, `Garanti değişimi — Talep #${job.id}, yerleşme #${placement.id}`, `Guarantee replacement — order #${job.id}, placement #${placement.id}`),
     })
-    await supabase.from('matches').update({ replacement_requested: true }).eq('id', placement.id)
+    if (ins.error) return notify(ins.error.message)
+    const up = await supabase.from('matches').update({ replacement_requested: true, replacement_requested_on: today() }).eq('id', placement.id)
+    if (up.error) return notify(up.error.message)
+    onChanged()
+  }
+
+  async function clearReplacement() {
+    if (!placement) return
+    if (!await askConfirm(tx(lang, 'Değişim talebi işareti kaldırılsın mı? Açılmış yeni talep varsa o kalır.', 'Remove the replacement flag? Any new order already opened stays.'))) return
+    const { error } = await supabase.from('matches').update({ replacement_requested: false, replacement_requested_on: null }).eq('id', placement.id)
+    if (error) return notify(error.message)
     onChanged()
   }
 
@@ -448,9 +458,20 @@ export function JobCard({
                   </Tip>
                 )}
                 {placement.status && <Pill color={statusColor(placement.status)} solid>{showName(placement.status, lookups.matchStatus, lang)}</Pill>}
+                {placement.replacement_requested && (
+                  <Tip label={tx(lang, 'İşareti kaldırmak için tıkla', 'Click to remove the flag')}>
+                    <button onClick={clearReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                      style={{ background: '#FEF3C7', color: '#B45309' }}>
+                      <RefreshCw size={11} /> {tx(lang, 'Değişim talep edildi', 'Replacement requested')}{placement.replacement_requested_on ? ` · ${fmtDate(placement.replacement_requested_on)}` : ''} <X size={11} />
+                    </button>
+                  </Tip>
+                )}
                 {inGuarantee && !placement.replacement_requested && (
-                  <Tip label={tx(lang, 'Garanti değişimi: aynı kriterlerle yeni talep', 'Guarantee replacement: new order')}>
-                    <button onClick={requestReplacement} className="p-1.5 rounded-lg hover:bg-white"><RefreshCw size={14} color="#0EA5E9" /></button>
+                  <Tip label={tx(lang, 'Garanti değişimi: aynı kriterlerle yeni talep açılır', 'Guarantee replacement: opens a new order with the same criteria')}>
+                    <button onClick={requestReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold hover:opacity-80"
+                      style={{ background: '#E0F2FE', color: '#0369A1' }}>
+                      <RefreshCw size={11} /> {tx(lang, 'Değişim talebi ekle', 'Add replacement request')}
+                    </button>
                   </Tip>
                 )}
                 <Tip label={tx(lang, 'Yerleşmeyi düzenle', 'Edit placement')}>
@@ -869,6 +890,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
     salary_currency: (placement ? placement.salary_currency : job.salary_currency) ?? 'USD',
     status: placement?.status ?? 'Devam Ediyor',
     is_active: placement?.is_active ?? true,
+    replacement_requested: placement?.replacement_requested ?? false,
+    replacement_requested_on: placement?.replacement_requested_on ?? '',
     bondlio_fee: placement ? String(placement.bondlio_fee ?? '') : null,
     fee_currency: placement ? (placement.fee_currency ?? 'USD') : null,
     employer_agent_id: String((placement ? placement.employer_agent_id : employerAgentId) ?? ''),
@@ -889,7 +912,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
     setSaving(true)
     const base = {
       start_date: f.start_date || null, end_date: f.end_date || null,
-      salary: num(f.salary), salary_currency: f.salary_currency, status: f.status, is_active: f.is_active, notes: f.notes || null,
+      salary: num(f.salary), salary_currency: f.salary_currency, status: f.status, is_active: f.is_active, replacement_requested: f.replacement_requested,
+      replacement_requested_on: f.replacement_requested ? (f.replacement_requested_on || today()) : null, notes: f.notes || null,
     }
     const money = canSeeMoney ? {
       ...(placement?.fee_waived_amount == null ? { bondlio_fee: num(feeAmount), fee_currency: feeCurrency } : {}),
@@ -943,6 +967,16 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
           <label className="inline-flex items-center gap-2 text-sm" style={{ color: C.text }}>
             <input type="checkbox" checked={f.is_active} onChange={e => set('is_active', e.target.checked)} /> {tx(lang, 'Aktif (çalışıyor)', 'Active (working)')}
           </label>
+          {placement && (
+            <label className="inline-flex items-center gap-2 text-sm ml-4" style={{ color: f.replacement_requested ? '#B45309' : C.text }}>
+              <input type="checkbox" checked={f.replacement_requested} onChange={e => set('replacement_requested', e.target.checked)} /> {tx(lang, 'Değişim talep edildi', 'Replacement requested')}
+            </label>
+          )}
+          {placement && f.replacement_requested && (
+            <input type="date" value={f.replacement_requested_on} onChange={e => set('replacement_requested_on', e.target.value)}
+              aria-label={tx(lang, 'Değişim talep tarihi', 'Replacement request date')}
+              className="ml-2 px-2 py-1 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.border}`, color: C.text }} />
+          )}
 
           {canSeeMoney && (
             <div className="rounded-xl p-3 space-y-3" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
