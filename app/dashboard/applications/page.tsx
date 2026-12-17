@@ -144,6 +144,9 @@ export default function ApplicationsPage() {
       return notify(error?.message ?? tx(lang, 'Aday açılamadı.', 'Could not create applicant.'))
     }
     await supabase.from('web_applications').update({ status: 'converted', candidate_id: cand.id }).eq('id', a.id)
+    // Yeni aday → Drive klasörü oluştur (aday formundaki gibi); açılamazsa aday yine de kalır
+    const drive = await supabase.functions.invoke('create-drive-folder', { body: { candidate_id: cand.id, full_name: a.full_name } })
+    if (drive.error) notify(tx(lang, 'Aday açıldı ama Drive klasörü oluşturulamadı.', 'Applicant created, but the Drive folder could not be created.'))
     setBusy(null)
     router.push(`/dashboard/candidates/${cand.id}`)
   }
