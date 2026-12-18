@@ -102,8 +102,8 @@ export default function CandidatesPage() {
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
           {row.original.blacklist && <AlertCircle size={13} color="#EF4444" />}
-          <div className="min-w-0 max-w-32">
-            <p className="text-sm font-medium leading-tight" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
+          <div className="min-w-0 max-w-40">
+            <p className="text-sm font-medium leading-tight whitespace-nowrap" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
             <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} lang={lang} />
             {row.original.email && <p className="text-xs truncate" title={row.original.email} style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
           </div>
@@ -113,11 +113,11 @@ export default function CandidatesPage() {
     {
       id: 'nationality',
       accessorFn: row => row.origin_country || countryFromNationality(row.nationality) || '',
-      header: lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket Ülkesi',
+      header: lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket',
       filterFn: 'equals',
       cell: ({ row }) => (
         <div>
-          <p className="text-sm" style={{ color: '#4A4A4A' }}>
+          <p className="text-xs font-medium" style={{ color: '#4A4A4A' }}>
             {showName(row.original.origin_country || countryFromNationality(row.original.nationality) || '', lookups.countries, lang)}
           </p>
           {row.original.origin_city && (
@@ -443,7 +443,7 @@ export default function CandidatesPage() {
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: '#d7f5ee', borderBottom: '1px solid #ede9e3' }}>
                       {hg.headers.map(header => (
-                        <th key={header.id} className="text-left px-2.5 py-3">
+                        <th key={header.id} className="text-left px-2 py-3">
                           {header.isPlaceholder ? null : (
                             <div
                               className={`flex items-center gap-1 text-xs font-semibold tracking-wide select-none ${header.column.getCanSort() ? 'cursor-pointer' : ''}`}
@@ -478,7 +478,7 @@ export default function CandidatesPage() {
                         onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
                         onMouseLeave={e => e.currentTarget.style.background = row.original.blacklist ? '#fff5f5' : 'transparent'}>
                         {row.getVisibleCells().map(cell => (
-                          <td key={cell.id} className="px-2.5 py-3">
+                          <td key={cell.id} className="px-2 py-3">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
                         ))}
@@ -542,7 +542,7 @@ function ContactLine({ phone, whatsapp, lang }: { phone: string | null; whatsapp
   const stop = (e: React.MouseEvent) => e.stopPropagation()
   const link = 'inline-flex items-center gap-1 hover:underline'
   return (
-    <p className="text-xs flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: '#9CA3AF' }}>
+    <div className="text-xs flex flex-col items-start gap-0.5 whitespace-nowrap" style={{ color: '#9CA3AF' }}>
       {phone && (
         <a href={`tel:${phone}`} onClick={stop} className={link} title={lang === 'en' ? 'Call' : 'Ara'}>
           <Phone size={12} color="#3B82F6" /> {phone}
@@ -550,9 +550,9 @@ function ContactLine({ phone, whatsapp, lang }: { phone: string | null; whatsapp
       )}
       {wa && (
         <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={stop} className={link} title="WhatsApp">
-          <WhatsAppIcon size={12} />{!sameNumber || !phone ? <> {whatsapp}</> : null}
+          <WhatsAppIcon size={12} /> {sameNumber ? (phone ?? whatsapp) : whatsapp}
         </a>
       )}
-    </p>
+    </div>
   )
 }
