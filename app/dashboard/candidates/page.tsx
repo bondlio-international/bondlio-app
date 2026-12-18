@@ -178,7 +178,7 @@ export default function CandidatesPage() {
         const skills = (getValue() as string[]) ?? []
         if (!skills.length) return <span style={{ color: C.faint }}>—</span>
         const names = [...new Set(skills)].map(skill => showName(skill, lookups.services, lang))
-        return <p className="max-w-56 text-xs leading-relaxed" style={{ color: C.text }}>{names.join(', ')}</p>
+        return <p className="min-w-56 max-w-80 text-xs leading-snug" style={{ color: C.text }}>{names.join(', ')}</p>
       },
     },
     {
@@ -249,9 +249,9 @@ export default function CandidatesPage() {
         const agentName = agentNames.get(String(row.original.agent_id))
         return (
           <div>
-            <div className="flex gap-0.5">
+            <div className="flex gap-px">
               {[1, 2, 3, 4, 5].map(i => (
-                <Star key={i} size={12}
+                <Star key={i} size={9}
                   fill={i <= Number(getValue() ?? 0) ? '#E8673A' : 'none'}
                   color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
               ))}
