@@ -16,6 +16,8 @@ export type JobRow = {
   service: string | null
   city: string | null
   work_type: string | null
+  work_start: string | null
+  work_end: string | null
   salary_currency: string | null
   max_salary: number | null
   min_salary: number | null
@@ -54,6 +56,9 @@ export type JobRow = {
   created_at: string
 }
 
+/** Gündüzlü işlerde (yalnız yatılı değilse) çalışma saati istenir */
+export const needsHours = (workType: string | null | undefined) => !!workType && workType.includes('Gündüzlü')
+
 /** Add / edit a job's criteria (opened from the employer card). */
 export function JobForm({ request, employerId, lookups, lang, onClose, onSave }: {
   request: JobRow | null
@@ -73,6 +78,8 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
     service: request?.service ?? '',
     city: request?.city ?? '',
     work_type: request?.work_type ?? '',
+    work_start: (request?.work_start ?? '09:00').slice(0, 5),
+    work_end: (request?.work_end ?? '17:00').slice(0, 5),
     salary_currency: request?.salary_currency ?? 'USD',
     max_salary: request?.max_salary ?? '',
     min_salary: request?.min_salary ?? '',
@@ -126,6 +133,11 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
       notify(lang === 'en' ? 'Min salary cannot be higher than max salary.' : 'Min maaş, max maaştan büyük olamaz.')
       return
     }
+    const hasHours = needsHours(form.work_type)
+    if (hasHours && (!form.work_start || !form.work_end)) {
+      notify(lang === 'en' ? 'Please enter working hours.' : 'Lütfen çalışma saatlerini girin.')
+      return
+    }
     setSaving(true)
     const payload = {
       ...form,
@@ -145,6 +157,8 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
       farewell_date: form.farewell_date || null,
       alert_date: form.alert_date || null,
       alert_time: form.alert_time || null,
+      work_start: hasHours ? form.work_start || null : null,
+      work_end: hasHours ? form.work_end || null : null,
     }
     if (request) {
       const { error } = await supabase.from('requests').update(payload).eq('id', request.id)
@@ -166,6 +180,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
   }, [onClose])
 
   const en = lang === 'en'
+  const hours = needsHours(form.work_type)
   const inp = 'w-full min-w-0 px-3 py-2 rounded-lg text-sm outline-none bg-white'
   const inpStyle = { border: '1px solid #ede9e3', color: '#4A4A4A' }
   const chip = (on: boolean, color = '#E8673A') => ({
@@ -199,27 +214,36 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
 
           {/* 1 · İş */}
           <Section icon={<Briefcase size={15} color="#E8673A" />} title={en ? 'Service to provide' : 'Verilecek Hizmet'}>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <Field label={`${L.service} ${en ? '(job title)' : '(iş başlığı)'}`}>
+            <div className="grid grid-cols-2 lg:grid-cols-12 gap-3">
+              <Field className={hours ? 'lg:col-span-3' : 'lg:col-span-4'} label={`${L.service} ${en ? '(job title)' : '(iş başlığı)'}`}>
                 <select value={form.service} onChange={e => setForm(f => ({ ...f, service: e.target.value, responsibilities: f.responsibilities.filter(v => v !== e.target.value) }))}
                   className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {lookups.services.map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.services, lang)}</option>)}
                 </select>
               </Field>
-              <Field label={L.workType}>
+              <Field className="lg:col-span-2" label={L.workType}>
                 <select value={form.work_type} onChange={e => set('work_type', e.target.value)} className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {lookups.workTypes.map(w => <option key={w.id} value={w.name}>{showName(w.name, lookups.workTypes, lang)}</option>)}
                 </select>
               </Field>
-              <Field label={L.city}>
+              {hours && (
+                <Field className="col-span-2 lg:col-span-3" label={en ? 'Working hours' : 'Çalışma saatleri'}>
+                  <div className="flex items-center gap-1.5">
+                    <input type="time" value={form.work_start} onChange={e => set('work_start', e.target.value)} className={inp} style={inpStyle} />
+                    <span className="text-xs" style={{ color: '#9CA3AF' }}>–</span>
+                    <input type="time" value={form.work_end} onChange={e => set('work_end', e.target.value)} className={inp} style={inpStyle} />
+                  </div>
+                </Field>
+              )}
+              <Field className={hours ? 'lg:col-span-2' : 'lg:col-span-3'} label={L.city}>
                 <select value={form.city} onChange={e => set('city', e.target.value)} className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {lookups.cities?.map(c => <option key={c.id} value={c.name}>{en ? (c.name_en || c.name) : c.name}</option>)}
                 </select>
               </Field>
-              <Field label={L.stage}>
+              <Field className={hours ? 'lg:col-span-2' : 'lg:col-span-3'} label={L.stage}>
                 <select value={form.stage} onChange={e => set('stage', e.target.value)} className={inp} style={inpStyle}>
                   {lookups.requestStages.map(s => <option key={s.id} value={s.name}>{en ? (s.name_en || s.name) : s.name}</option>)}
                 </select>
@@ -434,9 +458,9 @@ function Section({ icon, title, hint, children }: { icon: ReactNode; title: stri
   )
 }
 
-function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+function Field({ label, wide, className, children }: { label: string; wide?: boolean; className?: string; children: ReactNode }) {
   return (
-    <div className={wide ? 'col-span-full sm:col-span-2' : ''}>
+    <div className={className ?? (wide ? 'col-span-full sm:col-span-2' : '')}>
       <label className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
       {children}
     </div>

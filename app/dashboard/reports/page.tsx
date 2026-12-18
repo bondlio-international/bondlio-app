@@ -17,6 +17,8 @@ type Request = {
   service: string
   city: string
   work_type: string
+  work_start: string | null
+  work_end: string | null
   max_salary: number
   salary_currency: string
   desired_nationality: string[]
@@ -471,6 +473,7 @@ export default function ReportsPage() {
             }}>
               <span style={{ color: '#ca4705', fontSize: '12px', fontWeight: '700', textTransform: 'uppercase' }}>
                 {reportLang === 'en' ? toEn(r.work_type || '', workLookup).toLocaleUpperCase('en-US') : r.work_type}
+                {r.work_type.includes('Gündüzlü') && r.work_start && r.work_end && ` · ${r.work_start.slice(0, 5)}–${r.work_end.slice(0, 5)}`}
               </span>
             </div>
           )}
