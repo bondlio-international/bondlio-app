@@ -145,6 +145,7 @@ export default function EmployerCardPage() {
                 {emp.blacklist ? <BlacklistMark on lang={lang} size={16} /> : emp.yellow_card && <YellowCardMark lang={lang} size={16} />}
               </span>
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{emp.full_name}</h2>
+              <span className="text-xs font-medium" style={{ color: C.muted }}>#{emp.id}</span>
               {emp.blacklist && <Pill color={C.red} solid>{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</Pill>}
               <Stars value={emp.rank} size={12} />
             </div>
