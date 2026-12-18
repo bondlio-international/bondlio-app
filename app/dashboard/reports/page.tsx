@@ -466,12 +466,12 @@ export default function ReportsPage() {
           {r.work_type && (
             <div style={{
               display: 'inline-block',
-              background: '#ffffffe8',
+              background: r.work_type === 'Gündüzlü' ? '#DBEAFE' : '#ffffffe8',
               borderRadius: '12px',
               padding: '0px 10px',
               marginTop: '2px',
             }}>
-              <span style={{ color: '#ca4705', fontSize: '12px', fontWeight: '700', textTransform: 'uppercase' }}>
+              <span style={{ color: r.work_type === 'Gündüzlü' ? '#1D4ED8' : '#ca4705', fontSize: '12px', fontWeight: '700', textTransform: 'uppercase' }}>
                 {reportLang === 'en' ? toEn(r.work_type || '', workLookup).toLocaleUpperCase('en-US') : r.work_type}
                 {r.work_type.includes('Gündüzlü') && r.work_start && r.work_end && ` · ${r.work_start.slice(0, 5)}–${r.work_end.slice(0, 5)}`}
               </span>
