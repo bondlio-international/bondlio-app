@@ -93,7 +93,15 @@ export default function CandidatesPage() {
     {
       accessorKey: 'created_at',
       header: tx(lang, 'Tarih', 'Date'),
-      cell: ({ row }) => <DateTimeCell at={row.original.created_at} />,
+      cell: ({ row }) => {
+        const agentName = row.original.agent_id != null ? agentNames.get(String(row.original.agent_id)) : undefined
+        return (
+          <div>
+            <DateTimeCell at={row.original.created_at} />
+            {agentName && <div className="mt-1.5 max-w-20"><ReferringAgentBadge agentId={row.original.agent_id!} name={agentName} /></div>}
+          </div>
+        )
+      },
     },
     {
       accessorKey: 'full_name',
@@ -113,7 +121,7 @@ export default function CandidatesPage() {
     {
       id: 'nationality',
       accessorFn: row => row.origin_country || countryFromNationality(row.nationality) || '',
-      header: lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket',
+      header: lang === 'en' ? 'Origin' : 'Orj. Ülke',
       filterFn: 'equals',
       cell: ({ row }) => (
         <div>
@@ -132,7 +140,7 @@ export default function CandidatesPage() {
     {
       id: 'location',
       accessorFn: row => row.current_city ?? '',
-      header: L.location,
+      header: tx(lang, 'Nerede', 'Where'),
       cell: ({ row }) => (
         <div>
           <p className="text-sm" style={{ color: '#4A4A4A' }}>
@@ -156,7 +164,7 @@ export default function CandidatesPage() {
         const workType = showName(r.work_type, lookups.workTypes, lang)
         const religion = showName(r.religion, lookups.religions, lang)
         return (
-          <div>
+          <div className="max-w-20">
             {workType && (
               <p className="text-xs font-medium" style={{ color: '#4A4A4A' }}>{workType}</p>
             )}
@@ -164,9 +172,9 @@ export default function CandidatesPage() {
               {[
                 r.birth_date ? `${new Date().getFullYear() - new Date(r.birth_date).getFullYear()} ${lang === 'en' ? 'yo' : 'yaş'}` : null,
                 r.num_children != null ? `${r.num_children} ${lang === 'en' ? 'kids' : 'çocuk'}${r.num_children > 0 && r.children_ages ? ` (${r.children_ages})` : ''}` : null,
-                religion || null,
               ].filter(Boolean).join(', ') || '—'}
             </p>
+            {religion && <p className="text-xs" style={{ color: '#9CA3AF' }}>{religion}</p>}
           </div>
         )
       },
@@ -178,7 +186,7 @@ export default function CandidatesPage() {
         const skills = (getValue() as string[]) ?? []
         if (!skills.length) return <span style={{ color: C.faint }}>—</span>
         const names = [...new Set(skills)].map(skill => showName(skill, lookups.services, lang))
-        return <p className="max-w-52 text-xs leading-snug" style={{ color: C.text }}>{names.join(', ')}</p>
+        return <p className="min-w-[64px] max-w-64 text-xs leading-snug" style={{ color: C.text }}>{names.join(', ')}</p>
       },
     },
     {
@@ -215,7 +223,7 @@ export default function CandidatesPage() {
       id: 'traits',
       header: L.features,
       cell: ({ row }) => (
-        <div className="grid grid-cols-3 gap-x-1.5 gap-y-1 w-max">
+        <div className="grid grid-cols-3 gap-3 w-max">
           {[
             { icon: Waves, val: row.original.can_swim, label: row.original.can_swim ? L.canSwim : L.cannotSwim, color: '#3B82F6' },
             { icon: Cigarette, val: row.original.smokes, label: row.original.smokes ? L.smokes : L.notSmokes, color: '#F59E0B' },
@@ -225,7 +233,7 @@ export default function CandidatesPage() {
             { icon: ArrowRightFromLine, val: row.original.ok_to_relocate, label: row.original.ok_to_relocate ? L.okToRelocate : L.notOkToRelocate, color: '#10B981' },
           ].map(({ icon: Icon, val, label, color }) => (
             <div key={label} className="relative group">
-              <Icon size={13} color={val ? color : '#E5E7EB'} />
+              <Icon size={15} color={val ? color : '#E5E7EB'} />
               <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 px-2 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap invisible group-hover:visible"
                 style={{ background: '#1F2937', color: '#fff' }}>
                 {label}
@@ -245,22 +253,16 @@ export default function CandidatesPage() {
     {
       accessorKey: 'rank',
       header: L.rank,
-      cell: ({ getValue, row }) => {
-        const agentName = agentNames.get(String(row.original.agent_id))
+      cell: ({ getValue }) => {
         return (
           <div>
-            <div className="flex gap-px">
+            <div className="flex gap-0.5">
               {[1, 2, 3, 4, 5].map(i => (
-                <Star key={i} size={9}
+                <Star key={i} size={12}
                   fill={i <= Number(getValue() ?? 0) ? '#E8673A' : 'none'}
                   color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
               ))}
             </div>
-            {agentName && row.original.agent_id != null && (
-              <div className="mt-1 max-w-16">
-                <ReferringAgentBadge agentId={row.original.agent_id} name={agentName} />
-              </div>
-            )}
           </div>
         )
       },

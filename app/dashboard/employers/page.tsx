@@ -17,7 +17,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
 import { formatChildAges } from '@/lib/child-ages'
 import {
-  C, TINT, tx, IdCell, DateTimeCell, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, YellowCardMark,
+  C, TINT, tx, IdCell, DateTimeCell, ReferringAgentBadge, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, YellowCardMark,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { MobileCards } from '@/components/MobileCards'
@@ -49,13 +49,16 @@ export default function EmployersPage() {
   const [editingEmployer, setEditingEmployer] = useState<Employer | null>(null)
   const [cityFilter, setCityFilter] = useState('')
   const [sourceFilter, setSourceFilter] = useState('')
+  const [agentNames, setAgentNames] = useState<Map<string, string>>(new Map())
 
   const fetchEmployers = useCallback(async () => {
-    const [{ data: emps }, { data: reqs }, { data: ms }] = await Promise.all([
+    const [{ data: emps }, { data: reqs }, { data: ms }, { data: ags }] = await Promise.all([
       supabase.from('employers').select('*').order('created_at', { ascending: false }),
       supabase.from('requests').select('id, employer_id, stage, is_active, service, created_at').order('created_at', { ascending: false }),
       supabase.from('matches').select('id, employer_id, is_active, status'),
+      supabase.from('agents').select('id, full_name'),
     ])
+    setAgentNames(new Map((ags ?? []).map(a => [String(a.id), a.full_name as string])))
     const byEmp = <T extends { employer_id: number }>(list: T[] | null, id: number) => (list ?? []).filter(x => x.employer_id === id)
     setRows((emps ?? []).map(e => ({ ...e, requests: byEmp(reqs as ReqLite[], e.id), matches: byEmp(ms as MatchLite[], e.id) })))
     setLoading(false)
@@ -112,7 +115,15 @@ export default function EmployersPage() {
     {
       accessorKey: 'created_at',
       header: tx(lang, 'Tarih', 'Date'),
-      cell: ({ row }) => <DateTimeCell at={row.original.created_at} />,
+      cell: ({ row }) => {
+        const agentName = row.original.agent_id != null ? agentNames.get(String(row.original.agent_id)) : undefined
+        return (
+          <div>
+            <DateTimeCell at={row.original.created_at} />
+            {agentName && <div className="mt-1.5 max-w-20"><ReferringAgentBadge agentId={row.original.agent_id!} name={agentName} /></div>}
+          </div>
+        )
+      },
     },
     {
       accessorKey: 'full_name',
@@ -243,7 +254,7 @@ export default function EmployersPage() {
       ),
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [lookups, lang, isAdmin])
+  ], [lookups, lang, isAdmin, agentNames])
 
   const table = useReactTable({
     data: rows,
@@ -308,7 +319,7 @@ export default function EmployersPage() {
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: TINT.employers, borderBottom: `1px solid ${C.border}` }}>
                       {hg.headers.map(header => (
-                        <th key={header.id} className="text-left px-4 py-3">
+                        <th key={header.id} className="text-left px-2.5 py-3">
                           {header.isPlaceholder ? null : (
                             <div
                               className={`flex items-center gap-1 text-xs font-semibold tracking-wide select-none ${header.column.getCanSort() ? 'cursor-pointer' : ''}`}
@@ -339,7 +350,7 @@ export default function EmployersPage() {
                         onMouseEnter={e => e.currentTarget.style.background = employerRowBackground(row.original, true) ?? ''}
                         onMouseLeave={e => e.currentTarget.style.background = employerRowBackground(row.original) ?? ''}>
                         {row.getVisibleCells().map(cell => (
-                          <td key={cell.id} className="px-4 py-3 align-top">
+                          <td key={cell.id} className="px-2.5 py-3 align-top">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
                         ))}
