@@ -177,7 +177,7 @@ export function StageProgress({ stages, current, lost = [], lang, compact }: {
   const label = cur ? (lang === 'en' ? cur.name_en || cur.name : cur.name) : (current || '—')
   const color = isLost ? C.red : cur?.color || C.brand
   return (
-    <div className={compact ? 'min-w-[84px]' : 'min-w-[160px]'}>
+    <div className={compact ? 'min-w-[64px]' : 'min-w-[160px]'}>
       <div className="flex gap-0.5">
         {flow.map((s, i) => (
           <Tip key={s.name} label={lang === 'en' ? s.name_en || s.name : s.name}>

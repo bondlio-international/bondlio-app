@@ -102,10 +102,10 @@ export default function CandidatesPage() {
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
           {row.original.blacklist && <AlertCircle size={13} color="#EF4444" />}
-          <div>
-            <p className="text-sm font-medium" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
+          <div className="min-w-0 max-w-32">
+            <p className="text-sm font-medium leading-tight" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
             <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} lang={lang} />
-            {row.original.email && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
+            {row.original.email && <p className="text-xs truncate" title={row.original.email} style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
           </div>
         </div>
       ),
@@ -178,7 +178,7 @@ export default function CandidatesPage() {
         const skills = (getValue() as string[]) ?? []
         if (!skills.length) return <span style={{ color: C.faint }}>—</span>
         const names = [...new Set(skills)].map(skill => showName(skill, lookups.services, lang))
-        return <p className="min-w-56 max-w-80 text-xs leading-snug" style={{ color: C.text }}>{names.join(', ')}</p>
+        return <p className="max-w-52 text-xs leading-snug" style={{ color: C.text }}>{names.join(', ')}</p>
       },
     },
     {
@@ -188,7 +188,7 @@ export default function CandidatesPage() {
         const v = String(getValue() ?? '')
         if (!v) return <span style={{ color: C.faint }}>—</span>
         return (
-          <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap" style={{ color: C.text }}>
+          <span className="inline-flex items-start gap-1.5 text-xs leading-tight max-w-20" style={{ color: C.text }}>
             <LegalDot color={legalColor(v)} label={showName(v, lookups.legalStatus, lang)} />
             {showName(v, lookups.legalStatus, lang)}
           </span>
@@ -215,7 +215,7 @@ export default function CandidatesPage() {
       id: 'traits',
       header: L.features,
       cell: ({ row }) => (
-        <div className="flex gap-1.5 items-center">
+        <div className="grid grid-cols-3 gap-x-1.5 gap-y-1 w-max">
           {[
             { icon: Waves, val: row.original.can_swim, label: row.original.can_swim ? L.canSwim : L.cannotSwim, color: '#3B82F6' },
             { icon: Cigarette, val: row.original.smokes, label: row.original.smokes ? L.smokes : L.notSmokes, color: '#F59E0B' },
@@ -225,7 +225,7 @@ export default function CandidatesPage() {
             { icon: ArrowRightFromLine, val: row.original.ok_to_relocate, label: row.original.ok_to_relocate ? L.okToRelocate : L.notOkToRelocate, color: '#10B981' },
           ].map(({ icon: Icon, val, label, color }) => (
             <div key={label} className="relative group">
-              <Icon size={14} color={val ? color : '#E5E7EB'} />
+              <Icon size={13} color={val ? color : '#E5E7EB'} />
               <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 px-2 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap invisible group-hover:visible"
                 style={{ background: '#1F2937', color: '#fff' }}>
                 {label}
@@ -257,7 +257,7 @@ export default function CandidatesPage() {
               ))}
             </div>
             {agentName && row.original.agent_id != null && (
-              <div className="mt-1 max-w-32">
+              <div className="mt-1 max-w-16">
                 <ReferringAgentBadge agentId={row.original.agent_id} name={agentName} />
               </div>
             )}
@@ -270,7 +270,7 @@ export default function CandidatesPage() {
       id: 'actions',
       header: '',
       cell: ({ row }) => (
-        <div className="flex gap-1 justify-end items-center" onClick={e => e.stopPropagation()}>
+        <div className="grid grid-cols-2 justify-items-center w-max ml-auto" onClick={e => e.stopPropagation()}>
 
           {/* Notlar */}
           {row.original.notes ? (
@@ -443,7 +443,7 @@ export default function CandidatesPage() {
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: '#d7f5ee', borderBottom: '1px solid #ede9e3' }}>
                       {hg.headers.map(header => (
-                        <th key={header.id} className="text-left px-4 py-3">
+                        <th key={header.id} className="text-left px-2.5 py-3">
                           {header.isPlaceholder ? null : (
                             <div
                               className={`flex items-center gap-1 text-xs font-semibold tracking-wide select-none ${header.column.getCanSort() ? 'cursor-pointer' : ''}`}
@@ -478,7 +478,7 @@ export default function CandidatesPage() {
                         onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
                         onMouseLeave={e => e.currentTarget.style.background = row.original.blacklist ? '#fff5f5' : 'transparent'}>
                         {row.getVisibleCells().map(cell => (
-                          <td key={cell.id} className="px-4 py-3">
+                          <td key={cell.id} className="px-2.5 py-3">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
                         ))}
