@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
-import { C, TINT, tx, IdCell, Lamp, Pill, Tip } from '@/components/ui'
+import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { MobileCards } from '@/components/MobileCards'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
@@ -155,7 +155,12 @@ export default function ApplicationsPage() {
     {
       accessorKey: 'id',
       header: 'ID',
-      cell: ({ row }) => <IdCell id={row.original.id} createdAt={row.original.created_at} />,
+      cell: ({ row }) => <IdCell id={row.original.id} />,
+    },
+    {
+      accessorKey: 'created_at',
+      header: tx(lang, 'Tarih', 'Date'),
+      cell: ({ row }) => <DateTimeCell at={row.original.created_at} />,
     },
     {
       accessorKey: 'full_name',

@@ -17,7 +17,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
 import { formatChildAges } from '@/lib/child-ages'
 import {
-  C, TINT, tx, IdCell, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, YellowCardMark,
+  C, TINT, tx, IdCell, DateTimeCell, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, YellowCardMark,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { MobileCards } from '@/components/MobileCards'
@@ -107,7 +107,12 @@ export default function EmployersPage() {
     {
       accessorKey: 'id',
       header: 'ID',
-      cell: ({ row }) => <IdCell id={row.original.id} createdAt={row.original.created_at} />,
+      cell: ({ row }) => <IdCell id={row.original.id} />,
+    },
+    {
+      accessorKey: 'created_at',
+      header: tx(lang, 'Tarih', 'Date'),
+      cell: ({ row }) => <DateTimeCell at={row.original.created_at} />,
     },
     {
       accessorKey: 'full_name',

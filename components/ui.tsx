@@ -98,6 +98,18 @@ export function IdCell({ id, createdAt }: { id: number; createdAt?: string | nul
   return createdAt ? <Tip label={label} side="bottom">{el}</Tip> : el
 }
 
+/** Tarih üstte, saat altta (İstanbul saati) — dar tablo sütunu için. */
+export function DateTimeCell({ at }: { at?: string | null }) {
+  if (!at) return <span style={{ color: C.faint }}>—</span>
+  const time = new Date(at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })
+  return (
+    <span className="block whitespace-nowrap tabular-nums leading-tight">
+      <span className="block text-xs" style={{ color: C.text }}>{fmtDate(at)}</span>
+      <span className="block text-[11px]" style={{ color: C.muted }}>{time}</span>
+    </span>
+  )
+}
+
 /** "i" icon that shows notes on hover; faded when empty. */
 export function NotesTip({ notes }: { notes?: string | null }) {
   if (!notes?.trim()) return <span className="p-1.5 inline-flex"><Info size={15} color={C.faint} /></span>
