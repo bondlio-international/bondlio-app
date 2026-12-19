@@ -8,8 +8,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Ban, Phone, Mail,
-} from 'lucide-react'
+  Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Ban, Phone, Mail, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
@@ -19,7 +18,7 @@ import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
 import { type Txt, STATUS, waLink } from '@/lib/web-leads'
 import {
-  type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, AGE_GROUPS, LANG_LABEL, appLocation, appRows, ageOf,
+  type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, AGE_GROUPS, appLocation, appRows, ageOf,
   APP_CITIES, SALARY_CURRENCIES,
 } from '@/lib/web-applications'
 
@@ -181,7 +180,6 @@ export default function ApplicationsPage() {
                 <a href={`mailto:${r.email}`} title={r.email} className="inline-flex"><Mail size={13} color={C.brand} /></a>
               )}
             </div>
-            {r.lang && r.lang !== 'tr' && <p className="text-[11px] mt-0.5" style={{ color: C.faint }}>{tx(lang, 'Form dili', 'Form language')}: {LANG_LABEL[r.lang]}</p>}
           </div>
         )
       },
@@ -369,7 +367,13 @@ export default function ApplicationsPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)}
             placeholder={tx(lang, 'Ad, telefon, uyruk ara…', 'Search name, phone, nationality…')}
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+            className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+          {globalFilter && (
+            <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100">
+              <X size={14} />
+            </button>
+          )}
         </div>
         <select value={natFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
           onChange={e => { setNatFilter(e.target.value); table.getColumn('nationality')?.setFilterValue(e.target.value || undefined) }}>

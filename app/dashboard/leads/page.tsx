@@ -8,8 +8,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Trash2, Pencil, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, Phone,
-} from 'lucide-react'
+  Trash2, Pencil, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, Phone, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
@@ -359,7 +358,13 @@ export default function LeadsPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)}
             placeholder={tx(lang, 'Ad, telefon, şehir ara…', 'Search name, phone, city…')}
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+            className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+          {globalFilter && (
+            <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100">
+              <X size={14} />
+            </button>
+          )}
         </div>
         <select value={whoFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
           onChange={e => { setWhoFilter(e.target.value); table.getColumn('who')?.setFilterValue(e.target.value || undefined) }}>

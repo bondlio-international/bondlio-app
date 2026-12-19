@@ -18,8 +18,7 @@ import {
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
-  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound, Phone,
-} from 'lucide-react'
+  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound, Phone, X } from 'lucide-react'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 
 import { useLang } from '@/lib/LangContext'
@@ -363,9 +362,15 @@ export default function CandidatesPage() {
             value={globalFilter}
             onChange={e => setGlobalFilter(e.target.value)}
             placeholder={L.search}
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none"
+            className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none"
             style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}
           />
+          {globalFilter && (
+            <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100">
+              <X size={14} />
+            </button>
+          )}
         </div>
         <select
           value={nationalityFilter}

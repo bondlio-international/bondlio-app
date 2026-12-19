@@ -18,8 +18,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
-  ChevronLeft, ChevronRight, Pencil, Trash2, Info
-} from 'lucide-react'
+  ChevronLeft, ChevronRight, Pencil, Trash2, Info, X } from 'lucide-react'
 import { askConfirm } from '@/components/Dialogs'
 import { useRouter } from 'next/navigation'
 import { MobileCards } from '@/components/MobileCards'
@@ -198,9 +197,15 @@ export default function AgentsPage() {
             value={globalFilter}
             onChange={e => setGlobalFilter(e.target.value)}
             placeholder={L.searchPlaceholder}
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none"
+            className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none"
             style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}
           />
+          {globalFilter && (
+            <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100">
+              <X size={14} />
+            </button>
+          )}
         </div>
       </div>
 

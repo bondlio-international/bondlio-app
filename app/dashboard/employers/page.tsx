@@ -10,8 +10,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Pencil, Trash2, DoorClosed, Baby, ClipboardList, UserCheck,
-} from 'lucide-react'
+  Pencil, Trash2, DoorClosed, Baby, ClipboardList, UserCheck, X } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
@@ -288,7 +287,13 @@ export default function EmployersPage() {
         <div className="relative flex-1 min-w-48">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)} placeholder={L.search}
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+            className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+          {globalFilter && (
+            <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100">
+              <X size={14} />
+            </button>
+          )}
         </div>
         <select value={cityFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
           onChange={e => { setCityFilter(e.target.value); table.getColumn('city')?.setFilterValue(e.target.value || undefined) }}>
