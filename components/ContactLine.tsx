@@ -1,0 +1,31 @@
+'use client'
+
+import { Phone } from 'lucide-react'
+import { WhatsAppIcon } from '@/components/WhatsAppIcon'
+
+/** Telefon, WhatsApp ve e-posta alt alta (Adaylar listesindeki biçim). */
+export function ContactLine({ phone, whatsapp, email, lang }: { phone: string | null; whatsapp?: string | null; email?: string | null; lang: string }) {
+  if (!phone && !whatsapp && !email) return null
+  const digits = (v: string | null | undefined) => (v ?? '').replace(/\D/g, '').replace(/^00/, '')
+  const wa = digits(whatsapp) || digits(phone)
+  const sameNumber = !whatsapp || digits(whatsapp) === digits(phone)
+  const stop = (e: React.MouseEvent) => e.stopPropagation()
+  const link = 'inline-flex items-center gap-1 hover:underline'
+  return (
+    <div className="text-xs flex flex-col items-start gap-0.5 whitespace-nowrap" style={{ color: '#9CA3AF' }}>
+      {phone && (
+        <a href={`tel:${phone}`} onClick={stop} className={link} title={lang === 'en' ? 'Call' : 'Ara'}>
+          <Phone size={12} color="#3B82F6" /> {phone}
+        </a>
+      )}
+      {wa && (
+        <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={stop} className={link} title="WhatsApp">
+          <WhatsAppIcon size={12} /> {sameNumber ? (phone ?? whatsapp) : whatsapp}
+        </a>
+      )}
+      {email && (
+        <a href={`mailto:${email}`} onClick={stop} className="hover:underline truncate max-w-full" title={email}>{email}</a>
+      )}
+    </div>
+  )
+}

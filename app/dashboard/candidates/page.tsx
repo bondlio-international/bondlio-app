@@ -18,8 +18,7 @@ import {
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
-  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, UserRound, Phone, X } from 'lucide-react'
-import { WhatsAppIcon } from '@/components/WhatsAppIcon'
+  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, X } from 'lucide-react'
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
@@ -27,7 +26,12 @@ import { C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTim
 import { askConfirm } from '@/components/Dialogs'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
+import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
+import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCombo'
+
+type MatchLite = { candidate_id: number | null; is_active: boolean | null; replacement_requested: boolean | null }
+type CStatus = '' | 'placed' | 'replacement' | 'past' | 'never' | 'blacklist'
 
 
 
@@ -47,26 +51,30 @@ export default function CandidatesPage() {
   const [globalFilter, setGlobalFilter] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [editingCandidate, setEditingCandidate] = useState<Candidate | null>(null)
-  const [nationalityFilter, setNationalityFilter] = useState('')
-  const [availabilityFilter, setAvailabilityFilter] = useState('')
-  const [legalFilter, setLegalFilter] = useState('')
+  const [matches, setMatches] = useState<MatchLite[]>([])
+  const [status, setStatus] = useState<CStatus>('')
+  const EMPTY = { nationality: '', availability: '', legal: '', skill: '', work: '', country: '', city: '', district: '', religion: '', language: '', agent: '' }
+  const [f, setF] = useState(EMPTY)
+  const setFilter = (k: keyof typeof EMPTY, v: string) => setF(x => ({ ...x, [k]: v }))
+  const anyFilter = !!status || Object.values(f).some(Boolean)
 
   const agentNames = useMemo(() => new Map(agents.map(agent => [String(agent.id), agent.full_name])), [agents])
-  const assignedAgentIds = new Set(candidates.map(candidate => String(candidate.agent_id)))
 
 
   useEffect(() => { fetchCandidates() }, [])
 
   const fetchCandidates = async () => {
     setLoading(true)
-    const [candidateResult, agentResult] = await Promise.all([
+    const [candidateResult, agentResult, matchResult] = await Promise.all([
       supabase.from('candidates').select('*')
         .order('created_at', { ascending: false, nullsFirst: false })
         .order('id', { ascending: false }),
       supabase.from('agents').select('id, full_name').order('full_name'),
+      supabase.from('matches').select('candidate_id, is_active, replacement_requested'),
     ])
     if (candidateResult.data) setCandidates(candidateResult.data)
     if (agentResult.data) setAgents(agentResult.data)
+    if (matchResult.data) setMatches(matchResult.data as MatchLite[])
     setLoading(false)
   }
 
@@ -110,9 +118,8 @@ export default function CandidatesPage() {
         <div className="flex items-center gap-2">
           {row.original.blacklist && <AlertCircle size={13} color="#EF4444" />}
           <div className="min-w-0 max-w-40">
-            <p className="text-sm font-medium leading-tight whitespace-nowrap" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
-            <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} lang={lang} />
-            {row.original.email && <p className="text-xs truncate" title={row.original.email} style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
+            <p className="text-sm font-medium leading-tight break-words" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
+            <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} email={row.original.email} lang={lang} />
           </div>
         </div>
       ),
@@ -325,8 +332,39 @@ export default function CandidatesPage() {
 
   ], [lookups, lang, isAdmin, legalColor, agentNames])
 
+  // Adayın yerleşmeleri
+  const byCand = useMemo(() => {
+    const m = new Map<number, MatchLite[]>()
+    for (const x of matches) if (x.candidate_id != null) m.set(x.candidate_id, [...(m.get(x.candidate_id) ?? []), x])
+    return m
+  }, [matches])
+  const STATUS_TEST: Record<Exclude<CStatus, ''>, (c: Candidate) => boolean> = {
+    placed: c => (byCand.get(c.id) ?? []).some(m => m.is_active),
+    replacement: c => (byCand.get(c.id) ?? []).some(m => m.is_active && m.replacement_requested),
+    past: c => { const ms = byCand.get(c.id) ?? []; return ms.length > 0 && !ms.some(m => m.is_active) },
+    never: c => !(byCand.get(c.id) ?? []).length,
+    blacklist: c => !!c.blacklist,
+  }
+  const VALUES: Record<keyof typeof EMPTY, (c: Candidate) => (string | null | undefined)[]> = {
+    nationality: c => [c.nationality], availability: c => [c.availability], legal: c => [c.legal_status],
+    skill: c => c.skills ?? [], work: c => [c.work_type], country: c => [c.current_country], city: c => [c.current_city], district: c => [c.current_district], religion: c => [c.religion],
+    language: c => c.languages ?? [], agent: c => [c.agent_id != null ? String(c.agent_id) : null],
+  }
+  const passes = (c: Candidate, skip?: keyof typeof EMPTY | 'status') =>
+    (skip === 'status' || !status || STATUS_TEST[status](c)) &&
+    (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).every(k => k === skip || !f[k] || VALUES[k](c).includes(f[k]))
+  const filtered = useMemo(() => candidates.filter(c => passes(c)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [candidates, status, f, byCand])
+  const optionsFor = (k: keyof typeof EMPTY, label: (v: string) => string) => {
+    const counts = new Map<string, number>()
+    for (const c of candidates) if (passes(c, k)) for (const v of new Set(VALUES[k](c))) if (v) counts.set(v, (counts.get(v) ?? 0) + 1)
+    return [...counts].map(([value, count]) => ({ value, label: label(value), count }) as ComboOption).sort((a, b) => a.label.localeCompare(b.label, 'tr'))
+  }
+  const statusCount = (k: Exclude<CStatus, ''>) => candidates.filter(c => passes(c, 'status') && STATUS_TEST[k](c)).length
+
   const table = useReactTable({
-    data: candidates,
+    data: filtered,
     columns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
@@ -346,17 +384,17 @@ export default function CandidatesPage() {
   return (
     <div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid #ede9e3' }}>
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
-          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({candidates.length})</span>
+          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${candidates.length}` : candidates.length})</span>
         </h2>
         <button
           onClick={() => { setEditingCandidate(null); setShowModal(true) }}
-          className="order-last ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          className="order-1 ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
           style={{ background: '#E8673A' }}>
           <Plus size={16} /> {L.addNew}
         </button>
-        <div className="relative flex-1 min-w-48">
+        <div className="relative w-full sm:w-60">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             value={globalFilter}
@@ -372,71 +410,42 @@ export default function CandidatesPage() {
             </button>
           )}
         </div>
-        <select
-          value={nationalityFilter}
-          onChange={e => {
-            setNationalityFilter(e.target.value)
-            table.getColumn('nationality')?.setFilterValue(e.target.value || undefined)
-          }}
-          className="px-3 py-2 rounded-lg text-sm outline-none"
-          style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-          <option value="">{L.allNationalities}</option>
-          {lookups.countries.map(n => (
-            <option key={n.id} value={n.name}>{showName(n.name, lookups.countries, lang)}</option>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {([
+            ['placed', tx(lang, 'Çalışıyor (aktif)', 'Working (active)'), '#16A34A'],
+            ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#DB2777'],
+            ['past', tx(lang, 'Eskiden çalıştı', 'Worked before'), '#64748B'],
+            ['never', tx(lang, 'Hiç yerleşmedi', 'Never placed'), '#0E7490'],
+            ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#EF4444'],
+          ] as [Exclude<CStatus, ''>, string, string][]).map(([k, label, color]) => (
+            <FilterChip key={k} on={status === k} label={label} color={color} count={statusCount(k)}
+              onClick={() => setStatus(status === k ? '' : k)} />
           ))}
-        </select>
-        <select
-          value={availabilityFilter}
-          onChange={e => {
-            setAvailabilityFilter(e.target.value)
-            table.getColumn('availability')?.setFilterValue(e.target.value || undefined)
-          }}
-          className="px-3 py-2 rounded-lg text-sm outline-none"
-          style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-          <option value="">{L.allStatuses}</option>
-          {lookups.availability.map(a => (
-            <option key={a.id} value={a.name}>{showName(a.name, lookups.availability, lang)}</option>
-          ))}
-        </select>
-        <select
-          value={legalFilter}
-          onChange={e => {
-            setLegalFilter(e.target.value)
-            table.getColumn('legal_status')?.setFilterValue(e.target.value || undefined)
-          }}
-          className="px-3 py-2 rounded-lg text-sm outline-none"
-          style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-          <option value="">{L.allLegal}</option>
-          {lookups.legalStatus.map(l => (
-            <option key={l.id} value={l.name}>{showName(l.name, lookups.legalStatus, lang)}</option>
-          ))}
-        </select>
-        <div className="relative min-w-0 max-w-full">
-          <UserRound size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" aria-hidden="true" />
-          <select
-            aria-label={tx(lang, 'Getiren Aracı', 'Referring agent')}
-            value={(table.getColumn('referringAgent')?.getFilterValue() as string | undefined) ?? ''}
-            onChange={e => table.getColumn('referringAgent')?.setFilterValue(e.target.value || undefined)}
-            className="max-w-full rounded-lg py-2 pl-8 pr-3 text-sm outline-none"
-            style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
-            <option value="">{tx(lang, 'Tüm Aracılar', 'All referring agents')}</option>
-            {agents.filter(agent => assignedAgentIds.has(String(agent.id))).map(agent => (
-              <option key={agent.id} value={agent.id}>{agent.full_name}</option>
-            ))}
-          </select>
         </div>
-        {(globalFilter || columnFilters.length > 0) && (
-          <button onClick={() => {
-            setGlobalFilter('')
-            setColumnFilters([])
-            setNationalityFilter('')
-            setAvailabilityFilter('')
-            setLegalFilter('')
-          }}
-            className="px-3 py-2 rounded-lg text-sm" style={{ color: '#E8673A' }}>
-            {L.clear}
-          </button>
-        )}
+        <div className="order-last basis-full flex flex-wrap items-center gap-1.5">
+          <FilterCombo label={tx(lang, 'Uyruk', 'Nationality')} value={f.nationality} onChange={v => setFilter('nationality', v)} width="w-[5.5rem]"
+            options={optionsFor('nationality', v => showName(v, lookups.countries, lang))} />
+          <FilterCombo label={tx(lang, 'Durum', 'Status')} value={f.availability} onChange={v => setFilter('availability', v)} width="w-[5.5rem]"
+            options={optionsFor('availability', v => showName(v, lookups.availability, lang))} />
+          <FilterCombo label={tx(lang, 'Yasal', 'Legal')} value={f.legal} onChange={v => setFilter('legal', v)} width="w-[5.5rem]"
+            options={optionsFor('legal', v => showName(v, lookups.legalStatus, lang))} />
+          <FilterCombo label={tx(lang, 'Hizmet', 'Service')} value={f.skill} onChange={v => setFilter('skill', v)} width="w-24"
+            options={optionsFor('skill', v => showName(v, lookups.services, lang))} />
+          <FilterCombo label={tx(lang, 'Çalışma şekli', 'Work type')} value={f.work} onChange={v => setFilter('work', v)} width="w-28"
+            options={optionsFor('work', v => showName(v, lookups.workTypes, lang))} />
+          <FilterCombo label={tx(lang, 'Ülke', 'Country')} value={f.country} onChange={v => setFilter('country', v)} width="w-[5.5rem]"
+            options={optionsFor('country', v => showName(v, lookups.countries, lang))} />
+          <FilterCombo label={tx(lang, 'Şehir', 'City')} value={f.city} onChange={v => setFilter('city', v)} width="w-[5.5rem]"
+            options={optionsFor('city', v => showName(v, lookups.cities, lang))} />
+          <FilterCombo label={tx(lang, 'İlçe', 'District')} value={f.district} onChange={v => setFilter('district', v)} width="w-[5.5rem]"
+            options={optionsFor('district', v => v)} />
+          <FilterCombo label={tx(lang, 'Din', 'Religion')} value={f.religion} onChange={v => setFilter('religion', v)} width="w-[5.5rem]"
+            options={optionsFor('religion', v => v)} />
+          <FilterCombo label={tx(lang, 'Dil', 'Language')} value={f.language} onChange={v => setFilter('language', v)} width="w-[5.5rem]"
+            options={optionsFor('language', v => v)} />
+          <FilterCombo label={tx(lang, 'Aracı', 'Agent')} value={f.agent} onChange={v => setFilter('agent', v)} width="w-[5.5rem]"
+            options={optionsFor('agent', v => agents.find(a => String(a.id) === v)?.full_name ?? '#' + v)} />
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #ede9e3' }}>
@@ -541,25 +550,3 @@ export default function CandidatesPage() {
 }
 
 /** Telefon ve WhatsApp: yazı yerine simge, tıklayınca arar ya da WhatsApp'ı açar. */
-function ContactLine({ phone, whatsapp, lang }: { phone: string | null; whatsapp: string | null; lang: string }) {
-  if (!phone && !whatsapp) return null
-  const digits = (v: string | null) => (v ?? '').replace(/\D/g, '').replace(/^00/, '')
-  const wa = digits(whatsapp) || digits(phone)
-  const sameNumber = !whatsapp || digits(whatsapp) === digits(phone)
-  const stop = (e: React.MouseEvent) => e.stopPropagation()
-  const link = 'inline-flex items-center gap-1 hover:underline'
-  return (
-    <div className="text-xs flex flex-col items-start gap-0.5 whitespace-nowrap" style={{ color: '#9CA3AF' }}>
-      {phone && (
-        <a href={`tel:${phone}`} onClick={stop} className={link} title={lang === 'en' ? 'Call' : 'Ara'}>
-          <Phone size={12} color="#3B82F6" /> {phone}
-        </a>
-      )}
-      {wa && (
-        <a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer" onClick={stop} className={link} title="WhatsApp">
-          <WhatsAppIcon size={12} /> {sameNumber ? (phone ?? whatsapp) : whatsapp}
-        </a>
-      )}
-    </div>
-  )
-}

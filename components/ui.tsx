@@ -42,12 +42,12 @@ export const isOpenRequest = (r: { stage: string | null; is_active?: boolean | n
 export const tx = (lang: string, tr: string, en: string) => (lang === 'en' ? en : tr)
 
 /** Dark hover tooltip (Bondlio pattern). */
-export function Tip({ label, children, side = 'top', wide }: { label: ReactNode; children: ReactNode; side?: 'top' | 'bottom'; wide?: boolean }) {
+export function Tip({ label, children, side = 'top', wide, end }: { label: ReactNode; children: ReactNode; side?: 'top' | 'bottom'; wide?: boolean; end?: boolean }) {
   return (
     <span className="relative group inline-flex">
       {children}
       <span
-        className={`pointer-events-none absolute left-1/2 -translate-x-1/2 z-30 px-2 py-1 rounded-lg shadow-lg text-xs invisible group-hover:visible ${wide ? 'w-64 whitespace-pre-wrap' : 'whitespace-nowrap'} ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+        className={`pointer-events-none absolute ${end ? 'right-0' : 'left-1/2 -translate-x-1/2'} z-30 px-2 py-1 rounded-lg shadow-lg text-xs hidden group-hover:block ${wide ? 'w-64 whitespace-pre-wrap' : 'whitespace-nowrap'} ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
         style={{ background: C.tipBg, color: '#fff', lineHeight: 1.5 }}
       >
         {label}
@@ -114,7 +114,7 @@ export function DateTimeCell({ at }: { at?: string | null }) {
 export function NotesTip({ notes }: { notes?: string | null }) {
   if (!notes?.trim()) return <span className="p-1.5 inline-flex"><Info size={15} color={C.faint} /></span>
   return (
-    <Tip label={notes} wide>
+    <Tip label={notes} wide end>
       <span className="p-1.5 rounded-lg hover:bg-gray-100 inline-flex cursor-default"><Info size={15} color={C.text} /></span>
     </Tip>
   )

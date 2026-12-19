@@ -8,15 +8,15 @@ import {
 } from '@tanstack/react-table'
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Ban, Phone, Mail, X } from 'lucide-react'
+  Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Ban, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
-import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
-import { type Txt, STATUS, waLink } from '@/lib/web-leads'
+import { type Txt, STATUS } from '@/lib/web-leads'
 import {
   type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, AGE_GROUPS, appLocation, appRows, ageOf,
   APP_CITIES, SALARY_CURRENCIES,
@@ -169,17 +169,7 @@ export default function ApplicationsPage() {
         return (
           <div className="min-w-[170px]">
             <p className="text-sm font-semibold" style={{ color: C.text }}>{r.full_name}</p>
-            <div className="flex items-center gap-2 mt-0.5" onClick={e => e.stopPropagation()}>
-              <a href={`tel:${r.phone.replace(/\s/g, '')}`} className="text-xs flex items-center gap-1 hover:underline" style={{ color: C.muted }}>
-                <Phone size={11} color="#2563EB" /> {r.phone}
-              </a>
-              <a href={waLink(r.phone)} target="_blank" rel="noreferrer" title="WhatsApp" className="inline-flex">
-                <WhatsAppIcon size={13} />
-              </a>
-              {r.email && (
-                <a href={`mailto:${r.email}`} title={r.email} className="inline-flex"><Mail size={13} color={C.brand} /></a>
-              )}
-            </div>
+            <div className="mt-0.5"><ContactLine phone={r.phone} email={r.email} lang={lang} /></div>
           </div>
         )
       },

@@ -19,10 +19,28 @@ import {
   C, TINT, tx, IdCell, DateTimeCell, ReferringAgentBadge, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, YellowCardMark,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
+import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCombo'
+
+/** Henüz aday sunulmamış talep aşamaları */
+const PRE_PRESENT = ['Yeni Talep', 'Konuşuldu', 'İstek Alındı', 'Aday Aranıyor']
+type Status = '' | 'open' | 'noCandidate' | 'inProgress' | 'placed' | 'replacement' | 'pastPlaced' | 'noRequest' | 'lost' | 'yellow' | 'blacklist'
+const STATUS_TEST: Record<Exclude<Status, ''>, (r: Row) => boolean> = {
+  open: r => r.requests.some(isOpenRequest),
+  noCandidate: r => r.requests.some(q => isOpenRequest(q) && PRE_PRESENT.includes(q.stage ?? 'Yeni Talep')),
+  inProgress: r => r.requests.some(q => isOpenRequest(q) && !PRE_PRESENT.includes(q.stage ?? 'Yeni Talep')),
+  placed: r => r.matches.some(m => m.is_active),
+  replacement: r => r.matches.some(m => m.is_active && m.replacement_requested),
+  pastPlaced: r => r.matches.length > 0 && !r.matches.some(m => m.is_active),
+  noRequest: r => r.requests.length === 0,
+  lost: r => r.requests.length > 0 && r.requests.every(q => REQ_LOST.includes(q.stage ?? '')),
+  yellow: r => !!r.yellow_card && !r.blacklist,
+  blacklist: r => !!r.blacklist,
+}
 
 type ReqLite = { id: number; employer_id: number; stage: string | null; is_active: boolean | null; service: string | null; created_at: string }
-type MatchLite = { id: number; employer_id: number; is_active: boolean | null; status: string | null }
+type MatchLite = { id: number; employer_id: number; is_active: boolean | null; status: string | null; replacement_requested: boolean | null }
 type Row = Employer & { requests: ReqLite[]; matches: MatchLite[] }
 
 function employerRowBackground(employer: Employer, hovered = false) {
@@ -46,15 +64,17 @@ export default function EmployersPage() {
   const [globalFilter, setGlobalFilter] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [editingEmployer, setEditingEmployer] = useState<Employer | null>(null)
-  const [cityFilter, setCityFilter] = useState('')
-  const [sourceFilter, setSourceFilter] = useState('')
+  const [status, setStatus] = useState<Status>('')
+  const [f, setF] = useState({ city: '', district: '', source: '', stage: '', service: '', agent: '', country: '' })
+  const setFilter = (k: keyof typeof f, v: string) => setF(x => ({ ...x, [k]: v }))
+  const anyFilter = !!status || Object.values(f).some(Boolean)
   const [agentNames, setAgentNames] = useState<Map<string, string>>(new Map())
 
   const fetchEmployers = useCallback(async () => {
     const [{ data: emps }, { data: reqs }, { data: ms }, { data: ags }] = await Promise.all([
       supabase.from('employers').select('*').order('created_at', { ascending: false }),
       supabase.from('requests').select('id, employer_id, stage, is_active, service, created_at').order('created_at', { ascending: false }),
-      supabase.from('matches').select('id, employer_id, is_active, status'),
+      supabase.from('matches').select('id, employer_id, is_active, status, replacement_requested'),
       supabase.from('agents').select('id, full_name'),
     ])
     setAgentNames(new Map((ags ?? []).map(a => [String(a.id), a.full_name as string])))
@@ -136,9 +156,7 @@ export default function EmployersPage() {
             </div>
             <div>
               <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
-              {r.phone && <p className="text-xs" style={{ color: C.muted }}>{r.phone}</p>}
-              {r.whatsapp_phone && <p className="text-xs" style={{ color: C.muted }}>WhatsApp · {r.whatsapp_phone}</p>}
-              {r.email && <p className="text-xs" style={{ color: C.muted }}>{r.email}</p>}
+              <ContactLine phone={r.phone} whatsapp={r.whatsapp_phone} email={r.email} lang={lang} />
             </div>
           </div>
         )
@@ -255,8 +273,33 @@ export default function EmployersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [lookups, lang, isAdmin, agentNames])
 
+  // Bir işverenin açık taleplerinin aşamaları ve hizmetleri (yoksa son talebinki)
+  const stagesOf = (r: Row) => { const o = r.requests.filter(isOpenRequest); return (o.length ? o : r.requests.slice(0, 1)).map(q => q.stage ?? 'Yeni Talep') }
+  const servicesOf = (r: Row) => r.requests.map(q => q.service).filter(Boolean) as string[]
+  const passes = (r: Row, skip?: keyof typeof f | 'status') =>
+    (skip === 'status' || !status || STATUS_TEST[status](r)) &&
+    (skip === 'city' || !f.city || r.city === f.city) &&
+    (skip === 'district' || !f.district || r.district === f.district) &&
+    (skip === 'country' || !f.country || r.country === f.country) &&
+    (skip === 'source' || !f.source || r.source === f.source) &&
+    (skip === 'stage' || !f.stage || stagesOf(r).includes(f.stage)) &&
+    (skip === 'service' || !f.service || servicesOf(r).includes(f.service)) &&
+    (skip === 'agent' || !f.agent || String(r.agent_id ?? '') === f.agent)
+  const filtered = useMemo(() => rows.filter(r => passes(r)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, status, f])
+
+  // Seçenekler: diğer süzgeçlere uyan işverenlerde geçen değerler, yanında kaç tane
+  const optionsFor = (k: keyof typeof f, values: (r: Row) => (string | null | undefined)[], label: (v: string) => string, order?: string[]) => {
+    const counts = new Map<string, number>()
+    for (const r of rows) if (passes(r, k)) for (const v of new Set(values(r))) if (v) counts.set(v, (counts.get(v) ?? 0) + 1)
+    const list: ComboOption[] = [...counts].map(([value, count]) => ({ value, label: label(value), count }))
+    return order ? list.sort((a, b) => order.indexOf(a.value) - order.indexOf(b.value)) : list.sort((a, b) => a.label.localeCompare(b.label, 'tr'))
+  }
+  const statusCount = (k: Exclude<Status, ''>) => rows.filter(r => passes(r, 'status') && STATUS_TEST[k](r)).length
+
   const table = useReactTable({
-    data: rows,
+    data: filtered,
     columns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
@@ -274,17 +317,17 @@ export default function EmployersPage() {
   return (
     <div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid #ede9e3' }}>
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
-          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({rows.length})</span>
+          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${rows.length}` : rows.length})</span>
         </h2>
         <button
           onClick={() => { setEditingEmployer(null); setShowModal(true) }}
-          className="order-last ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          className="order-1 ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
           style={{ background: C.brand }}>
           <Plus size={16} /> {L.addNew}
         </button>
-        <div className="relative flex-1 min-w-48">
+        <div className="relative w-full sm:w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)} placeholder={L.search}
             className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
@@ -295,22 +338,41 @@ export default function EmployersPage() {
             </button>
           )}
         </div>
-        <select value={cityFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
-          onChange={e => { setCityFilter(e.target.value); table.getColumn('city')?.setFilterValue(e.target.value || undefined) }}>
-          <option value="">{L.allCities}</option>
-          {lookups.cities.map(c => <option key={c.id} value={c.name}>{showName(c.name, lookups.cities, lang)}</option>)}
-        </select>
-        <select value={sourceFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
-          onChange={e => { setSourceFilter(e.target.value); table.getColumn('source')?.setFilterValue(e.target.value || undefined) }}>
-          <option value="">{L.allSources}</option>
-          {lookups.sources.map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.sources, lang)}</option>)}
-        </select>
-        {(globalFilter || columnFilters.length > 0) && (
-          <button onClick={() => { setGlobalFilter(''); setColumnFilters([]); setCityFilter(''); setSourceFilter('') }}
-            className="px-3 py-2 rounded-lg text-sm" style={{ color: C.brand }}>
-            {L.clear}
-          </button>
-        )}
+        {/* Yazarak aranan süzgeçler */}
+        <div className="flex flex-wrap items-center gap-1.5">
+        <FilterCombo label={tx(lang, 'Aşama', 'Stage')} value={f.stage} onChange={v => setFilter('stage', v)} width="w-24"
+          options={optionsFor('stage', stagesOf, v => showName(v, lookups.requestStages, lang), lookups.requestStages.map(x => x.name))} />
+        <FilterCombo label={tx(lang, 'Hizmet', 'Service')} value={f.service} onChange={v => setFilter('service', v)} width="w-24"
+          options={optionsFor('service', servicesOf, v => showName(v, lookups.services, lang))} />
+        <FilterCombo label={tx(lang, 'Ülke', 'Country')} value={f.country} onChange={v => setFilter('country', v)} width="w-20"
+          options={optionsFor('country', r => [r.country], v => showName(v, lookups.countries, lang))} />
+        <FilterCombo label={tx(lang, 'Şehir', 'City')} value={f.city} onChange={v => setFilter('city', v)} width="w-20"
+          options={optionsFor('city', r => [r.city], v => showName(v, lookups.cities, lang))} />
+        <FilterCombo label={tx(lang, 'İlçe', 'District')} value={f.district} onChange={v => setFilter('district', v)} width="w-20"
+          options={optionsFor('district', r => [r.district], v => v)} />
+        <FilterCombo label={tx(lang, 'Kaynak', 'Source')} value={f.source} onChange={v => setFilter('source', v)} width="w-20"
+          options={optionsFor('source', r => [r.source], v => showName(v, lookups.sources, lang))} />
+        <FilterCombo label={tx(lang, 'Aracı', 'Agent')} value={f.agent} onChange={v => setFilter('agent', v)} width="w-20"
+          options={optionsFor('agent', r => [r.agent_id != null ? String(r.agent_id) : null], v => agentNames.get(v) ?? '#' + v)} />
+        </div>
+        {/* Durum düğmeleri */}
+        <div className="order-3 basis-full flex flex-wrap items-center gap-1.5">
+          {([
+            ['open', tx(lang, 'Açık talep', 'Open order'), '#0E7490'],
+            ['noCandidate', tx(lang, 'Aday sunulmadı', 'No candidates yet'), '#DC2626'],
+            ['inProgress', tx(lang, 'Süreç Devam', 'In progress'), '#7C3AED'],
+            ['placed', tx(lang, 'Yerleşti (aktif)', 'Placed (active)'), '#16A34A'],
+            ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#DB2777'],
+            ['pastPlaced', tx(lang, 'Eski yerleşme', 'Past placement'), '#64748B'],
+            ['noRequest', tx(lang, 'Talebi yok', 'No order'), '#9CA3AF'],
+            ['lost', tx(lang, 'Kaybedildi', 'Lost'), '#B45309'],
+            ['yellow', tx(lang, 'Sarı kart', 'Yellow card'), '#A16207'],
+            ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#EF4444'],
+          ] as [Exclude<Status, ''>, string, string][]).map(([k, label, color]) => (
+            <FilterChip key={k} on={status === k} label={label} color={color} count={statusCount(k)}
+              onClick={() => setStatus(status === k ? '' : k)} />
+          ))}
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
