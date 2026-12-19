@@ -388,13 +388,14 @@ export default function CandidatesPage() {
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
           {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${candidates.length}` : candidates.length})</span>
         </h2>
+        <span className="order-1 ml-auto hidden sm:flex items-center pl-4 pr-2" aria-hidden="true"><span className="w-px h-7" style={{ background: C.border }} /></span>
         <button
           onClick={() => { setEditingCandidate(null); setShowModal(true) }}
-          className="order-1 ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          className="order-1 ml-auto sm:ml-0 flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
           style={{ background: '#E8673A' }}>
           <Plus size={16} /> {L.addNew}
         </button>
-        <div className="relative w-full sm:w-60">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             value={globalFilter}

@@ -321,13 +321,14 @@ export default function EmployersPage() {
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
           {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${rows.length}` : rows.length})</span>
         </h2>
+        <span className="order-1 ml-auto hidden sm:flex items-center pl-4 pr-2" aria-hidden="true"><span className="w-px h-7" style={{ background: C.border }} /></span>
         <button
           onClick={() => { setEditingEmployer(null); setShowModal(true) }}
-          className="order-1 ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
+          className="order-1 ml-auto sm:ml-0 flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
           style={{ background: C.brand }}>
           <Plus size={16} /> {L.addNew}
         </button>
-        <div className="relative w-full sm:w-52">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)} placeholder={L.search}
             className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
@@ -340,19 +341,19 @@ export default function EmployersPage() {
         </div>
         {/* Yazarak aranan süzgeçler */}
         <div className="flex flex-wrap items-center gap-1.5">
-        <FilterCombo label={tx(lang, 'Aşama', 'Stage')} value={f.stage} onChange={v => setFilter('stage', v)} width="w-24"
+        <FilterCombo label={tx(lang, 'Aşama', 'Stage')} value={f.stage} onChange={v => setFilter('stage', v)} width="w-20"
           options={optionsFor('stage', stagesOf, v => showName(v, lookups.requestStages, lang), lookups.requestStages.map(x => x.name))} />
-        <FilterCombo label={tx(lang, 'Hizmet', 'Service')} value={f.service} onChange={v => setFilter('service', v)} width="w-24"
+        <FilterCombo label={tx(lang, 'Hizmet', 'Service')} value={f.service} onChange={v => setFilter('service', v)} width="w-20"
           options={optionsFor('service', servicesOf, v => showName(v, lookups.services, lang))} />
-        <FilterCombo label={tx(lang, 'Ülke', 'Country')} value={f.country} onChange={v => setFilter('country', v)} width="w-20"
+        <FilterCombo label={tx(lang, 'Ülke', 'Country')} value={f.country} onChange={v => setFilter('country', v)} width="w-[4.5rem]"
           options={optionsFor('country', r => [r.country], v => showName(v, lookups.countries, lang))} />
-        <FilterCombo label={tx(lang, 'Şehir', 'City')} value={f.city} onChange={v => setFilter('city', v)} width="w-20"
+        <FilterCombo label={tx(lang, 'Şehir', 'City')} value={f.city} onChange={v => setFilter('city', v)} width="w-[4.5rem]"
           options={optionsFor('city', r => [r.city], v => showName(v, lookups.cities, lang))} />
-        <FilterCombo label={tx(lang, 'İlçe', 'District')} value={f.district} onChange={v => setFilter('district', v)} width="w-20"
+        <FilterCombo label={tx(lang, 'İlçe', 'District')} value={f.district} onChange={v => setFilter('district', v)} width="w-[4.5rem]"
           options={optionsFor('district', r => [r.district], v => v)} />
-        <FilterCombo label={tx(lang, 'Kaynak', 'Source')} value={f.source} onChange={v => setFilter('source', v)} width="w-20"
+        <FilterCombo label={tx(lang, 'Kaynak', 'Source')} value={f.source} onChange={v => setFilter('source', v)} width="w-[4.5rem]"
           options={optionsFor('source', r => [r.source], v => showName(v, lookups.sources, lang))} />
-        <FilterCombo label={tx(lang, 'Aracı', 'Agent')} value={f.agent} onChange={v => setFilter('agent', v)} width="w-20"
+        <FilterCombo label={tx(lang, 'Aracı', 'Agent')} value={f.agent} onChange={v => setFilter('agent', v)} width="w-[4.5rem]"
           options={optionsFor('agent', r => [r.agent_id != null ? String(r.agent_id) : null], v => agentNames.get(v) ?? '#' + v)} />
         </div>
         {/* Durum düğmeleri */}

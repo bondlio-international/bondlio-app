@@ -13,6 +13,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
+import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCombo'
 import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
@@ -41,8 +42,11 @@ export default function ApplicationsPage() {
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [globalFilter, setGlobalFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [natFilter, setNatFilter] = useState('')
+  const [status, setStatus2] = useState<AppStatus | ''>('')
+  const EMPTY = { nationality: '', availability: '', legal: '', skill: '', work: '', country: '', city: '', district: '', religion: '', language: '' }
+  const [f, setF] = useState(EMPTY)
+  const setFilter = (k: keyof typeof EMPTY, v: string) => setF(x => ({ ...x, [k]: v }))
+  const anyFilter = !!status || Object.values(f).some(Boolean)
   const [editing, setEditing] = useState<Application | null>(null)
 
   const opts = (o: Record<string, Txt>): [string, string][] => Object.entries(o).map(([k, v]) => [k, t(v)])
@@ -167,7 +171,7 @@ export default function ApplicationsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="min-w-[170px]">
+          <div className="min-w-[135px]">
             <p className="text-sm font-semibold" style={{ color: C.text }}>{r.full_name}</p>
             <div className="mt-0.5"><ContactLine phone={r.phone} email={r.email} lang={lang} /></div>
           </div>
@@ -182,7 +186,7 @@ export default function ApplicationsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="min-w-[140px]">
+          <div className="min-w-[110px]">
             <p className="text-sm font-medium" style={{ color: C.text }}>
               {r.nationality}
               {r.birth_date && <span className="font-normal" style={{ color: C.muted }}> · {ageOf(r.birth_date)} {tx(lang, 'yaş', 'yo')}</span>}
@@ -203,7 +207,7 @@ export default function ApplicationsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="min-w-[170px]">
+          <div className="min-w-[115px]">
             {r.work_type && <Pill color="#0F766E">{t(WORK[r.work_type])}</Pill>}
             {r.skills.length > 0 && <p className="text-xs mt-1" style={{ color: C.text }}>{r.skills.join(', ')}</p>}
             {r.languages.length > 0 && <p className="text-xs" style={{ color: '#2563EB' }}>{r.languages.join(', ')}</p>}
@@ -222,7 +226,7 @@ export default function ApplicationsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="min-w-[160px]">
+          <div className="min-w-[115px]">
             <p className="text-sm" style={{ color: C.text }}>
               {r.experience ? t(EXPERIENCE[r.experience]) : '—'}
               {r.employer_count && <span style={{ color: C.muted }}> · {r.employer_count} {tx(lang, 'işveren', 'employers')}</span>}
@@ -255,7 +259,7 @@ export default function ApplicationsPage() {
         const r = row.original
         if (!r.message && !r.notes) return <span className="text-xs" style={{ color: C.muted }}>—</span>
         return (
-          <div className="min-w-[200px] max-w-[300px] space-y-1">
+          <div className="min-w-[130px] max-w-[200px] space-y-1">
             {r.message && (
               <p className="text-xs leading-snug whitespace-pre-wrap" style={{ color: C.text }}>
                 {r.message}
@@ -293,7 +297,7 @@ export default function ApplicationsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="flex gap-1 justify-end items-center" onClick={e => e.stopPropagation()}>
+          <div className="flex flex-col gap-1 items-end" onClick={e => e.stopPropagation()}>
             {r.candidate_id ? (
               <button onClick={() => router.push(`/dashboard/candidates/${r.candidate_id}`)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-gray-100 whitespace-nowrap"
@@ -307,6 +311,7 @@ export default function ApplicationsPage() {
                 <UserPlus size={13} /> {tx(lang, 'Adaylara ekle', 'Add to applicants')}
               </button>
             )}
+            <div className="flex gap-1">
             <button onClick={() => setEditing(r)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title={tx(lang, 'Düzenle', 'Edit')}>
               <Pencil size={15} color="#6B7280" />
             </button>
@@ -315,6 +320,7 @@ export default function ApplicationsPage() {
                 <Trash2 size={15} color={C.red} />
               </button>
             )}
+            </div>
           </div>
         )
       },
@@ -322,8 +328,26 @@ export default function ApplicationsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [lang, isAdmin, busy])
 
+  const VALUES: Record<keyof typeof EMPTY, (a: Application) => (string | null | undefined)[]> = {
+    nationality: a => [a.nationality], availability: a => [a.availability], legal: a => [a.legal_status],
+    skill: a => a.skills ?? [], work: a => [a.work_type], country: a => [a.current_country], city: a => [a.current_city],
+    district: a => [a.current_district], religion: a => [a.religion], language: a => a.languages ?? [],
+  }
+  const passes = (a: Application, skip?: keyof typeof EMPTY | 'status') =>
+    (skip === 'status' || !status || a.status === status) &&
+    (Object.keys(EMPTY) as (keyof typeof EMPTY)[]).every(k => k === skip || !f[k] || VALUES[k](a).includes(f[k]))
+  const filtered = useMemo(() => rows.filter(a => passes(a)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, status, f])
+  const optionsFor = (k: keyof typeof EMPTY, label: (v: string) => string = v => v) => {
+    const counts = new Map<string, number>()
+    for (const a of rows) if (passes(a, k)) for (const v of new Set(VALUES[k](a))) if (v) counts.set(v, (counts.get(v) ?? 0) + 1)
+    return [...counts].map(([value, count]) => ({ value, label: label(value), count }) as ComboOption).sort((x, y) => x.label.localeCompare(y.label, 'tr'))
+  }
+  const tl = (m: Record<string, Txt>) => (v: string) => (m[v] ? t(m[v]) : v)
+
   const table = useReactTable({
-    data: rows,
+    data: filtered,
     columns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
@@ -350,10 +374,10 @@ export default function ApplicationsPage() {
     <div>
       <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: `1px solid ${C.border}` }}>
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: C.text }}>
-          {tx(lang, 'Web Aday', 'Web Applicant')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({rows.length})</span>
+          {tx(lang, 'Web Aday', 'Web Applicant')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${rows.length}` : rows.length})</span>
         </h2>
         {newCount > 0 && <Pill color={C.brand} solid>{newCount} {tx(lang, 'yeni', 'new')}</Pill>}
-        <div className="relative flex-1 min-w-48">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)}
             placeholder={tx(lang, 'Ad, telefon, uyruk ara…', 'Search name, phone, nationality…')}
@@ -365,22 +389,35 @@ export default function ApplicationsPage() {
             </button>
           )}
         </div>
-        <select value={natFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
-          onChange={e => { setNatFilter(e.target.value); table.getColumn('nationality')?.setFilterValue(e.target.value || undefined) }}>
-          <option value="">{tx(lang, 'Tüm uyruklar', 'All nationalities')}</option>
-          {[...new Set(rows.map(r => r.nationality))].sort((a, b) => a.localeCompare(b, 'tr')).map(n => <option key={n} value={n}>{n}</option>)}
-        </select>
-        <select value={statusFilter} className="px-3 py-2 rounded-lg text-sm outline-none" style={inputStyle}
-          onChange={e => { setStatusFilter(e.target.value); table.getColumn('status')?.setFilterValue(e.target.value || undefined) }}>
-          <option value="">{tx(lang, 'Tüm durumlar', 'All statuses')}</option>
-          {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Adaylara eklendi', 'Added to applicants') : t(STATUS[k])}</option>)}
-        </select>
-        {(globalFilter || columnFilters.length > 0) && (
-          <button onClick={() => { setGlobalFilter(''); setColumnFilters([]); setStatusFilter(''); setNatFilter('') }}
-            className="px-3 py-2 rounded-lg text-sm" style={{ color: C.brand }}>
-            {tx(lang, 'Temizle', 'Clear')}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(Object.keys(STATUS) as AppStatus[]).map(k => (
+            <FilterChip key={k} on={status === k} color={STATUS[k].color} count={rows.filter(a => passes(a, 'status') && a.status === k).length}
+              label={k === 'converted' ? tx(lang, 'Adaylara eklendi', 'Added to applicants') : t(STATUS[k])}
+              onClick={() => setStatus2(status === k ? '' : k)} />
+          ))}
+        </div>
+        <div className="basis-full flex flex-wrap items-center gap-1.5">
+          <FilterCombo label={tx(lang, 'Uyruk', 'Nationality')} value={f.nationality} onChange={v => setFilter('nationality', v)} width="w-[5.5rem]"
+            options={optionsFor('nationality')} />
+          <FilterCombo label={tx(lang, 'Durum', 'Status')} value={f.availability} onChange={v => setFilter('availability', v)} width="w-[5.5rem]"
+            options={optionsFor('availability', tl(AVAILABILITY))} />
+          <FilterCombo label={tx(lang, 'Yasal', 'Legal')} value={f.legal} onChange={v => setFilter('legal', v)} width="w-[5.5rem]"
+            options={optionsFor('legal', tl(LEGAL))} />
+          <FilterCombo label={tx(lang, 'Hizmet', 'Service')} value={f.skill} onChange={v => setFilter('skill', v)} width="w-24"
+            options={optionsFor('skill')} />
+          <FilterCombo label={tx(lang, 'Çalışma şekli', 'Work type')} value={f.work} onChange={v => setFilter('work', v)} width="w-28"
+            options={optionsFor('work', tl(WORK))} />
+          <FilterCombo label={tx(lang, 'Ülke', 'Country')} value={f.country} onChange={v => setFilter('country', v)} width="w-[5.5rem]"
+            options={optionsFor('country')} />
+          <FilterCombo label={tx(lang, 'Şehir', 'City')} value={f.city} onChange={v => setFilter('city', v)} width="w-[5.5rem]"
+            options={optionsFor('city')} />
+          <FilterCombo label={tx(lang, 'İlçe', 'District')} value={f.district} onChange={v => setFilter('district', v)} width="w-[5.5rem]"
+            options={optionsFor('district')} />
+          <FilterCombo label={tx(lang, 'Din', 'Religion')} value={f.religion} onChange={v => setFilter('religion', v)} width="w-[5.5rem]"
+            options={optionsFor('religion')} />
+          <FilterCombo label={tx(lang, 'Dil', 'Language')} value={f.language} onChange={v => setFilter('language', v)} width="w-[5.5rem]"
+            options={optionsFor('language')} />
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
@@ -394,7 +431,7 @@ export default function ApplicationsPage() {
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: TINT.applications, borderBottom: `1px solid ${C.border}` }}>
                       {hg.headers.map(header => (
-                        <th key={header.id} className="text-left px-4 py-3">
+                        <th key={header.id} className="text-left px-2.5 py-3">
                           {header.isPlaceholder ? null : (
                             <div
                               className={`flex items-center gap-1 text-xs font-semibold tracking-wide select-none ${header.column.getCanSort() ? 'cursor-pointer' : ''}`}
@@ -423,7 +460,7 @@ export default function ApplicationsPage() {
                         onMouseEnter={e => e.currentTarget.style.background = rowBg(row.original, true) ?? ''}
                         onMouseLeave={e => e.currentTarget.style.background = rowBg(row.original) ?? ''}>
                         {row.getVisibleCells().map(cell => (
-                          <td key={cell.id} className="px-4 py-3 align-top">
+                          <td key={cell.id} className="px-2.5 py-3 align-top">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
                         ))}

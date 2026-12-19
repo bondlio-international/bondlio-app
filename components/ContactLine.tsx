@@ -24,7 +24,7 @@ export function ContactLine({ phone, whatsapp, email, lang }: { phone: string | 
         </a>
       )}
       {email && (
-        <a href={`mailto:${email}`} onClick={stop} className="hover:underline truncate max-w-full" title={email}>{email}</a>
+        <a href={`mailto:${email}`} onClick={stop} className="hover:underline block truncate max-w-40" title={email}>{email}</a>
       )}
     </div>
   )
