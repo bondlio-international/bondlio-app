@@ -22,6 +22,7 @@ const CITIES = ['İstanbul', 'Ankara', 'İzmir', 'Antalya', 'Bursa', 'Diğer']
 const HOME_TYPES = ['Apartman', 'Villa', 'Ofis']
 const HOME_ROOMS = ['1+1', '2+1', '3+1', '4+1', '5+1', '6+1 ve üzeri']
 const ANY = 'Fark etmez'
+const CURRENCIES = ['USD', 'TRY', 'EUR']
 const MAIN_TASKS: Record<string, string[]> = {
   baby: ['newborn', 'care', 'care_house', 'house_only'],
   child: ['care', 'care_house', 'care_english', 'house_only'],
@@ -52,6 +53,15 @@ export async function POST(request: Request) {
   const phone = text(body.phone, 20)
   const digits = phone.replace(/\D/g, '')
   if (!who || !city || name.length < 2 || digits.length < 10 || digits.length > 13) {
+    return reply(origin, 400, { error: 'invalid' })
+  }
+
+  // Aylık maksimum bütçe: verildiyse para birimiyle birlikte geçerli olmalı
+  const budgetNum = Number(body.max_budget)
+  const maxBudget = body.max_budget == null || body.max_budget === '' ? null
+    : Number.isFinite(budgetNum) && budgetNum > 0 && budgetNum < 10_000_000 ? Math.round(budgetNum) : undefined
+  const budgetCurrency = pick(body.budget_currency, CURRENCIES)
+  if (maxBudget === undefined || (maxBudget !== null && !budgetCurrency)) {
     return reply(origin, 400, { error: 'invalid' })
   }
 
@@ -106,6 +116,8 @@ export async function POST(request: Request) {
     language_pref: fromList(body.language_pref, languages),
     home_type: pick(body.home_type, HOME_TYPES),
     home_rooms: pick(body.home_rooms, HOME_ROOMS),
+    max_budget: maxBudget,
+    budget_currency: maxBudget === null ? null : budgetCurrency,
     ip_hash: ipHash,
   }).select('*').single()
   if (error || !lead) return reply(origin, 500, { error: 'unavailable' })

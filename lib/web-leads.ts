@@ -27,6 +27,8 @@ export type Lead = {
   language_pref: string[] | null
   home_type: string | null
   home_rooms: string | null
+  max_budget: number | null
+  budget_currency: string | null
   page: string | null
   status: Status
   employer_id: number | null
@@ -76,6 +78,12 @@ export const STATUS: Record<Status, Txt & { color: string }> = {
   converted: { tr: 'İşverenlere eklendi', en: 'Added to employers', color: '#16A34A' },
   spam: { tr: 'Spam', en: 'Spam', color: '#9CA3AF' },
 }
+
+export const BUDGET_CURRENCIES = ['USD', 'TRY', 'EUR']
+
+/** "1.200 USD" gibi; bütçe yoksa null */
+export const budgetText = (l: Pick<Lead, 'max_budget' | 'budget_currency'>) =>
+  l.max_budget == null ? null : `${Number(l.max_budget).toLocaleString('tr-TR')} ${l.budget_currency ?? ''}`.trim()
 
 export const PROGRAM_HOME_TYPES = ['3+1', '4+1', '5+1']
 export const ANY = 'Fark etmez'
