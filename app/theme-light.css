@@ -631,3 +631,5 @@ html:not(.light) {
   --fc-classic-button-strong: #F08C5F;
   --fc-classic-button-strong-border: #F08C5F;
 }
+:root { --mobile-menu: rgba(17,32,37,0.97); }
+html.light { --mobile-menu: #fff; }

@@ -154,11 +154,12 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <aside
-        className={`flex flex-col flex-shrink-0 transition-all duration-300 glass ${isMobile ? "h-full" : "m-3 mr-0 rounded-3xl"}`}
+        className={`flex flex-col flex-shrink-0 transition-all duration-300 glass rounded-3xl ${isMobile ? "m-2" : "m-3 mr-0"} ${isMobile && !sidebarOpen ? "invisible border-0" : ""} ${!sidebarOpen ? "max-md:hidden" : ""}`}
         style={{
           width: sidebarOpen ? '240px' : isMobile ? '0px' : '64px',
           minWidth: sidebarOpen ? '240px' : isMobile ? '0px' : '64px',
-          height: isMobile ? '100%' : 'calc(100% - 1.5rem)',
+          height: isMobile ? 'calc(100% - 1rem)' : 'calc(100% - 1.5rem)',
+          ...(isMobile ? { background: 'var(--mobile-menu)', backdropFilter: 'blur(20px)' } : {}),
           boxShadow: '0 20px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
           position: isMobile ? 'fixed' : 'relative',
           zIndex: isMobile ? 30 : 'auto',
