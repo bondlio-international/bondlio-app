@@ -19,8 +19,8 @@ export type DashboardOrder = {
 }
 
 const OUTCOMES = [
-  { key: 'won', tr: 'Kazanılan', en: 'Won', color: '#16A34A' },
-  { key: 'lost', tr: 'Kaybedilen', en: 'Lost', color: '#DC535D' },
+  { key: 'won', tr: 'Kazanılan', en: 'Won', color: '#8bd1a5' },
+  { key: 'lost', tr: 'Kaybedilen', en: 'Lost', color: '#eea9ae' },
   { key: 'waiting', tr: 'Bekleyen', en: 'Pending', color: '#E39724' },
 ] as const
 type Outcome = typeof OUTCOMES[number]['key']
@@ -72,11 +72,11 @@ export function DashboardOrders({ orders, lang, today, part, filter, setFilter }
   const peak = Math.max(1, ...trend.map(point => point.total))
 
   if (part === 'performance') return (
-      <Card title={tx(lang, 'Talep Performansı', 'Order Performance')} tint={TINT.candidates} icon={<ChartPie size={17} color="#0F766E" />}>
+      <Card title={tx(lang, 'Talep Performansı', 'Order Performance')} tint={TINT.candidates} icon={<ChartPie size={17} color="#87bbb7" />}>
         <div className="p-4">
           <div className="flex items-center gap-4 sm:gap-6">
             <div className="grid size-28 shrink-0 place-items-center rounded-full sm:size-32" style={{ background: gradient }}>
-              <div className="grid size-[78%] content-center rounded-full bg-white text-center">
+              <div className="grid size-[76%] content-center rounded-full text-center" style={{ background: "var(--donut-hole)", boxShadow: "inset 0 0 0 1px var(--line)" }}>
                 <strong className="text-xl tabular-nums text-gray-800">{orders.length ? percentage.format(groups.won.length / orders.length) : '—'}</strong>
                 <span className="text-[10px] text-gray-600">{tx(lang, 'Yerleşme oranı', 'Placement rate')}</span>
               </div>
@@ -115,7 +115,7 @@ export function DashboardOrders({ orders, lang, today, part, filter, setFilter }
   )
 
   return (
-      <Card title={tx(lang, 'Talep Takibi', 'Order Follow-up')} tint={TINT.employers} icon={<ClipboardList size={17} color="#9A3412" />}>
+      <Card title={tx(lang, 'Talep Takibi', 'Order Follow-up')} tint={TINT.employers} icon={<ClipboardList size={17} color="#cd9a89" />}>
         <div className="flex flex-wrap gap-1.5 border-b border-gray-100 px-3 py-2.5">
           {filters.map(item => (
             <button key={item.key} type="button" onClick={() => setFilter(item.key)} aria-pressed={filter === item.key}

@@ -23,7 +23,7 @@ export function AgentSelect({ value, onChange, lang }: { value: number | string 
         <Handshake size={12} /> {tx(lang, 'Getiren aracı', 'Referring agent')}
       </label>
       <select value={value ?? ''} onChange={e => onChange(e.target.value ? Number(e.target.value) : null)}
-        className="w-full px-3 py-2 rounded-lg text-sm outline-none" style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+        className="w-full px-3 py-2 rounded-lg text-sm outline-none" style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
         <option value="">{tx(lang, '— Aracı yok (doğrudan)', '— No agent (direct)')}</option>
         {inactiveSelection && (
           <option value={inactiveSelection.id} hidden disabled>

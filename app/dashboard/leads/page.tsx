@@ -210,7 +210,7 @@ export default function LeadsPage() {
           <div className="min-w-[100px]">
             <p className="text-sm" style={{ color: C.text }}>{main.join(' · ') || '—'}</p>
             {r.max_budget != null && (
-              <p className="text-xs font-semibold" style={{ color: '#16A34A' }}>{tx(lang, 'Bütçe', 'Budget')}: {budgetText(r)}</p>
+              <p className="text-xs font-semibold" style={{ color: '#8bd1a5' }}>{tx(lang, 'Bütçe', 'Budget')}: {budgetText(r)}</p>
             )}
             {r.timing && <p className="text-xs" style={{ color: r.timing === 'asap' ? C.brand : C.muted }}>{t(OPTION[r.timing])}</p>}
             {r.extra_services?.length ? <p className="text-xs" style={{ color: C.muted }}>+ {r.extra_services.join(', ')}</p> : null}
@@ -228,7 +228,7 @@ export default function LeadsPage() {
         return (
           <div className="min-w-[100px]">
             {nat.length > 0 && <p className="text-xs" style={{ color: C.text }}>{nat.join(', ')}</p>}
-            {r.language_pref?.length ? <p className="text-xs" style={{ color: '#2563EB' }}>{r.language_pref.join(', ')}</p> : null}
+            {r.language_pref?.length ? <p className="text-xs" style={{ color: '#92b1f5' }}>{r.language_pref.join(', ')}</p> : null}
             {(r.who !== 'cleaning' || lines.length > 0) && (
               <div className="flex items-center gap-2 mt-1">
                 {r.who !== 'cleaning' && (
@@ -287,7 +287,7 @@ export default function LeadsPage() {
         return (
           <select value={r.status} onClick={e => e.stopPropagation()} onChange={e => setStatus(r, e.target.value as Status)}
             className="px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
-            style={{ background: `${s.color}1f`, color: s.color, border: 'none' }}>
+            style={{ background: `color-mix(in srgb, ${s.color} 12%, transparent)`, color: s.color, border: 'none' }}>
             {(Object.keys(STATUS) as Status[]).map(k => <option key={k} value={k}>{t(STATUS[k])}</option>)}
           </select>
         )
@@ -315,7 +315,7 @@ export default function LeadsPage() {
             )}
             <div className="flex gap-1">
             <button onClick={() => setEditing(r)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title={tx(lang, 'Düzenle', 'Edit')}>
-              <Pencil size={15} color="#6B7280" />
+              <Pencil size={15} color="var(--muted2)" />
             </button>
             {isAdmin && (
               <button onClick={() => remove(r)} className="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title={tx(lang, 'Sil', 'Delete')}>
@@ -369,7 +369,7 @@ export default function LeadsPage() {
   const newCount = rows.filter(r => r.status === 'new').length
   const inputStyle = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
   const rowBg = (r: Lead, hovered = false) =>
-    r.status === 'new' ? (hovered ? '#fff1ea' : '#fffaf7') : r.status === 'spam' ? '#fafafa' : hovered ? '#fffaf8' : undefined
+    r.status === 'new' ? (hovered ? 'rgba(255,241,234,0.13)' : 'rgba(255,250,247,0.13)') : r.status === 'spam' ? 'rgba(250,250,250,0.13)' : hovered ? 'rgba(255,250,248,0.13)' : undefined
 
   return (
     <div>
@@ -452,7 +452,7 @@ export default function LeadsPage() {
                   ) : (
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
-                        style={{ borderBottom: '1px solid #f3f0eb', background: rowBg(row.original) }}
+                        style={{ borderBottom: '1px solid var(--line2)', background: rowBg(row.original) }}
                         onMouseEnter={e => e.currentTarget.style.background = rowBg(row.original, true) ?? ''}
                         onMouseLeave={e => e.currentTarget.style.background = rowBg(row.original) ?? ''}>
                         {row.getVisibleCells().map(cell => (

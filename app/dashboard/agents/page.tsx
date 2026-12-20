@@ -60,7 +60,7 @@ export default function AgentsPage() {
       accessorKey: 'id',
       header: 'ID',
       cell: ({ getValue }) => (
-        <span className="text-xs font-mono" style={{ color: '#9CA3AF' }}>#{getValue() as number}</span>
+        <span className="text-xs font-mono" style={{ color: 'var(--muted)' }}>#{getValue() as number}</span>
       ),
     },
     {
@@ -68,9 +68,9 @@ export default function AgentsPage() {
       header: L.fullName,
       cell: ({ row }) => (
         <div>
-          <p className="text-sm font-medium" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
-          {row.original.phone && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.phone}</p>}
-          {row.original.email && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.email}</p>}
+          <p className="text-sm font-medium" style={{ color: 'var(--tx)' }}>{row.original.full_name}</p>
+          {row.original.phone && <p className="text-xs" style={{ color: 'var(--muted)' }}>{row.original.phone}</p>}
+          {row.original.email && <p className="text-xs" style={{ color: 'var(--muted)' }}>{row.original.email}</p>}
         </div>
       ),
     },
@@ -78,7 +78,7 @@ export default function AgentsPage() {
       accessorKey: 'nationality',
       header: L.nationality,
       cell: ({ row }) => (
-        <span className="text-sm" style={{ color: '#4A4A4A' }}>
+        <span className="text-sm" style={{ color: 'var(--tx)' }}>
           {showName(row.original.nationality, lookups.nationalities, lang) || '-'}
         </span>
       ),
@@ -88,10 +88,10 @@ export default function AgentsPage() {
       header: L.countryCity,
       cell: ({ row }) => (
         <div>
-          <p className="text-sm" style={{ color: '#4A4A4A' }}>
+          <p className="text-sm" style={{ color: 'var(--tx)' }}>
             {showName(row.original.country, lookups.countries, lang) || '-'}
           </p>
-          {row.original.city && <p className="text-xs" style={{ color: '#9CA3AF' }}>{row.original.city}</p>}
+          {row.original.city && <p className="text-xs" style={{ color: 'var(--muted)' }}>{row.original.city}</p>}
         </div>
       ),
     },
@@ -100,7 +100,7 @@ export default function AgentsPage() {
       header: L.rate,
       cell: ({ getValue }) => (
         <span className="px-2 py-1 rounded-full text-xs font-medium"
-          style={{ background: '#fdf1ec', color: '#E8673A' }}>
+          style={{ background: 'rgba(253,241,236,0.13)', color: 'var(--brand)' }}>
           %{Number(getValue() ?? 0)}
         </span>
       ),
@@ -119,7 +119,7 @@ export default function AgentsPage() {
       header: L.addedAt,
       cell: ({ getValue }) => (
         <div>
-          <p className="text-xs" style={{ color: '#9CA3AF' }}>
+          <p className="text-xs" style={{ color: 'var(--muted)' }}>
             {getValue() ? fmtDate(String(getValue())) : '-'}
           </p>
           <p className="text-xs" style={{ color: '#C4C4C4' }}>
@@ -136,7 +136,7 @@ export default function AgentsPage() {
           {row.original.notes ? (
             <div className="relative group">
               <button className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <Info size={15} color="#4A4A4A" />
+                <Info size={15} color="var(--tx)" />
               </button>
               <div className="absolute right-0 bottom-8 z-10 w-64 p-3 rounded-xl shadow-lg text-xs invisible group-hover:visible"
                 style={{ background: '#1F2937', color: '#fff', lineHeight: '1.5' }}>
@@ -146,18 +146,18 @@ export default function AgentsPage() {
               </div>
             </div>
           ) : (
-            <span className="p-1.5"><Info size={15} color="#E5E7EB" /></span>
+            <span className="p-1.5"><Info size={15} color="var(--line)" /></span>
           )}
           <button
             onClick={() => { setEditingAgent(row.original); setShowModal(true) }}
             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <Pencil size={15} color="#6B7280" />
+            <Pencil size={15} color="var(--muted2)" />
           </button>
           {isAdmin && (
             <button
               onClick={() => handleDelete(row.original.id)}
               className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
-              <Trash2 size={15} color="#EF4444" />
+              <Trash2 size={15} color="#f7a2a2" />
             </button>
           )}
         </div>
@@ -181,14 +181,14 @@ export default function AgentsPage() {
   return (
     <div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
-        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
-          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({agents.length})</span>
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-3" style={{ border: '1px solid var(--line)' }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: 'var(--tx)' }}>
+          {L.title} <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>({agents.length})</span>
         </h2>
         <button
           onClick={() => { setEditingAgent(null); setShowModal(true) }}
           className="order-last ml-auto flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
-          style={{ background: '#E8673A' }}>
+          style={{ background: 'var(--brand)' }}>
           <Plus size={16} /> {L.newAgent}
         </button>
         <div className="relative flex-1 min-w-48">
@@ -198,7 +198,7 @@ export default function AgentsPage() {
             onChange={e => setGlobalFilter(e.target.value)}
             placeholder={L.searchPlaceholder}
             className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none"
-            style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}
+            style={{ background: 'var(--bg2)', border: '1px solid var(--line)', color: 'var(--tx)' }}
           />
           {globalFilter && (
             <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
@@ -209,7 +209,7 @@ export default function AgentsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #ede9e3' }}>
+      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid var(--line)' }}>
         <div className="overflow-x-auto">
           {loading ? (
             <div className="p-12 text-center text-gray-400">{L.loading}</div>
@@ -218,7 +218,7 @@ export default function AgentsPage() {
               <table className="w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
-                    <tr key={hg.id} style={{ background: '#d9d3f1', borderBottom: '1px solid #ede9e3' }}>
+                    <tr key={hg.id} style={{ background: 'rgba(217,211,241,0.13)', borderBottom: '1px solid var(--line)' }}>
                       {hg.headers.map(header => (
                         <th key={header.id} className="text-left px-4 py-3">
                           {header.isPlaceholder ? null : (
@@ -251,8 +251,8 @@ export default function AgentsPage() {
                       <tr key={row.id}
                         className="cursor-pointer"
                         onClick={() => router.push(`/dashboard/agents/${row.original.id}`)}
-                        style={{ borderBottom: '1px solid #f3f0eb' }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
+                        style={{ borderBottom: '1px solid var(--line2)' }}
+                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,250,248,0.13)'}
                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                         {row.getVisibleCells().map(cell => (
                           <td key={cell.id} className="px-4 py-3">
@@ -267,14 +267,14 @@ export default function AgentsPage() {
               {/* Telefonda kart görünümü */}
               <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/agents/${row.original.id}`)} />
 
-              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #ede9e3' }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid var(--line)' }}>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-500">{L.pageSize}:</span>
                   <select
                     value={table.getState().pagination.pageSize}
                     onChange={e => table.setPageSize(Number(e.target.value))}
                     className="px-2 py-1 rounded text-xs outline-none"
-                    style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ background: 'var(--bg2)', border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     {[10, 25, 50].map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                   <span className="text-xs text-gray-500">{table.getFilteredRowModel().rows.length} {L.results}</span>
@@ -284,11 +284,11 @@ export default function AgentsPage() {
                     {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
                   </span>
                   <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}
-                    className="p-1 rounded disabled:opacity-30" style={{ color: '#4A4A4A' }}>
+                    className="p-1 rounded disabled:opacity-30" style={{ color: 'var(--tx)' }}>
                     <ChevronLeft size={16} />
                   </button>
                   <button onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}
-                    className="p-1 rounded disabled:opacity-30" style={{ color: '#4A4A4A' }}>
+                    className="p-1 rounded disabled:opacity-30" style={{ color: 'var(--tx)' }}>
                     <ChevronRight size={16} />
                   </button>
                 </div>

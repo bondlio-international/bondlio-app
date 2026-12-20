@@ -11,11 +11,11 @@ type Profile = { id: string; full_name: string | null; user_role: string; active
 type Agent = { id: number; full_name: string; active: boolean | null }
 type AuthInfo = { id: string; email: string | null; last_sign_in_at: string | null; blocked: boolean }
 
-const TINT_USERS = '#eceaf0'
+const TINT_USERS = 'rgba(236,234,240,0.13)'
 const ROLES: { key: string; tr: string; en: string; color: string; descTr: string; descEn: string }[] = [
-  { key: 'admin', tr: 'Admin', en: 'Admin', color: '#E8673A', descTr: 'Her şeyi görür ve değiştirir, kullanıcıları yönetir.', descEn: 'Sees and changes everything, manages users.' },
+  { key: 'admin', tr: 'Admin', en: 'Admin', color: 'var(--brand)', descTr: 'Her şeyi görür ve değiştirir, kullanıcıları yönetir.', descEn: 'Sees and changes everything, manages users.' },
   { key: 'staff', tr: 'Personel', en: 'Staff', color: '#0EA5E9', descTr: 'Para ekranları dahil çalışır; Admin ve kullanıcı ayarlarını görmez.', descEn: 'Works incl. money screens; no Admin or user settings.' },
-  { key: 'agent', tr: 'Aracı', en: 'Agent', color: '#8B5CF6', descTr: 'Para ekranlarını ve Aracılar listesini görmez.', descEn: 'No money screens and no Agents list.' },
+  { key: 'agent', tr: 'Aracı', en: 'Agent', color: '#c5aefb', descTr: 'Para ekranlarını ve Aracılar listesini görmez.', descEn: 'No money screens and no Agents list.' },
 ]
 const roleOf = (k: string) => ROLES.find(r => r.key === k)
 
@@ -100,7 +100,7 @@ export default function UsersPage() {
       </div>
 
       {keyMissing && (
-        <div className="rounded-xl p-3 text-xs" style={{ background: '#fff8de', border: '1px solid #f5e1a4', color: C.text }}>
+        <div className="rounded-xl p-3 text-xs" style={{ background: 'rgba(255,248,222,0.13)', border: '1px solid rgba(245,225,164,0.13)', color: C.text }}>
           {tx(lang, 'Kullanıcı eklemek, şifre belirlemek ve erişim kapatmak için Supabase gizli anahtarı tanımlı olmalı: ',
             'To add users, set passwords and block sign-in, the Supabase secret key must be set: ')}
           <b>SUPABASE_SECRET_KEY</b>{' '}
@@ -111,7 +111,7 @@ export default function UsersPage() {
 
       <Card title={tx(lang, 'Kullanıcılar', 'Users')} icon={<ShieldCheck size={16} color={C.brand} />} tint={TINT_USERS}>
         {sorted.length === 0 ? <Empty>{tx(lang, 'Henüz kullanıcı yok.', 'No users yet.')}</Empty> : (
-          <div className="divide-y divide-[#ede9e3]">
+          <div className="divide-y divide-[var(--line)]">
             {sorted.map(p => {
               const a = auth[p.id]
               const self = p.id === me
@@ -122,12 +122,12 @@ export default function UsersPage() {
                   <div className="w-full sm:w-auto sm:flex-1 min-w-0">
                     <input defaultValue={p.full_name ?? ''} aria-label={tx(lang, 'Ad soyad', 'Full name')}
                       onBlur={e => e.target.value.trim() !== (p.full_name ?? '') && update(p, { full_name: e.target.value.trim() })}
-                      className="font-semibold text-sm px-2 py-1 -ml-2 rounded-lg border border-transparent hover:border-[#ede9e3] focus:border-[#E8673A] outline-none w-full max-w-xs"
+                      className="font-semibold text-sm px-2 py-1 -ml-2 rounded-lg border border-transparent hover:border-[var(--line)] focus:border-[var(--brand)] outline-none w-full max-w-xs"
                       style={{ color: C.text }} />
                     <p className="text-xs flex flex-wrap items-center gap-1.5" style={{ color: C.muted }}>
                       <span>{a?.email ?? '—'}</span>
-                      {self && <span className="px-1.5 rounded text-[10px] font-semibold" style={{ background: '#fde7dc', color: C.brand }}>{tx(lang, 'siz', 'you')}</span>}
-                      {blocked && <span className="px-1.5 rounded text-[10px] font-semibold" style={{ background: '#fee2e2', color: C.red }}>{tx(lang, 'erişim kapalı', 'blocked')}</span>}
+                      {self && <span className="px-1.5 rounded text-[10px] font-semibold" style={{ background: 'rgba(253,231,220,0.13)', color: C.brand }}>{tx(lang, 'siz', 'you')}</span>}
+                      {blocked && <span className="px-1.5 rounded text-[10px] font-semibold" style={{ background: 'rgba(254,226,226,0.13)', color: C.red }}>{tx(lang, 'erişim kapalı', 'blocked')}</span>}
                     </p>
                   </div>
                   <select value={p.user_role} disabled={self} aria-label={tx(lang, 'Rol', 'Role')}
@@ -154,7 +154,7 @@ export default function UsersPage() {
                     {!keyMissing && (
                       <>
                         <button onClick={() => setPwFor(p)} title={tx(lang, 'Şifre belirle', 'Set password')}
-                          className="p-1.5 rounded-lg hover:bg-[#fde7dc]" style={{ color: C.muted }}><KeyRound size={16} /></button>
+                          className="p-1.5 rounded-lg hover:bg-[rgba(253,231,220,0.13)]" style={{ color: C.muted }}><KeyRound size={16} /></button>
                         {!self && (blocked
                           ? <button onClick={() => setBlocked(p, false)} title={tx(lang, 'Erişimi aç', 'Unblock')} className="p-1.5 rounded-lg hover:bg-green-50" style={{ color: C.green }}><CheckCircle2 size={16} /></button>
                           : <button onClick={() => setBlocked(p, true)} title={tx(lang, 'Erişimi kapat', 'Block sign-in')} className="p-1.5 rounded-lg hover:bg-red-50 hover:text-red-500" style={{ color: C.muted }}><Ban size={16} /></button>)}
@@ -283,7 +283,7 @@ function AddUser({ agents, onClose, onSaved }: { agents: Agent[]; onClose: () =>
       </label>
       <p className="text-[11px]" style={{ color: C.muted }}>{tx(lang, 'Şifreyi kopyalayıp kişiye güvenli bir yoldan iletin. Kişi girişten sonra Profilim’den değiştirebilir.',
         'Copy the password and send it to the person safely. They can change it in My profile after signing in.')}</p>
-      {error && <p className="text-xs rounded-lg p-2" style={{ background: '#fee2e2', color: C.red }}>{error}</p>}
+      {error && <p className="text-xs rounded-lg p-2" style={{ background: 'rgba(254,226,226,0.13)', color: C.red }}>{error}</p>}
     </Modal>
   )
 }
@@ -309,7 +309,7 @@ function SetPassword({ profile, email, onClose, onSaved }: { profile: Profile; e
       </>}>
       <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Şifresini unutan biri için yeni şifre belirleyin. Eski şifre artık çalışmaz.', 'Set a new password for someone who forgot theirs. The old one stops working.')}</p>
       <PasswordField value={password} onChange={setPassword} />
-      {error && <p className="text-xs rounded-lg p-2" style={{ background: '#fee2e2', color: C.red }}>{error}</p>}
+      {error && <p className="text-xs rounded-lg p-2" style={{ background: 'rgba(254,226,226,0.13)', color: C.red }}>{error}</p>}
     </Modal>
   )
 }

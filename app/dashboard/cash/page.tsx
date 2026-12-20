@@ -40,10 +40,10 @@ function rangeOf(period: Period): [string, string] | null {
 }
 
 const KIND_META: Record<Kind, { icon: typeof Landmark; tint: string; color: string; tr: string; en: string }> = {
-  bank: { icon: Landmark, tint: '#e3eefc', color: '#2563EB', tr: 'Banka', en: 'Bank' },
-  cash: { icon: Banknote, tint: '#dcf5e6', color: '#16A34A', tr: 'Nakit kasa', en: 'Cash box' },
-  personal: { icon: UserRound, tint: '#efe9fb', color: '#7C3AED', tr: 'Kişisel hesap', en: 'Personal account' },
-  none: { icon: HelpCircle, tint: '#f3f4f6', color: '#6B7280', tr: 'Hesap seçilmemiş', en: 'No account set' },
+  bank: { icon: Landmark, tint: 'rgba(227,238,252,0.13)', color: '#92b1f5', tr: 'Banka', en: 'Bank' },
+  cash: { icon: Banknote, tint: 'rgba(220,245,230,0.13)', color: '#8bd1a5', tr: 'Nakit kasa', en: 'Cash box' },
+  personal: { icon: UserRound, tint: 'rgba(239,233,251,0.13)', color: '#be9df6', tr: 'Kişisel hesap', en: 'Personal account' },
+  none: { icon: HelpCircle, tint: 'rgba(243,244,246,0.13)', color: 'var(--muted2)', tr: 'Hesap seçilmemiş', en: 'No account set' },
 }
 
 export default function CashPage() {
@@ -241,10 +241,10 @@ export default function CashPage() {
       {loading ? <p className="text-sm" style={{ color: C.muted }}>…</p> : (<>
         {/* Özet */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <SummaryBox {...box} icon={Banknote} color="#16A34A" m={summary.cash} title={tx(lang, 'Kasada nakit', 'Cash on hand')} hint={tx(lang, 'Nakit kasaların bakiyesi', 'Balance of the cash boxes')} />
-          <SummaryBox {...box} icon={Landmark} color="#2563EB" m={summary.bank} title={tx(lang, 'Bankada', 'In the bank')} hint={tx(lang, 'Banka hesaplarının bakiyesi', 'Balance of bank accounts')} />
-          <SummaryBox {...box} icon={UserRound} color="#DC2626" m={summary.owed} title={tx(lang, 'Kişilere borcumuz', 'We owe people')} hint={tx(lang, 'Kişilerin kendi cebinden ödediği şirket giderleri — geri ödenecek', 'Company costs people paid themselves — to be paid back')} />
-          <SummaryBox {...box} icon={UserRound} color="#7C3AED" m={summary.held} title={tx(lang, 'Kişilerdeki şirket parası', 'Company money held by people')} hint={tx(lang, 'Kişisel hesaba giren şirket parası — şirkete dönecek', 'Company money received into personal accounts — to come back')} />
+          <SummaryBox {...box} icon={Banknote} color="#8bd1a5" m={summary.cash} title={tx(lang, 'Kasada nakit', 'Cash on hand')} hint={tx(lang, 'Nakit kasaların bakiyesi', 'Balance of the cash boxes')} />
+          <SummaryBox {...box} icon={Landmark} color="#92b1f5" m={summary.bank} title={tx(lang, 'Bankada', 'In the bank')} hint={tx(lang, 'Banka hesaplarının bakiyesi', 'Balance of bank accounts')} />
+          <SummaryBox {...box} icon={UserRound} color="#ee9393" m={summary.owed} title={tx(lang, 'Kişilere borcumuz', 'We owe people')} hint={tx(lang, 'Kişilerin kendi cebinden ödediği şirket giderleri — geri ödenecek', 'Company costs people paid themselves — to be paid back')} />
+          <SummaryBox {...box} icon={UserRound} color="#be9df6" m={summary.held} title={tx(lang, 'Kişilerdeki şirket parası', 'Company money held by people')} hint={tx(lang, 'Kişisel hesaba giren şirket parası — şirkete dönecek', 'Company money received into personal accounts — to come back')} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-4 items-start">
@@ -260,7 +260,7 @@ export default function CashPage() {
                 return (
                   <button key={acc} onClick={() => { setAccFilter(acc); if (view === 'count' && kindOf(acc) !== 'cash') setView('moves') }}
                     className="w-full flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-left transition-colors"
-                    style={active ? { background: meta.tint, outline: `2px solid ${meta.color}33` } : undefined}>
+                    style={active ? { background: meta.tint, outline: `2px solid color-mix(in srgb, ${meta.color} 20%, transparent)` } : undefined}>
                     <span className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: meta.tint }}><Icon size={15} color={meta.color} /></span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold truncate" style={{ color: C.text }}>{accLabel(acc)}</span>
@@ -281,7 +281,7 @@ export default function CashPage() {
               {view === 'moves' && <div className="inline-flex rounded-lg p-0.5 bg-white" style={{ border: `1px solid ${C.border}` }}>
                 {periods.map(p => (
                   <button key={p.key} onClick={() => setPeriod(p.key)} className="px-2.5 py-1 rounded-md text-xs font-semibold"
-                    style={period === p.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>{p.label}</button>
+                    style={period === p.key ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>{p.label}</button>
                 ))}
               </div>}
             </div>
@@ -294,7 +294,7 @@ export default function CashPage() {
                   ['info', tx(lang, 'Hesap bilgileri', 'Details'), Info],
                 ] as const).filter(([k]) => k !== 'count' || kindOf(sel) === 'cash').map(([k, label, Icon]) => (
                   <button key={k} type="button" onClick={() => setView(k)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium"
-                    style={view === k ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+                    style={view === k ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>
                     <Icon size={14} /> {label}
                   </button>
                 ))}
@@ -312,7 +312,7 @@ export default function CashPage() {
             ) : (<>
 
             {owedRows.map(([cur, x]) => (
-              <div key={cur} className="flex flex-wrap items-center gap-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: '#fee2e2', color: '#991B1B' }}>
+              <div key={cur} className="flex flex-wrap items-center gap-2 rounded-xl px-4 py-2.5 text-sm" style={{ background: 'rgba(254,226,226,0.13)', color: '#cc8d8d' }}>
                 <span className="flex-1">{tx(lang, 'Bu kişi şirket için kendi cebinden ödedi. Şirketin ona borcu:', 'This person paid company costs themselves. The company owes them:')} <b>{fmtMoney(Math.abs(x.balance), cur)}</b></span>
                 <button onClick={() => openForm('', sel, cur, tx(lang, 'Geri ödeme', 'Reimbursement'), String(Math.abs(x.balance)))}
                   className="px-3 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.brand }}>
@@ -326,14 +326,14 @@ export default function CashPage() {
                 { list: ins, plus: true, title: tx(lang, 'Bu hesaba giren', 'Money in'), empty: tx(lang, 'Bu dönemde giriş yok.', 'Nothing came in this period.') },
                 { list: outs, plus: false, title: tx(lang, 'Bu hesaptan çıkan / harcanan', 'Money out / spent'), empty: tx(lang, 'Bu dönemde çıkış yok.', 'Nothing went out this period.') },
               ]).map(col => (
-                <Card key={String(col.plus)} tint={col.plus ? '#ecfdf3' : '#fef2f2'}
+                <Card key={String(col.plus)} tint={col.plus ? 'rgba(236,253,243,0.13)' : 'rgba(254,242,242,0.13)'}
                   icon={col.plus ? <ArrowDownLeft size={15} color={C.green} /> : <ArrowUpRight size={15} color={C.red} />}
                   title={`${col.title} (${col.list.length})`}
                   action={<span className="text-sm font-bold text-right" style={{ color: col.plus ? C.green : C.red }}>
                     {totals(col.list).map(([cur, v]) => <span key={cur} className="block">{fmtMoney(v, cur)}</span>)}
                   </span>}>
                   {!col.list.length ? <Empty>{col.empty}</Empty> : (
-                    <div className="divide-y divide-[#ede9e3] max-h-[560px] overflow-y-auto" style={{ borderColor: C.border }}>
+                    <div className="divide-y divide-[var(--line)] max-h-[560px] overflow-y-auto" style={{ borderColor: C.border }}>
                       {col.list.map(m => <MoveRow key={m.key} m={m} {...rowProps} />)}
                     </div>
                   )}
@@ -414,7 +414,7 @@ function SummaryBox({ title, hint, m, color, icon: Icon, target, sumIn, lang }: 
   return (
     <div className="bg-white rounded-2xl p-4" style={{ border: `1px solid ${C.border}` }}>
       <div className="flex items-center gap-2 mb-2">
-        <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: color + '1a' }}><Icon size={15} color={color} /></span>
+        <span className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: `color-mix(in srgb, ${color} 10%, transparent)` }}><Icon size={15} color={color} /></span>
         <Tip label={hint} wide><p className="text-xs font-semibold" style={{ color: C.text }}>{title}</p></Tip>
       </div>
       {lines.length ? lines.map(([cur, v]) => (
@@ -546,7 +546,7 @@ function AccountInfo({ name, kind, accountId, nameEn, bals, moves, lang, isAdmin
       <Card title={tx(lang, 'Para birimine göre (tüm zamanlar)', 'By currency (all time)')} icon={<Banknote size={15} color={C.green} />}>
         {!bals.length ? <Empty>{tx(lang, 'Henüz hareket yok.', 'No movements yet.')}</Empty> : (
           <table className="w-full text-sm">
-            <thead><tr className="text-xs" style={{ background: '#faf7f2', color: C.muted }}>
+            <thead><tr className="text-xs" style={{ background: 'rgba(250,247,242,0.13)', color: C.muted }}>
               <th className="text-left px-3 py-1.5 font-semibold">{tx(lang, 'Para b.', 'Cur.')}</th>
               <th className="text-right px-3 py-1.5 font-semibold">{tx(lang, 'Giren', 'In')}</th>
               <th className="text-right px-3 py-1.5 font-semibold">{tx(lang, 'Çıkan', 'Out')}</th>

@@ -112,10 +112,10 @@ export default function CandidateCardPage() {
   const jobTitle = (j: JobRow) => [showName(j.service ?? '', lookups.services, lang), j.work_type ? showName(j.work_type, lookups.workTypes, lang) : null].filter(x => x && x !== '—').join(' · ')
 
   const traits = [
-    { icon: Waves, on: cand.can_swim, color: '#3B82F6', tr: cand.can_swim ? 'Yüzme biliyor' : 'Yüzme bilmiyor', en: cand.can_swim ? 'Can swim' : 'Cannot swim' },
+    { icon: Waves, on: cand.can_swim, color: '#9dc1fb', tr: cand.can_swim ? 'Yüzme biliyor' : 'Yüzme bilmiyor', en: cand.can_swim ? 'Can swim' : 'Cannot swim' },
     { icon: Cigarette, on: cand.smokes, color: '#F59E0B', tr: cand.smokes ? 'Sigara içiyor' : 'Sigara içmiyor', en: cand.smokes ? 'Smokes' : 'Does not smoke' },
-    { icon: Wine, on: cand.drinks, color: '#8B5CF6', tr: cand.drinks ? 'Alkol kullanıyor' : 'Alkol kullanmıyor', en: cand.drinks ? 'Drinks' : 'Does not drink' },
-    { icon: Sparkles, on: cand.tattoo, color: '#EF4444', tr: cand.tattoo ? 'Dövmesi var' : 'Dövmesi yok', en: cand.tattoo ? 'Has tattoo' : 'No tattoo' },
+    { icon: Wine, on: cand.drinks, color: '#c5aefb', tr: cand.drinks ? 'Alkol kullanıyor' : 'Alkol kullanmıyor', en: cand.drinks ? 'Drinks' : 'Does not drink' },
+    { icon: Sparkles, on: cand.tattoo, color: '#f7a2a2', tr: cand.tattoo ? 'Dövmesi var' : 'Dövmesi yok', en: cand.tattoo ? 'Has tattoo' : 'No tattoo' },
     { icon: PawPrint, on: cand.pet_ok, color: '#10B981', tr: cand.pet_ok ? 'Evcil hayvan olur' : 'Evcil hayvan olmaz', en: cand.pet_ok ? 'OK with pets' : 'Not OK with pets' },
     { icon: ArrowRightFromLine, on: cand.ok_to_relocate, color: '#10B981', tr: cand.ok_to_relocate ? 'Taşınabilir' : 'Taşınamaz', en: cand.ok_to_relocate ? 'Can relocate' : 'Cannot relocate' },
   ]
@@ -131,12 +131,12 @@ export default function CandidateCardPage() {
     <div className="space-y-3">
       {/* ---------- Kimlik ---------- */}
       <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${cand.blacklist ? '#FCA5A5' : C.border}` }}>
-        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: cand.blacklist ? '#fff1f1' : TINT.candidates }}>
+        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: cand.blacklist ? 'rgba(255,241,241,0.13)' : TINT.candidates }}>
           <button onClick={() => router.push('/dashboard/candidates')} className="p-1 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
             <ArrowLeft size={18} color={C.text} />
           </button>
           <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
-            style={{ background: cand.blacklist ? C.red : '#0F766E' }}>
+            style={{ background: cand.blacklist ? C.red : '#87bbb7' }}>
             {cand.full_name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}
           </div>
           <div className="flex-1 min-w-[240px]">
@@ -148,7 +148,7 @@ export default function CandidateCardPage() {
               {isPlaced && <Pill color={C.green} solid>{tx(lang, 'Çalışıyor', 'Working')}</Pill>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
-              {cand.phone && <a href={`tel:${cand.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#3B82F6" /> {cand.phone}</a>}
+              {cand.phone && <a href={`tel:${cand.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#9dc1fb" /> {cand.phone}</a>}
               {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><WhatsAppIcon size={12} /> WhatsApp{cand.whatsapp_phone && ` · ${cand.whatsapp_phone}`}</a>}
               {cand.email && <a href={`mailto:${cand.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {cand.email}</a>}
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
@@ -158,7 +158,7 @@ export default function CandidateCardPage() {
                   : null}
               </span>
               {cand.documents_url && (
-                <a href={cand.documents_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><FolderOpen size={12} color="#16A34A" /> {tx(lang, 'Belgeler', 'Documents')}</a>
+                <a href={cand.documents_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><FolderOpen size={12} color="#8bd1a5" /> {tx(lang, 'Belgeler', 'Documents')}</a>
               )}
             </div>
           </div>
@@ -173,7 +173,7 @@ export default function CandidateCardPage() {
         {/* Özellikler: tek satır, ikonik */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2 text-xs" style={{ borderTop: `1px solid ${C.border}`, color: C.text }}>
           {cand.agent_id && (
-            <Link href={`/dashboard/agents/${cand.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#6D28D9' }}>
+            <Link href={`/dashboard/agents/${cand.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#b694ec' }}>
               <Handshake size={13} /> {tx(lang, 'Getiren', 'Referred by')}: {agents.get(cand.agent_id) ?? `#${cand.agent_id}`}
             </Link>
           )}
@@ -189,7 +189,7 @@ export default function CandidateCardPage() {
           <span className="inline-flex items-center gap-2">{traits.map(t => <Lamp key={t.tr} icon={t.icon} on={!!t.on} color={t.color} label={lang === 'en' ? t.en : t.tr} />)}</span>
           {!!cand.skills?.length && (
             <span className="inline-flex flex-wrap gap-1">
-              {cand.skills.map(s => <span key={s} className="px-1.5 py-0.5 rounded-md text-[11px]" style={{ background: TINT.candidates, color: '#0F766E' }}>{showName(s, lookups.services, lang)}</span>)}
+              {cand.skills.map(s => <span key={s} className="px-1.5 py-0.5 rounded-md text-[11px]" style={{ background: TINT.candidates, color: '#87bbb7' }}>{showName(s, lookups.services, lang)}</span>)}
             </span>
           )}
         </div>
@@ -200,9 +200,9 @@ export default function CandidateCardPage() {
         {tabs.map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors"
-            style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+            style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>
             <t.icon size={14} /> {t.label}
-            {t.count > 0 && <span className="text-[11px] px-1.5 rounded-full" style={{ background: tab === t.key ? 'rgba(255,255,255,0.25)' : '#F3F0EB' }}>{t.count}</span>}
+            {t.count > 0 && <span className="text-[11px] px-1.5 rounded-full" style={{ background: tab === t.key ? 'rgba(255,255,255,0.25)' : 'var(--line2)' }}>{t.count}</span>}
           </button>
         ))}
       </div>
@@ -217,7 +217,7 @@ export default function CandidateCardPage() {
             return (
               <div key={m.id} className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}`, opacity: lost ? 0.75 : 1 }}>
                 <div className="flex flex-wrap items-center gap-3 px-4 py-2.5" style={{ background: TINT.requests }}>
-                  <Building2 size={15} color="#0E7490" />
+                  <Building2 size={15} color="#87bac8" />
                   <div className="flex-1 min-w-[200px]">
                     <p className="text-sm font-semibold" style={{ color: C.text }}>
                       {j?.employers ? (
@@ -251,7 +251,7 @@ export default function CandidateCardPage() {
 
       {/* ---------- Uygun işler ---------- */}
       {tab === 'fit' && (
-        <Card title={tx(lang, 'Bu adaya uygun açık talepler', 'Open orders that fit this applicant')} icon={<Sparkles size={15} color="#7C3AED" />} tint="#f5f3ff">
+        <Card title={tx(lang, 'Bu adaya uygun açık talepler', 'Open orders that fit this applicant')} icon={<Sparkles size={15} color="#be9df6" />} tint="rgba(245,243,255,0.13)">
           {cand.blacklist || isPlaced ? (
             <p className="p-4 text-sm" style={{ color: C.red }}>
               {cand.blacklist ? tx(lang, 'Kara listede olduğu için önerilmez.', 'Blacklisted — not suggested.') : tx(lang, 'Şu an çalıştığı için önerilmez.', 'Currently working — not suggested.')}
@@ -259,7 +259,7 @@ export default function CandidateCardPage() {
           ) : fits.length === 0 ? (
             <p className="p-4 text-sm" style={{ color: C.muted }}>{tx(lang, 'Açık talep yok.', 'No open orders.')}</p>
           ) : fits.map(({ j, score }) => (
-            <div key={j.id} className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: '1px solid #f3f0eb' }}>
+            <div key={j.id} className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: '1px solid var(--line2)' }}>
               <ScoreBadge percent={score.percent} />
               <span className="text-sm font-medium min-w-[160px]" style={{ color: C.text }}>
                 {j.employers ? <Link href={`/dashboard/employers/${j.employers.id}`} className="hover:underline">{j.employers.full_name}</Link> : '—'}
@@ -269,7 +269,7 @@ export default function CandidateCardPage() {
               <ScoreLamps score={score} lang={lang} />
               <Tip label={tx(lang, 'Bu talebe aday olarak ekle (Önerildi)', 'Add to this order')}>
                 <button onClick={() => addToJob(j)} disabled={busy}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ede9fe', color: '#6D28D9' }}>
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: 'rgba(237,233,254,0.13)', color: '#b694ec' }}>
                   <Plus size={11} /> {tx(lang, 'Ekle', 'Add')}
                 </button>
               </Tip>

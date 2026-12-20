@@ -182,9 +182,9 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
   const en = lang === 'en'
   const hours = needsHours(form.work_type)
   const inp = 'w-full min-w-0 px-3 py-2 rounded-lg text-sm outline-none bg-white'
-  const inpStyle = { border: '1px solid #ede9e3', color: '#4A4A4A' }
-  const chip = (on: boolean, color = '#E8673A') => ({
-    background: on ? color : '#F7F6FB', color: on ? '#fff' : '#4A4A4A', border: `1px solid ${on ? color : '#ede9e3'}`,
+  const inpStyle = { border: '1px solid var(--line)', color: 'var(--tx)' }
+  const chip = (on: boolean, color = 'var(--brand)') => ({
+    background: on ? color : 'var(--bg2)', color: on ? '#fff' : 'var(--tx)', border: `1px solid ${on ? color : 'var(--line)'}`,
   })
   const currencySelect = (field: 'salary_currency' | 'allowance_currency') => (
     <select value={form[field]} onChange={e => set(field, e.target.value)}
@@ -197,23 +197,23 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
   return (
     <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4"
       style={{ background: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
-      <div className="bg-[#F7F6FB] sm:rounded-2xl shadow-2xl w-full sm:max-w-4xl flex flex-col sm:max-h-[92vh]"
+      <div className="bg-[var(--bg2)] sm:rounded-2xl shadow-2xl w-full sm:max-w-4xl flex flex-col sm:max-h-[92vh]"
         onClick={e => e.stopPropagation()}>
 
         <div className="flex items-center justify-between px-5 py-4 flex-shrink-0 bg-white sm:rounded-t-2xl"
-          style={{ borderBottom: '1px solid #ede9e3' }}>
-          <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
+          style={{ borderBottom: '1px solid var(--line)' }}>
+          <h3 className="font-bold text-lg" style={{ color: 'var(--tx)' }}>
             {request ? L.editRequest : L.newRequest}
           </h3>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="#9CA3AF" />
+            <X size={18} color="var(--muted)" />
           </button>
         </div>
 
         <div className="overflow-y-auto flex-1 p-4 sm:p-5 space-y-4">
 
           {/* 1 · İş */}
-          <Section icon={<Briefcase size={15} color="#E8673A" />} title={en ? 'Service to provide' : 'Verilecek Hizmet'}>
+          <Section icon={<Briefcase size={15} color="var(--brand)" />} title={en ? 'Service to provide' : 'Verilecek Hizmet'}>
             <div className="grid grid-cols-2 lg:grid-cols-12 gap-3">
               <Field className={hours ? 'lg:col-span-3' : 'lg:col-span-4'} label={`${L.service} ${en ? '(job title)' : '(iş başlığı)'}`}>
                 <select value={form.service} onChange={e => setForm(f => ({ ...f, service: e.target.value, responsibilities: f.responsibilities.filter(v => v !== e.target.value) }))}
@@ -232,7 +232,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
                 <Field className="col-span-2 lg:col-span-3" label={en ? 'Working hours' : 'Çalışma saatleri'}>
                   <div className="flex items-center gap-1.5">
                     <input type="time" value={form.work_start} onChange={e => set('work_start', e.target.value)} className={inp} style={inpStyle} />
-                    <span className="text-xs" style={{ color: '#9CA3AF' }}>–</span>
+                    <span className="text-xs" style={{ color: 'var(--muted)' }}>–</span>
                     <input type="time" value={form.work_end} onChange={e => set('work_end', e.target.value)} className={inp} style={inpStyle} />
                   </div>
                 </Field>
@@ -252,7 +252,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
           </Section>
 
           {/* 2 · Ev */}
-          <Section icon={<Home size={15} color="#E8673A" />} title={en ? 'Home - Details' : 'Ev - Detaylar'}>
+          <Section icon={<Home size={15} color="var(--brand)" />} title={en ? 'Home - Details' : 'Ev - Detaylar'}>
             <div className="space-y-3">
               <Field label={en ? 'Home type' : 'Konut tipi'}>
                 <div className="flex flex-wrap gap-2">
@@ -272,7 +272,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
                   <input value={form.kids_ages} onChange={e => set('kids_ages', e.target.value)} placeholder="2, 5" className={inp} style={inpStyle} />
                 </Field>
                 <Field label={(en ? 'Other help at home?' : 'Evde başka yardımcı var mı?') + ' *'} wide>
-                  <div className="flex gap-2 rounded-lg" style={helpMissing ? { outline: '2px solid #EF4444', outlineOffset: 2 } : undefined}>
+                  <div className="flex gap-2 rounded-lg" style={helpMissing ? { outline: '2px solid #f7a2a2', outlineOffset: 2 } : undefined}>
                     {[true, false].map(v => (
                       <button key={String(v)} type="button" onClick={() => set('other_help', v)}
                         className="flex-1 px-3 py-2 rounded-lg text-sm font-medium" style={chip(form.other_help === v)}>
@@ -290,7 +290,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
                   const v = !!form[t.field as keyof typeof form]
                   return (
                     <button key={t.field} type="button" onClick={() => set(t.field, !v)}
-                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(v, '#E8673A')}>
+                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(v, 'var(--brand)')}>
                       {v ? t.on : t.off}
                     </button>
                   )
@@ -300,7 +300,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
           </Section>
 
           {/* 3 · Maaş */}
-          <Section icon={<Wallet size={15} color="#E8673A" />} title={en ? 'Salary' : 'Maaş'}
+          <Section icon={<Wallet size={15} color="var(--brand)" />} title={en ? 'Salary' : 'Maaş'}
             hint={en ? 'Job Offers always show the Max salary as "Salary".' : 'İş ilanlarında her zaman Max maaş "Maaş" olarak görünür.'}>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Field label={en ? 'Min salary' : 'Min maaş'}>
@@ -322,7 +322,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
           </Section>
 
           {/* 4 · Aday kriterleri */}
-          <Section icon={<UserSearch size={15} color="#E8673A" />} title={L.candidateCriteria}>
+          <Section icon={<UserSearch size={15} color="var(--brand)" />} title={L.candidateCriteria}>
             <div className="space-y-3">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Field label={L.minAge}><input type="number" value={form.min_age} onChange={e => set('min_age', e.target.value)} className={inp} style={inpStyle} /></Field>
@@ -348,7 +348,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
                 <div className="flex flex-wrap gap-2">
                   {lookups.languages.map(l => (
                     <button key={l.id} type="button" onClick={() => toggleArray('language_pref', l.name)}
-                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(form.language_pref.includes(l.name), '#3B82F6')}>
+                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(form.language_pref.includes(l.name), '#9dc1fb')}>
                       {showName(l.name, lookups.languages, lang)}
                     </button>
                   ))}
@@ -378,7 +378,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
                   const hot = t.warnWhenOff ? !v : v
                   return (
                     <button key={t.field} type="button" onClick={() => set(t.field, !v)}
-                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(hot, t.warnWhenOff ? '#d82f2f' : '#E8673A')}>
+                      className="px-3 py-1.5 rounded-lg text-xs" style={chip(hot, t.warnWhenOff ? '#ec9797' : 'var(--brand)')}>
                       {v ? t.on : t.off}
                     </button>
                   )
@@ -388,7 +388,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
           </Section>
 
           {/* 5 · Tarihler */}
-          <Section icon={<CalendarDays size={15} color="#E8673A" />} title={en ? 'Dates & reminders' : 'Tarihler ve hatırlatmalar'}>
+          <Section icon={<CalendarDays size={15} color="var(--brand)" />} title={en ? 'Dates & reminders' : 'Tarihler ve hatırlatmalar'}>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[1, 2, 3].map(i => (
                 <Field key={i} label={`${L.followupCall} ${i}`}>
@@ -411,30 +411,29 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
               <Field label={L.status}>
                 <button type="button" onClick={() => set('is_active', !form.is_active)}
                   className="flex items-center gap-2 px-3 py-2 rounded-lg w-full"
-                  style={{ background: form.is_active ? '#f0fdf4' : '#fff', border: `1px solid ${form.is_active ? '#10B981' : '#ede9e3'}` }}>
-                  <span className="w-2 h-2 rounded-full" style={{ background: form.is_active ? '#10B981' : '#9CA3AF' }} />
-                  <span className="text-xs" style={{ color: form.is_active ? '#10B981' : '#6B7280' }}>{form.is_active ? L.active : L.passive}</span>
+                  style={{ background: form.is_active ? 'rgba(240,253,244,0.13)' : 'var(--card)', border: `1px solid ${form.is_active ? '#10B981' : 'var(--line)'}` }}>
+                  <span className="w-2 h-2 rounded-full" style={{ background: form.is_active ? '#10B981' : 'var(--muted)' }} />
+                  <span className="text-xs" style={{ color: form.is_active ? '#10B981' : 'var(--muted2)' }}>{form.is_active ? L.active : L.passive}</span>
                 </button>
               </Field>
             </div>
           </Section>
 
           {/* 6 · Not */}
-          <Section icon={<StickyNote size={15} color="#E8673A" />} title={L.notes}>
+          <Section icon={<StickyNote size={15} color="var(--brand)" />} title={L.notes}>
             <textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={3}
               className={inp + ' resize-y'} style={inpStyle} />
           </Section>
         </div>
 
-        <div className="flex gap-3 px-5 py-4 flex-shrink-0 bg-white sm:rounded-b-2xl" style={{ borderTop: '1px solid #ede9e3' }}>
-          <button onClick={onClose} className="flex-1 sm:flex-none sm:px-6 py-2.5 rounded-xl text-sm font-medium"
-            style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
+        <div className="flex justify-end gap-3 px-5 py-4 flex-shrink-0 bg-white sm:rounded-b-2xl" style={{ borderTop: '1px solid var(--line)' }}>
+          <button onClick={onClose} className="px-6 py-2.5 rounded-xl text-sm font-medium"
+            style={{ background: 'var(--bg2)', color: 'var(--tx)', border: '1px solid var(--line)' }}>
             {L.cancel}
           </button>
-          <div className="hidden sm:block flex-1" />
           <button onClick={handleSave} disabled={saving}
-            className="flex-1 sm:flex-none sm:px-8 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90"
-            style={{ background: '#E8673A' }}>
+            className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white hover:opacity-90"
+            style={{ background: 'var(--brand)', boxShadow: '0 6px 20px rgba(240,140,95,0.35)' }}>
             {saving ? L.saving : L.save}
           </button>
         </div>
@@ -447,11 +446,11 @@ export const HOME_TYPES = ['3+1', '4+1', '5+1', 'Villa (1 kat)', 'Villa (2 kat)'
 
 function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint?: string; children: ReactNode }) {
   return (
-    <section className="bg-white rounded-2xl p-4" style={{ border: '1px solid #ede9e3' }}>
+    <section className="bg-white rounded-2xl p-4" style={{ border: '1px solid var(--line)' }}>
       <div className="flex items-center gap-2 mb-3">
         {icon}
-        <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{title}</p>
-        {hint && <p className="text-[11px] ml-auto text-right" style={{ color: '#9CA3AF' }}>{hint}</p>}
+        <p className="text-sm font-semibold" style={{ color: 'var(--tx)' }}>{title}</p>
+        {hint && <p className="text-[11px] ml-auto text-right" style={{ color: 'var(--muted)' }}>{hint}</p>}
       </div>
       {children}
     </section>

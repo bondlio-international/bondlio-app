@@ -54,20 +54,20 @@ const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'w
   { key: 'Önerildi', tr: 'Önerildi', en: 'Suggested', color: '#94A3B8', group: 'wait' },
   { key: 'Sunuldu', tr: 'Sunuldu', en: 'Presented', color: '#0EA5E9', group: 'wait' },
   { key: 'Görüşme', tr: 'Görüşme', en: 'Interview', color: '#F59E0B', group: 'wait' },
-  { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: '#8B5CF6', group: 'good' },
-  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: '#16A34A', group: 'good' },
-  { key: 'Reddedildi', tr: 'Reddedildi', en: 'Rejected', color: '#EF4444', group: 'bad' },
+  { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: '#c5aefb', group: 'good' },
+  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: '#8bd1a5', group: 'good' },
+  { key: 'Reddedildi', tr: 'Reddedildi', en: 'Rejected', color: '#f7a2a2', group: 'bad' },
   { key: 'Vazgeçti', tr: 'Vazgeçti', en: 'Withdrew', color: '#F97316', group: 'bad' },
-  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: '#6B7280', group: 'bad' },
+  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: 'var(--muted2)', group: 'bad' },
 ]
 const POOL: { key: string; tr: string; en: string; color: string }[] = [
-  { key: 'Havuzda', tr: 'Havuzda (müsait)', en: 'In pool (available)', color: '#16A34A' },
+  { key: 'Havuzda', tr: 'Havuzda (müsait)', en: 'In pool (available)', color: '#8bd1a5' },
   { key: 'Görüşme', tr: 'Görüşmede', en: 'Interviewing', color: '#F59E0B' },
-  { key: 'Eşleşti', tr: 'Eşleşti', en: 'Matched', color: '#8B5CF6' },
-  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: '#0E7490' },
-  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: '#6B7280' },
-  { key: 'Elendi', tr: 'Elendi', en: 'Eliminated', color: '#EF4444' },
-  { key: '', tr: 'Durumu girilmemiş', en: 'No status', color: '#CBD5E1' },
+  { key: 'Eşleşti', tr: 'Eşleşti', en: 'Matched', color: '#c5aefb' },
+  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: '#87bac8' },
+  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: 'var(--muted2)' },
+  { key: 'Elendi', tr: 'Elendi', en: 'Eliminated', color: '#f7a2a2' },
+  { key: '', tr: 'Durumu girilmemiş', en: 'No status', color: 'rgba(203,213,225,0.13)' },
 ]
 
 export default function DashboardPage() {
@@ -239,13 +239,13 @@ export default function DashboardPage() {
   const loading = !base && !failed
   const orderKpis = (
     <>
-      <Kpi icon={ClipboardList} color="#0E7490" label={tx(lang, 'Yeni talep', 'New orders')} value={newOrders} sub={tx(lang, 'bu dönemde', 'in this period')} />
-      <Kpi icon={Link2} color="#047857" label={tx(lang, 'Yerleşme', 'Placements')} value={placements} sub={tx(lang, 'bu dönemde başlayan', 'started in period')} />
-      <Kpi icon={UserPlus} color="#2563EB" label={tx(lang, 'Yeni aday', 'New applicants')} value={newCands.length} sub={tx(lang, 'bu dönemde', 'in this period')} />
-      <Kpi icon={Briefcase} color="#0E7490" label={tx(lang, 'Açık talep', 'Open orders')} value={openOrders.length}
+      <Kpi icon={ClipboardList} color="#87bac8" label={tx(lang, 'Yeni talep', 'New orders')} value={newOrders} sub={tx(lang, 'bu dönemde', 'in this period')} />
+      <Kpi icon={Link2} color="#82bcab" label={tx(lang, 'Yerleşme', 'Placements')} value={placements} sub={tx(lang, 'bu dönemde başlayan', 'started in period')} />
+      <Kpi icon={UserPlus} color="#92b1f5" label={tx(lang, 'Yeni aday', 'New applicants')} value={newCands.length} sub={tx(lang, 'bu dönemde', 'in this period')} />
+      <Kpi icon={Briefcase} color="#87bac8" label={tx(lang, 'Açık talep', 'Open orders')} value={openOrders.length}
         sub={unsent ? tx(lang, `${unsent} talebe aday sunulmadı`, `${unsent} with no applicant sent`) : tx(lang, 'şu an', 'right now')} subColor={unsent ? C.red : undefined} />
-      <Kpi icon={Hourglass} color="#B45309" label={tx(lang, 'Cevap bekleyen aday', 'Awaiting reply')} value={waiting} sub={tx(lang, 'önerildi · sunuldu · görüşme', 'suggested · presented · interview')} />
-      <Kpi icon={AlertTriangle} color="#A16207" label={tx(lang, 'Değişim talebi', 'Replacement requests')} value={replacements.length} sub={tx(lang, 'şu an', 'right now')} />
+      <Kpi icon={Hourglass} color="#daa984" label={tx(lang, 'Cevap bekleyen aday', 'Awaiting reply')} value={waiting} sub={tx(lang, 'önerildi · sunuldu · görüşme', 'suggested · presented · interview')} />
+      <Kpi icon={AlertTriangle} color="#d0b183" label={tx(lang, 'Değişim talebi', 'Replacement requests')} value={replacements.length} sub={tx(lang, 'şu an', 'right now')} />
     </>
   )
 
@@ -262,7 +262,7 @@ export default function DashboardPage() {
             <div className="flex rounded-xl p-1 bg-white" style={{ border: `1px solid ${C.border}` }} aria-label={tx(lang, 'Para birimi', 'Currency')}>
               {currencyChoices.map(c => (
                 <button key={c} type="button" onClick={() => setTarget(c)} aria-pressed={target === c}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold" style={target === c ? { background: C.text, color: '#fff' } : { color: '#6B7280' }}>
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold" style={target === c ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>
                   {c}
                 </button>
               ))}
@@ -276,7 +276,7 @@ export default function DashboardPage() {
               className="ml-auto flex flex-wrap items-center gap-1.5 rounded-xl bg-white px-2 py-1 hover:border-orange-300" style={{ border: `1px solid ${C.border}` }}>
               <span className="text-[10px] font-semibold leading-tight" style={{ color: C.muted }}>TCMB<br />{fmtDate(bulletin.date)}</span>
               {bulletin.rates.map(r => (
-                <span key={r.currency} className="rounded-lg px-2 py-0.5 text-center leading-tight" style={{ background: '#F7F6FB' }}>
+                <span key={r.currency} className="rounded-lg px-2 py-0.5 text-center leading-tight" style={{ background: 'var(--bg2)' }}>
                   <span className="block text-[10px] font-semibold" style={{ color: C.muted }}>{r.currency}</span>
                   <span className="block text-sm font-bold tabular-nums" style={{ color: C.text }}>{r.rate.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
                 </span>
@@ -292,17 +292,17 @@ export default function DashboardPage() {
       {/* Kişiler */}
       {base && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          <Kpi icon={Building2} color="#C2410C" label={tx(lang, 'Müşteri (işveren)', 'Clients (employers)')} value={base.employerCount}
+          <Kpi icon={Building2} color="#e1a086" label={tx(lang, 'Müşteri (işveren)', 'Clients (employers)')} value={base.employerCount}
             sub={tx(lang, `${activeEmployers} aktif`, `${activeEmployers} active`)} tip={tx(lang, 'Aktif = açık talebi ya da süren yerleşmesi olan', 'Active = has an open order or an ongoing placement')} href="/dashboard/employers" />
-          <Kpi icon={Users} color="#2563EB" label={tx(lang, 'Aday', 'Applicants')} value={pool.length}
+          <Kpi icon={Users} color="#92b1f5" label={tx(lang, 'Aday', 'Applicants')} value={pool.length}
             sub={tx(lang, `${poolCount('Havuzda')} müsait`, `${poolCount('Havuzda')} available`)} href="/dashboard/candidates" />
-          <Kpi icon={Handshake} color="#7C3AED" label={tx(lang, 'Aktif aracı', 'Active agents')} value={base.activeAgents}
+          <Kpi icon={Handshake} color="#be9df6" label={tx(lang, 'Aktif aracı', 'Active agents')} value={base.activeAgents}
             sub={tx(lang, `toplam ${base.agentCount}`, `of ${base.agentCount}`)} href={userRole === 'agent' ? undefined : '/dashboard/agents'} />
-          <Kpi icon={Activity} color="#047857" label={tx(lang, 'Çalışan yerleşme', 'Ongoing placements')} value={activePlacements}
+          <Kpi icon={Activity} color="#82bcab" label={tx(lang, 'Çalışan yerleşme', 'Ongoing placements')} value={activePlacements}
             sub={tx(lang, `${endedPlacements} biten`, `${endedPlacements} ended`)} tip={tx(lang, 'Şu an işverenin yanında çalışan adaylar', 'Applicants working at an employer right now')} />
-          <Kpi icon={Percent} color="#15803D" label={tx(lang, 'Kazanma oranı', 'Win rate')} value={winRate == null ? '—' : `%${winRate}`}
+          <Kpi icon={Percent} color="#8ac09e" label={tx(lang, 'Kazanma oranı', 'Win rate')} value={winRate == null ? '—' : `%${winRate}`}
             sub={tx(lang, `${won} kazanılan · ${lost} kaybedilen`, `${won} won · ${lost} lost`)} tip={tx(lang, 'Bu dönemde açılıp sonuçlanan taleplerin kaçı yerleşmeyle bitti', 'Of orders opened in this period and closed, how many ended in a placement')} />
-          <Kpi icon={Timer} color="#0E7490" label={tx(lang, 'Ort. yerleşme süresi', 'Avg. time to place')} value={avgFill == null ? '—' : tx(lang, `${avgFill} gün`, `${avgFill} days`)}
+          <Kpi icon={Timer} color="#87bac8" label={tx(lang, 'Ort. yerleşme süresi', 'Avg. time to place')} value={avgFill == null ? '—' : tx(lang, `${avgFill} gün`, `${avgFill} days`)}
             sub={tx(lang, `${fillDays.length} yerleşmenin ortalaması`, `average of ${fillDays.length} placements`)} tip={tx(lang, 'Talebin açıldığı günden adayın işe başladığı güne (bu dönemde başlayanlar)', 'From the day the order was opened to the start date (placements started in this period)')} />
         </div>
       )}
@@ -311,18 +311,18 @@ export default function DashboardPage() {
       {canSeeMoney && base && (
         <section className="space-y-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            <Kpi icon={TrendingUp} color="#334155" label={tx(lang, 'Kazanılan ücret', 'Fees earned')} value={money ? fmt(earned) : '…'}
+            <Kpi icon={TrendingUp} color="var(--tx)" label={tx(lang, 'Ciro', 'Revenue')} value={money ? fmt(earned) : '…'}
               sub={tx(lang, `${earnedN} yerleşme`, `${earnedN} placements`)} tip={tx(lang, 'Bu dönemde başlayan yerleşmelerin Bondlio ücreti', 'Bondlio fee of placements that started in this period')} />
-            <Kpi icon={Wallet} color="#15803D" label={tx(lang, 'Tahsil edilen', 'Collected')} value={money ? fmt(collected) : '…'}
+            <Kpi icon={Wallet} color="#8ac09e" label={tx(lang, 'Tahsil edilen', 'Collected')} value={money ? fmt(collected) : '…'}
               sub={tx(lang, `${collectedN} ödeme`, `${collectedN} payments`)} tip={tx(lang, 'Bu dönemde ödenen taksitler', 'Installments paid in this period')} />
-            <Kpi icon={Receipt} color="#B91C1C" label={tx(lang, 'Giderler', 'Expenses')} value={money ? fmt(spent) : '…'}
+            <Kpi icon={Receipt} color="#dc8e8e" label={tx(lang, 'Giderler', 'Expenses')} value={money ? fmt(spent) : '…'}
               sub={tx(lang, `${spentN} gider`, `${spentN} expenses`)} />
-            <Kpi icon={HandCoins} color={collected - spent < 0 ? '#B91C1C' : '#0F766E'} label={tx(lang, 'Net (tahsil − gider)', 'Net (collected − expenses)')}
+            <Kpi icon={HandCoins} color={collected - spent < 0 ? '#dc8e8e' : '#87bbb7'} label={tx(lang, 'Net (tahsil − gider)', 'Net (collected − expenses)')}
               value={money ? fmt(collected - spent) : '…'} />
-            <Kpi icon={Hourglass} color="#C2410C" highlight label={tx(lang, 'Alacak', 'Receivable')} value={money ? fmt(toCollect) : '…'}
+            <Kpi icon={Hourglass} color="#e1a086" highlight label={tx(lang, 'Alacak', 'Receivable')} value={money ? fmt(toCollect) : '…'}
               sub={late > 0.5 ? tx(lang, `${fmt(late)} gecikmiş`, `${fmt(late)} overdue`) : tx(lang, `${fin?.receivables.length ?? 0} yerleşme · bugün itibarıyla`, `${fin?.receivables.length ?? 0} placements · as of today`)}
               subColor={late > 0.5 ? C.red : undefined} href="/dashboard/collections" />
-            <Kpi icon={Scale} color="#B91C1C" label={tx(lang, 'Borç', 'Payable')} value={money ? fmt(debt) : '…'}
+            <Kpi icon={Scale} color="#dc8e8e" label={tx(lang, 'Borç', 'Payable')} value={money ? fmt(debt) : '…'}
               sub={debtors.length ? tx(lang, `kişilere · ${debtors.length} hesap`, `to people · ${debtors.length} accounts`) : tx(lang, 'borç yok', 'nothing owed')}
               tip={tx(lang, 'Kişilerin şirket için kendi cebinden ödediği, geri ödenecek para (Kasa & Hesaplar)', 'Company costs people paid themselves, to be paid back (Cash & Accounts)')} href="/dashboard/cash" />
           </div>
@@ -333,12 +333,12 @@ export default function DashboardPage() {
           )}
 
           <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-            <Card title={tx(lang, 'Borçlu listesi', 'Debtors')} icon={<HandCoins size={16} color="#C2410C" />} tint="#fff1e6"
+            <Card title={tx(lang, 'Borçlu listesi', 'Debtors')} icon={<HandCoins size={16} color="#e1a086" />} tint="rgba(255,241,230,0.13)"
                         action={<Link href="/dashboard/collections" className="text-xs font-semibold inline-flex items-center gap-1" style={{ color: C.brand }}>
                           {tx(lang, 'Tahsilat', 'Collections')} <ArrowRight size={12} /></Link>}>
                         {!fin ? <Empty>{tx(lang, 'Yükleniyor…', 'Loading…')}</Empty>
                           : !fin.receivables.length ? <Empty>{tx(lang, 'Alınacak para yok 🎉', 'Nothing to collect 🎉')}</Empty> : (
-                            <ul className="divide-y divide-[#ede9e3] max-h-80 overflow-y-auto">
+                            <ul className="divide-y divide-[var(--line)] max-h-80 overflow-y-auto">
                               {fin.receivables.map(r => {
                                 const days = daysUntil(r.nextDue)
                                 return (
@@ -353,7 +353,7 @@ export default function DashboardPage() {
                                           : r.nextDue ? `${tx(lang, 'Vade', 'Due')} ${fmtDate(r.nextDue)}${days != null && days <= 7 ? tx(lang, ` (${days} gün)`, ` (${days} days)`) : ''}`
                                             : tx(lang, 'Taksit girilmemiş', 'No installments set')}
                                       </span>
-                                      <strong className="tabular-nums whitespace-nowrap sm:w-28 text-right" style={{ color: '#C2410C' }}>{fmt(r.remaining, r.cur)}</strong>
+                                      <strong className="tabular-nums whitespace-nowrap sm:w-28 text-right" style={{ color: '#e1a086' }}>{fmt(r.remaining, r.cur)}</strong>
                                     </Link>
                                   </li>
                                 )
@@ -373,14 +373,14 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{orderKpis}</div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={tx(lang, 'Taleplerdeki aday durumları', 'Applicant results in orders')} icon={<Users size={16} color="#0E7490" />} tint={TINT.requests}
+            <Card title={tx(lang, 'Taleplerdeki aday durumları', 'Applicant results in orders')} icon={<Users size={16} color="#87bac8" />} tint={TINT.requests}
                           action={<span className="text-[11px]" style={{ color: C.muted }}>{tx(lang, 'dönemde güncellenen', 'updated in period')}</span>}>
                           <div className="p-4 space-y-3">
                             <div className="grid grid-cols-3 gap-2 text-center">
-                              {([['wait', 'Bekleyen', 'Waiting', '#B45309'], ['good', 'Seçilen / yerleşen', 'Selected / placed', '#15803D'], ['bad', 'Reddedilen / düşen', 'Rejected / dropped', '#B91C1C']] as const).map(([g, trL, enL, col]) => (
-                                <div key={g} className="rounded-xl py-2" style={{ background: '#F7F6FB' }}>
+                              {([['wait', 'Bekleyen', 'Waiting', '#daa984'], ['good', 'Seçilen / yerleşen', 'Selected / placed', '#8ac09e'], ['bad', 'Reddedilen / düşen', 'Rejected / dropped', '#dc8e8e']] as const).map(([g, trL, enL, col]) => (
+                                <div key={g} className="rounded-xl py-2" style={{ background: 'var(--bg2)' }}>
                                   <p className="text-xl font-bold tabular-nums" style={{ color: col }}>{groupCount(g)}</p>
-                                  <p className="text-[11px]" style={{ color: '#6B7280' }}>{tx(lang, trL, enL)}</p>
+                                  <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>{tx(lang, trL, enL)}</p>
                                 </div>
                               ))}
                             </div>
@@ -391,7 +391,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={tx(lang, 'Aday havuzu', 'Applicant pool')} icon={<Users size={16} color="#0F766E" />} tint={TINT.candidates}
+            <Card title={tx(lang, 'Aday havuzu', 'Applicant pool')} icon={<Users size={16} color="#87bbb7" />} tint={TINT.candidates}
                           action={<span className="text-[11px]" style={{ color: C.muted }}>{tx(lang, `şu an · ${pool.length} aday`, `now · ${pool.length} applicants`)}</span>}>
                           <div className="p-4 space-y-2">
                             <Bars rows={POOL.map(p => ({ label: tx(lang, p.tr, p.en), value: poolCount(p.key), color: p.color }))} empty="—" />
@@ -402,27 +402,27 @@ export default function DashboardPage() {
                             )}
                           </div>
                         </Card>
-            <Card title={tx(lang, 'Adayların ülkesi (uyruk)', 'Applicants by country')} icon={<Flag size={16} color="#2563EB" />} tint="#e8f0fe"
+            <Card title={tx(lang, 'Adayların ülkesi (uyruk)', 'Applicants by country')} icon={<Flag size={16} color="#92b1f5" />} tint="rgba(232,240,254,0.13)"
                           action={<span className="text-[11px]" style={{ color: C.muted }}>{kind === 'all' ? tx(lang, 'tüm adaylar', 'all applicants') : tx(lang, 'dönemde eklenen', 'added in period')}</span>}>
                           <div className="p-4">
-                            <Bars rows={nations.map(([n, v], i) => ({ label: n === '—' ? tx(lang, 'Girilmemiş', 'Not entered') : showName(n, lookups.countries, lang), value: v, color: n === '—' ? '#CBD5E1' : PALETTE[i % PALETTE.length] }))}
+                            <Bars rows={nations.map(([n, v], i) => ({ label: n === '—' ? tx(lang, 'Girilmemiş', 'Not entered') : showName(n, lookups.countries, lang), value: v, color: n === '—' ? 'rgba(203,213,225,0.13)' : PALETTE[i % PALETTE.length] }))}
                               empty={tx(lang, 'Bu dönemde yeni aday yok.', 'No new applicants in this period.')} />
                           </div>
                         </Card>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card title={tx(lang, 'Talep edilen hizmetler', 'Services requested')} icon={<Briefcase size={16} color="#B45309" />} tint="#fff3c4"
+            <Card title={tx(lang, 'Talep edilen hizmetler', 'Services requested')} icon={<Briefcase size={16} color="#daa984" />} tint="rgba(255,243,196,0.13)"
                           action={<span className="text-[11px]" style={{ color: C.muted }}>{tx(lang, 'dönemde açılan talepler', 'orders opened in period')}</span>}>
                           <div className="p-4">
-                            <Bars rows={services.map(([n, v], i) => ({ label: n === '—' ? tx(lang, 'Girilmemiş', 'Not entered') : showName(n, lookups.services, lang), value: v, color: n === '—' ? '#CBD5E1' : PALETTE[(i + 3) % PALETTE.length] }))}
+                            <Bars rows={services.map(([n, v], i) => ({ label: n === '—' ? tx(lang, 'Girilmemiş', 'Not entered') : showName(n, lookups.services, lang), value: v, color: n === '—' ? 'rgba(203,213,225,0.13)' : PALETTE[(i + 3) % PALETTE.length] }))}
                               empty={tx(lang, 'Bu dönemde talep yok.', 'No orders in this period.')} />
                           </div>
                         </Card>
-            <Card title={tx(lang, 'Yaklaşan alarmlar', 'Upcoming alerts')} icon={<Bell size={16} color="#B91C1C" />}
+            <Card title={tx(lang, 'Yaklaşan alarmlar', 'Upcoming alerts')} icon={<Bell size={16} color="#dc8e8e" />}
                           action={<span className="text-xs tabular-nums" style={{ color: C.muted }}>{base.alerts.length}</span>}>
                           {!base.alerts.length ? <Empty>{tx(lang, 'Yaklaşan alarm yok.', 'No upcoming alerts.')}</Empty> : (
-                            <ul className="max-h-56 divide-y divide-[#ede9e3] overflow-y-auto">
+                            <ul className="max-h-56 divide-y divide-[var(--line)] overflow-y-auto">
                               {base.alerts.map(a => (
                                 <li key={a.id}>
                                   <Link href={`/dashboard/employers/${a.employer_id}#order-${a.id}`} className="flex justify-between gap-2 px-4 py-2.5 text-sm hover:bg-orange-50">
@@ -434,15 +434,15 @@ export default function DashboardPage() {
                             </ul>
                           )}
                         </Card>
-            <Card title={tx(lang, 'Değişim talepleri', 'Replacement requests')} icon={<AlertTriangle size={16} color="#B45309" />}
+            <Card title={tx(lang, 'Değişim talepleri', 'Replacement requests')} icon={<AlertTriangle size={16} color="#daa984" />}
                           action={<span className="text-xs tabular-nums" style={{ color: C.muted }}>{replacements.length}</span>}>
                           {!replacements.length ? <Empty>{tx(lang, 'Değişim talebi yok.', 'No replacement requests.')}</Empty> : (
-                            <ul className="max-h-56 divide-y divide-[#ede9e3] overflow-y-auto">
+                            <ul className="max-h-56 divide-y divide-[var(--line)] overflow-y-auto">
                               {replacements.map(r => (
                                 <li key={r.id}>
                                   <Link href={`/dashboard/employers/${r.employer_id}`} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-orange-50">
                                     <span style={{ color: C.text }}><strong className="font-medium">{r.employers?.full_name ?? '—'}</strong> · {r.candidates?.full_name ?? '—'}</span>
-                                    <span className="shrink-0 text-xs tabular-nums" style={{ color: '#B45309' }}>{r.replacement_requested_on ? fmtDate(r.replacement_requested_on) : tx(lang, 'tarih yok', 'no date')}</span>
+                                    <span className="shrink-0 text-xs tabular-nums" style={{ color: '#daa984' }}>{r.replacement_requested_on ? fmtDate(r.replacement_requested_on) : tx(lang, 'tarih yok', 'no date')}</span>
                                   </Link>
                                 </li>
                               ))}
@@ -456,15 +456,15 @@ export default function DashboardPage() {
   )
 }
 
-const PALETTE = ['#2563EB', '#16A34A', '#F59E0B', '#8B5CF6', '#0EA5E9', '#EF4444', '#14B8A6', '#F97316', '#64748B']
+const PALETTE = ['#92b1f5', '#8bd1a5', '#F59E0B', '#c5aefb', '#0EA5E9', '#f7a2a2', '#14B8A6', '#F97316', 'var(--muted2)']
 
 function Kpi({ icon: Icon, color, label, value, sub, subColor, tip, highlight, href }: {
   icon: typeof Users; color: string; label: string; value: ReactNode; sub?: string; subColor?: string; tip?: string; highlight?: boolean; href?: string
 }) {
   const body = (
     <div className={`relative h-full min-w-0 rounded-xl px-3 py-2.5 bg-white ${href ? 'hover:border-orange-300' : ''}`}
-      style={{ border: `1px solid ${highlight ? '#fed7aa' : C.border}`, background: highlight ? '#fff7ed' : '#fff' }}>
-      <p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: '#4B5563' }}><Icon size={14} color={color} className="shrink-0" />{label}</p>
+      style={{ border: `1px solid ${highlight ? 'rgba(254,215,170,0.13)' : C.border}`, background: highlight ? 'rgba(255,247,237,0.13)' : 'var(--card)' }}>
+      <p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--muted2)' }}><Icon size={14} color={color} className="shrink-0" />{label}</p>
       <p className="mt-1 text-xl font-bold tabular-nums truncate" style={{ color }}>{value}</p>
       {sub && <p className="text-[11px] leading-snug" style={{ color: subColor ?? C.muted }}>{sub}</p>}
     </div>
@@ -482,7 +482,7 @@ function Bars({ rows, empty }: { rows: { label: string; value: number; color: st
       {rows.filter(r => r.value > 0).map(r => (
         <li key={r.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs">
           <span className="truncate" style={{ color: C.text }} title={r.label}>{r.label}</span>
-          <span className="h-2.5 rounded-full" style={{ background: '#F1F0F5' }}>
+          <span className="h-2.5 rounded-full" style={{ background: 'rgba(241,240,245,0.13)' }}>
             <span className="block h-full rounded-full" style={{ width: `${Math.max(4, (r.value / max) * 100)}%`, background: r.color }} />
           </span>
           <span className="tabular-nums w-16 text-right" style={{ color: C.text }}>

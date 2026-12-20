@@ -44,13 +44,13 @@ export type AgentLite = { id: number; full_name: string; default_rate: number | 
 /** Aday hunisi: her işte aynı aşamalar. */
 export const FUNNEL = [
   { name: 'Önerildi', name_en: 'Suggested', color: '#94A3B8' },
-  { name: 'Sunuldu', name_en: 'Sent', color: '#3B82F6' },
+  { name: 'Sunuldu', name_en: 'Sent', color: '#9dc1fb' },
   { name: 'Görüşme', name_en: 'Interview', color: '#F59E0B' },
-  { name: 'Seçildi', name_en: 'Selected', color: '#8B5CF6' },
-  { name: 'Yerleşti', name_en: 'Placed', color: '#16A34A' },
-  { name: 'Reddedildi', name_en: 'Rejected', color: '#EF4444' },
-  { name: 'Vazgeçti', name_en: 'Withdrew', color: '#9CA3AF' },
-  { name: 'Müsait Değil', name_en: 'Unavailable', color: '#6B7280' },
+  { name: 'Seçildi', name_en: 'Selected', color: '#c5aefb' },
+  { name: 'Yerleşti', name_en: 'Placed', color: '#8bd1a5' },
+  { name: 'Reddedildi', name_en: 'Rejected', color: '#f7a2a2' },
+  { name: 'Vazgeçti', name_en: 'Withdrew', color: 'var(--muted)' },
+  { name: 'Müsait Değil', name_en: 'Unavailable', color: 'var(--muted2)' },
 ]
 export const FUNNEL_LOST = ['Reddedildi', 'Vazgeçti', 'Müsait Değil']
 // Aday durumu → işin aşaması (ileri gider, geri gitmez) ve adayın genel durumu
@@ -59,7 +59,7 @@ const JOB_STAGE_FOR: Record<string, string> = { 'Önerildi': 'Aday Aranıyor', '
 const CAND_AVAIL_FOR: Record<string, string> = { 'Görüşme': 'Görüşme', 'Seçildi': 'Eşleşti', 'Yerleşti': 'Yerleşti', 'Müsait Değil': 'Müsait Değil' }
 const funnelColor = (s: string) => FUNNEL.find(f => f.name === s)?.color ?? C.muted
 // Çalışma şekli rozet renkleri (belirgin)
-const WORK_COLOR: Record<string, string> = { 'Yatılı': '#0E7490', 'Gündüzlü': '#2563EB', 'Yatılı & Gündüzlü': '#7C3AED' }
+const WORK_COLOR: Record<string, string> = { 'Yatılı': '#87bac8', 'Gündüzlü': '#92b1f5', 'Yatılı & Gündüzlü': '#be9df6' }
 // Aday satırı sütunları: aday · legal · uyum · not · durum · sil
 // Masaüstünde sütunlar (aday · legal · uyum · not · durum · sil); telefonda alt alta akar
 const FUNNEL_COLS = 'md:grid-cols-[minmax(150px,1.4fr)_minmax(100px,0.9fr)_52px_minmax(140px,2fr)_120px_24px] md:gap-3'
@@ -91,7 +91,7 @@ export function ScoreLamps({ score, lang }: { score: Score; lang: string }) {
 
 export function ScoreBadge({ percent }: { percent: number }) {
   const color = percent >= 75 ? C.green : percent >= 50 ? C.amber : C.red
-  return <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md" style={{ background: `${color}1a`, color }}>%{percent}</span>
+  return <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-md" style={{ background: `color-mix(in srgb, ${color} 10%, transparent)`, color }}>%{percent}</span>
 }
 
 export function JobCard({
@@ -252,7 +252,7 @@ export function JobCard({
     job.desired_start ? `${tx(lang, 'Başlangıç', 'Start')} ${fmtDate(job.desired_start)}` : '',
   ].filter(Boolean)
   const extraServices = (job.responsibilities ?? []).map(n => showName(n, lookups.services, lang))
-  const workColor = WORK_COLOR[job.work_type ?? ''] ?? '#6B7280'
+  const workColor = WORK_COLOR[job.work_type ?? ''] ?? 'var(--muted2)'
 
   return (
     <div id={`order-${job.id}`} className="scroll-mt-3 bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
@@ -275,7 +275,7 @@ export function JobCard({
             )}
             {job.max_salary ? (
               <Tip label={tx(lang, 'Maaş bütçesi', 'Salary budget')}>
-                <span className="px-2 py-0.5 rounded-md text-xs font-bold" style={{ background: '#DCFCE7', color: '#166534' }}>
+                <span className="px-2 py-0.5 rounded-md text-xs font-bold" style={{ background: 'rgba(220,252,231,0.13)', color: '#8bb29a' }}>
                   {job.min_salary ? `${Number(job.min_salary).toLocaleString('tr-TR')}–` : ''}{fmtMoney(job.max_salary, job.salary_currency)}
                 </span>
               </Tip>
@@ -284,10 +284,10 @@ export function JobCard({
           {(extraServices.length > 0 || tags.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5">
               {extraServices.map(n => (
-                <span key={n} className="px-1.5 py-0.5 rounded-md text-[11px] font-medium" style={{ background: TINT.candidates, color: '#0F766E' }}>+ {n}</span>
+                <span key={n} className="px-1.5 py-0.5 rounded-md text-[11px] font-medium" style={{ background: TINT.candidates, color: '#87bbb7' }}>+ {n}</span>
               ))}
               {tags.map(t => (
-                <span key={t} className="px-1.5 py-0.5 rounded-md text-[11px]" style={{ background: '#fff', border: `1px solid ${C.border}`, color: C.text }}>{t}</span>
+                <span key={t} className="px-1.5 py-0.5 rounded-md text-[11px]" style={{ background: 'var(--card)', border: `1px solid ${C.border}`, color: C.text }}>{t}</span>
               ))}
             </div>
           )}
@@ -295,10 +295,10 @@ export function JobCard({
         <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
         <div className="flex items-center gap-1">
           <Tip label={tx(lang, 'İş ilanı', 'Job offer')}>
-            <Link href="/dashboard/reports" className="p-1.5 rounded-lg hover:bg-white/70 inline-flex"><Megaphone size={15} color="#B45309" /></Link>
+            <Link href="/dashboard/reports" className="p-1.5 rounded-lg hover:bg-white/70 inline-flex"><Megaphone size={15} color="#daa984" /></Link>
           </Tip>
           <Tip label={tx(lang, 'Kriterleri düzenle', 'Edit criteria')}>
-            <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-white/70"><Pencil size={15} color="#6B7280" /></button>
+            <button onClick={onEdit} className="p-1.5 rounded-lg hover:bg-white/70"><Pencil size={15} color="var(--muted2)" /></button>
           </Tip>
           {isAdmin && (
             <Tip label={tx(lang, 'Talebi sil', 'Delete order')}>
@@ -311,7 +311,7 @@ export function JobCard({
       <DateBoxes job={job} lang={lang} onChanged={onChanged} />
 
       {open && (
-        <div className="divide-y" style={{ borderColor: '#f3f0eb' }}>
+        <div className="divide-y" style={{ borderColor: 'var(--line2)' }}>
           {/* ---------- Adaylar ---------- */}
           <div className="px-4 py-3">
             <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -325,14 +325,14 @@ export function JobCard({
                 onPick={id => addCandidate(id, 'Sunuldu')} />
               <button onClick={() => setShowSuggest(s => !s)}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold"
-                style={showSuggest ? { background: '#8B5CF6', color: '#fff' } : { background: '#f3efff', color: '#7C3AED' }}>
+                style={showSuggest ? { background: '#c5aefb', color: '#fff' } : { background: 'rgba(243,239,255,0.13)', color: '#be9df6' }}>
                 <Sparkles size={12} /> {tx(lang, 'Öneriler', 'Suggestions')}
               </button>
             </div>
 
             {/* 🤖 Öneriler */}
             {showSuggest && (
-              <div className="mb-3 rounded-xl p-2" style={{ background: '#faf8ff', border: '1px dashed #c4b5fd' }}>
+              <div className="mb-3 rounded-xl p-2" style={{ background: 'rgba(250,248,255,0.13)', border: '1px dashed #c4b5fd' }}>
                 {suggestions.length === 0 ? (
                   <p className="text-xs p-2" style={{ color: C.muted }}>{tx(lang, 'Uygun aday bulunamadı.', 'No eligible applicants.')}</p>
                 ) : suggestions.map(({ c, score }) => (
@@ -345,7 +345,7 @@ export function JobCard({
                     <span className="flex-1" />
                     <ScoreLamps score={score} lang={lang} />
                     <button onClick={() => addCandidate(c.id)} disabled={busy}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ede9fe', color: '#6D28D9' }}>
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: 'rgba(237,233,254,0.13)', color: '#b694ec' }}>
                       <Plus size={11} /> {tx(lang, 'Ekle', 'Add')}
                     </button>
                   </div>
@@ -376,7 +376,7 @@ export function JobCard({
                   const referringAgent = agentName(referringAgentId)
                   return (
                     <div key={row.id} className={`${FUNNEL_GRID} px-3 py-2 items-center`}
-                      style={{ borderTop: `1px solid ${C.border}`, background: lost ? '#fafafa' : '#fff', opacity: lost ? 0.7 : 1 }}>
+                      style={{ borderTop: `1px solid ${C.border}`, background: lost ? 'rgba(250,250,250,0.13)' : 'var(--card)', opacity: lost ? 0.7 : 1 }}>
                       {/* aday */}
                       <div className="min-w-0 w-full md:w-auto">
                         <p className="text-sm font-semibold flex items-center gap-1.5 truncate" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
@@ -385,11 +385,11 @@ export function JobCard({
                         </p>
 
                         {unavailable && (
-                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold" style={{ background: '#E5E7EB', color: '#4B5563' }}>
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold" style={{ background: 'var(--line)', color: 'var(--muted2)' }}>
                             {tx(lang, 'Müsait değil', 'Unavailable')}
                           </span>
                         )}
-                        <p className="text-[11px]" style={{ color: '#6B7280' }}>
+                        <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>
                           {[showName(c?.origin_country ?? '', lookups.countries, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
                         </p>
                         {referringAgent && referringAgentId != null && (
@@ -421,7 +421,7 @@ export function JobCard({
                       <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy}
                         className="w-auto md:w-full ml-auto md:ml-0 px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
                         style={{ background: funnelColor(row.status), color: '#fff', border: 'none' }}>
-                        {FUNNEL.map(f => <option key={f.name} value={f.name} style={{ background: '#fff', color: C.text }}>{lang === 'en' ? f.name_en : f.name}</option>)}
+                        {FUNNEL.map(f => <option key={f.name} value={f.name} style={{ background: 'var(--card)', color: C.text }}>{lang === 'en' ? f.name_en : f.name}</option>)}
                       </select>
                       <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>
                     </div>
@@ -433,7 +433,7 @@ export function JobCard({
 
           {/* ---------- Yerleşme ---------- */}
           {placement && (
-            <div className="px-4 py-3" style={{ background: '#f6fbfd' }}>
+            <div className="px-4 py-3" style={{ background: 'rgba(246,251,253,0.13)' }}>
               <div className="flex flex-wrap items-center gap-3">
                 <UserCheck size={16} color={C.green} />
                 <div className="flex-1 min-w-[180px]">
@@ -461,7 +461,7 @@ export function JobCard({
                 {placement.replacement_requested && (
                   <Tip label={tx(lang, 'İşareti kaldırmak için tıkla', 'Click to remove the flag')}>
                     <button onClick={clearReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                      style={{ background: '#FEF3C7', color: '#B45309' }}>
+                      style={{ background: 'rgba(254,243,199,0.13)', color: '#daa984' }}>
                       <RefreshCw size={11} /> {tx(lang, 'Değişim talep edildi', 'Replacement requested')}{placement.replacement_requested_on ? ` · ${fmtDate(placement.replacement_requested_on)}` : ''} <X size={11} />
                     </button>
                   </Tip>
@@ -469,13 +469,13 @@ export function JobCard({
                 {inGuarantee && !placement.replacement_requested && (
                   <Tip label={tx(lang, 'Garanti değişimi: aynı kriterlerle yeni talep açılır', 'Guarantee replacement: opens a new order with the same criteria')}>
                     <button onClick={requestReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold hover:opacity-80"
-                      style={{ background: '#E0F2FE', color: '#0369A1' }}>
+                      style={{ background: 'rgba(224,242,254,0.13)', color: '#81b4d0' }}>
                       <RefreshCw size={11} /> {tx(lang, 'Değişim talebi ekle', 'Add replacement request')}
                     </button>
                   </Tip>
                 )}
                 <Tip label={tx(lang, 'Yerleşmeyi düzenle', 'Edit placement')}>
-                  <button onClick={() => setEditPlacement(true)} className="p-1.5 rounded-lg hover:bg-white"><Pencil size={14} color="#6B7280" /></button>
+                  <button onClick={() => setEditPlacement(true)} className="p-1.5 rounded-lg hover:bg-white"><Pencil size={14} color="var(--muted2)" /></button>
                 </Tip>
               </div>
 
@@ -559,20 +559,20 @@ function DateBoxes({ job, lang, onChanged }: { job: JobRow; lang: string; onChan
     onChanged()
   }
 
-  const st = { background: '#fff', border: `1px solid ${C.border}`, color: C.text }
+  const st = { background: 'var(--card)', border: `1px solid ${C.border}`, color: C.text }
   return (
-    <div className="flex flex-wrap gap-2 px-4 py-2.5" style={{ background: '#fcfeff', borderTop: `1px solid ${C.border}` }}>
+    <div className="flex flex-wrap gap-2 px-4 py-2.5" style={{ background: 'rgba(252,254,255,0.13)', borderTop: `1px solid ${C.border}` }}>
       {boxes.map(b => {
         const d = daysUntil(b.date)
         const isCall = b.key.startsWith('followup')
         // SMT renkleri: 🟠 planlı · ✅ yapıldı · 🔴 geçti · boş = kesikli
         const state = !b.date ? 'empty' : b.done ? 'done' : d != null && d < 0 ? (isCall || b.key === 'alert' ? 'late' : 'past') : d === 0 ? 'today' : 'planned'
-        const color = { empty: C.muted, done: C.green, late: C.red, past: C.muted, today: '#C2410C', planned: '#D97706' }[state]
-        const bg = { empty: '#fff', done: '#ecfdf5', late: '#fef2f2', past: C.bg, today: '#fff7ed', planned: '#fffbeb' }[state]
+        const color = { empty: C.muted, done: C.green, late: C.red, past: C.muted, today: '#e1a086', planned: '#D97706' }[state]
+        const bg = { empty: 'var(--bg2)', done: 'rgba(236,253,245,0.13)', late: 'rgba(254,242,242,0.13)', past: C.bg, today: 'rgba(255,247,237,0.13)', planned: 'rgba(255,251,235,0.13)' }[state]
         const Icon = b.icon
         if (edit === b.key) {
           return (
-            <div key={b.key} className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-xl" style={{ border: `1px solid ${C.brand}`, background: '#fff' }}>
+            <div key={b.key} className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded-xl" style={{ border: `1px solid ${C.brand}`, background: 'var(--card)' }}>
               <span className="text-[11px] font-semibold" style={{ color: C.text }}>{b.label}</span>
               <DateInput value={date} onValueChange={value => setDate(value)} className="px-1.5 py-0.5 rounded text-xs outline-none" style={st} autoFocus />
               {b.key === 'alert' && <input type="time" value={time} onChange={e => setTime(e.target.value)} className="px-1.5 py-0.5 rounded text-xs outline-none" style={st} />}
@@ -589,7 +589,7 @@ function DateBoxes({ job, lang, onChanged }: { job: JobRow; lang: string; onChan
         }
         return (
           <div key={b.key} className="flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-xl min-w-[118px]"
-            style={{ background: bg, border: `1px ${state === 'empty' ? 'dashed' : 'solid'} ${state === 'empty' ? C.border : `${color}55`}` }}>
+            style={{ background: bg, border: `1px ${state === 'empty' ? 'dashed' : 'solid'} ${state === 'empty' ? C.border : `color-mix(in srgb, ${color} 33%, transparent)`}` }}>
             {isCall && b.date ? (
               <Tip label={b.done ? tx(lang, 'Yapıldı — tıkla: geri al', 'Done — click to undo') : tx(lang, 'Tıkla: arama yapıldı', 'Click: call done')}>
                 <button onClick={() => quickDone(b)}>{b.done ? <CheckCircle2 size={14} color={C.green} /> : <Circle size={14} color={color} />}</button>
@@ -737,9 +737,9 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
     onChanged()
   }
 
-  const inputStyle = { background: '#fff', border: `1px solid ${C.border}`, color: C.text }
+  const inputStyle = { background: 'var(--card)', border: `1px solid ${C.border}`, color: C.text }
   const editor = (
-    <div className="flex flex-wrap items-center gap-2 p-2 rounded-lg" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+    <div className="flex flex-wrap items-center gap-2 p-2 rounded-lg" style={{ background: 'rgba(240,253,244,0.13)', border: '1px solid rgba(187,247,208,0.13)' }}>
       <input type="number" value={form.amount} onChange={e => set('amount', e.target.value)} placeholder={tx(lang, 'Tutar', 'Amount')}
         className="w-24 px-2 py-1 rounded text-xs outline-none" style={inputStyle} autoFocus />
       <select value={form.currency} onChange={e => set('currency', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
@@ -780,7 +780,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
   )
 
   return (
-    <div className="mt-3 rounded-xl p-3" style={{ background: '#fff', border: `1px solid ${C.border}` }}>
+    <div className="mt-3 rounded-xl p-3" style={{ background: 'var(--card)', border: `1px solid ${C.border}` }}>
       <div className="flex flex-wrap items-center gap-3">
         <Wallet size={15} color={C.green} />
         {waived == null && <Tip label={tx(lang, 'Ücreti düzenle', 'Edit fee')}>
@@ -791,7 +791,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         </Tip>}
         {waived != null && (
           <>
-            <Pill color="#6D28D9">{tx(lang, 'Tahsilattan vazgeçildi', 'Collection waived')}: {fmtMoney(waived, feeCur)}</Pill>
+            <Pill color="#b694ec">{tx(lang, 'Tahsilattan vazgeçildi', 'Collection waived')}: {fmtMoney(waived, feeCur)}</Pill>
             <button type="button" onClick={undoWaive} disabled={busy} className="rounded-md bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-900 disabled:opacity-50">
               {tx(lang, 'Vazgeçmeyi geri al', 'Undo waiver')}
             </button>
@@ -800,7 +800,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         {fee > 0 && (
           <>
             <span className="text-xs" style={{ color: C.green }}>{tx(lang, 'Tahsil', 'Collected')} {fmtMoney(fee - remaining, feeCur)}</span>
-            {waived == null && <Pill color={remaining > 0 ? '#C2410C' : C.green}>{remaining > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(remaining, feeCur)}` : tx(lang, 'Tamamı ödendi', 'Fully paid')}</Pill>}
+            {waived == null && <Pill color={remaining > 0 ? '#e1a086' : C.green}>{remaining > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(remaining, feeCur)}` : tx(lang, 'Tamamı ödendi', 'Fully paid')}</Pill>}
             {planned < fee && remaining > 0 && (
               <span className="text-[11px]" style={{ color: C.amber }}>{tx(lang, `${fmtMoney(fee - planned, feeCur)} taksite bölünmedi`, `${fmtMoney(fee - planned, feeCur)} not scheduled`)}</span>
             )}
@@ -809,7 +809,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         <span className="flex-1" />
         {waived == null && fee > 0 && remaining > 0 && (
           <Tip label={tx(lang, 'Müşteri farklı tutar / para birimiyle ödeyip borcu kapattıysa', 'Client paid a different amount or currency and the balance is settled')}>
-            <button type="button" onClick={startClose} disabled={busy} className="rounded-md px-2 py-0.5 text-xs font-semibold disabled:opacity-50" style={{ background: '#ecfdf5', color: C.green }}>
+            <button type="button" onClick={startClose} disabled={busy} className="rounded-md px-2 py-0.5 text-xs font-semibold disabled:opacity-50" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
               {tx(lang, 'Borcu kapat', 'Close balance')}
             </button>
           </Tip>
@@ -829,7 +829,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
             ))}
           </select>
         )}
-        {waived == null && <button onClick={startNew} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: '#ecfdf5', color: C.green }}>
+        {waived == null && <button onClick={startNew} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
           <Plus size={12} /> {tx(lang, 'Taksit / ödeme ekle', 'Add instalment')}
         </button>}
       </div>
@@ -843,7 +843,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
             const color = i.paid ? C.green : late ? C.red : C.text
             return (
               <div key={i.id} className="flex flex-wrap items-center gap-2 px-2 py-1 rounded-lg text-xs"
-                style={{ background: i.paid ? '#ecfdf5' : late ? '#fef2f2' : soon ? '#fffbeb' : C.bg, color }}>
+                style={{ background: i.paid ? 'rgba(236,253,245,0.13)' : late ? 'rgba(254,242,242,0.13)' : soon ? 'rgba(255,251,235,0.13)' : C.bg, color }}>
                 {waived != null ? <CheckCircle2 size={14} /> : <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
                   <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={14} /> : <Circle size={14} />}</button>
                 </Tip>}
@@ -857,7 +857,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
                 {i.note && <span className="truncate max-w-[200px]" style={{ color: C.muted }}>· {i.note}</span>}
                 <span className="flex-1" />
                 {waived == null && <><Tip label={tx(lang, 'Düzenle', 'Edit')}>
-                  <button onClick={() => startEdit(i)} className="p-1 rounded hover:bg-white"><Pencil size={12} color="#6B7280" /></button>
+                  <button onClick={() => startEdit(i)} className="p-1 rounded hover:bg-white"><Pencil size={12} color="var(--muted2)" /></button>
                 </Tip>
                 <Tip label={tx(lang, 'Sil', 'Delete')}>
                   <button onClick={() => remove(i)} className="p-1 rounded hover:bg-white"><Trash2 size={12} color={C.red} /></button>
@@ -968,7 +968,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
             <input type="checkbox" checked={f.is_active} onChange={e => set('is_active', e.target.checked)} /> {tx(lang, 'Aktif (çalışıyor)', 'Active (working)')}
           </label>
           {placement && (
-            <label className="inline-flex items-center gap-2 text-sm ml-4" style={{ color: f.replacement_requested ? '#B45309' : C.text }}>
+            <label className="inline-flex items-center gap-2 text-sm ml-4" style={{ color: f.replacement_requested ? '#daa984' : C.text }}>
               <input type="checkbox" checked={f.replacement_requested} onChange={e => set('replacement_requested', e.target.checked)} /> {tx(lang, 'Değişim talep edildi', 'Replacement requested')}
             </label>
           )}
@@ -979,7 +979,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
           )}
 
           {canSeeMoney && (
-            <div className="rounded-xl p-3 space-y-3" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+            <div className="rounded-xl p-3 space-y-3" style={{ background: 'rgba(240,253,244,0.13)', border: '1px solid rgba(187,247,208,0.13)' }}>
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.green }}>{tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}</p>
               <div className="flex gap-2">
                 <input type="number" disabled={placement?.fee_waived_amount != null} value={feeAmount} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className={input} style={st} />
@@ -994,7 +994,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                 const commission = share(f[`${side}_agent_rate`])
                 const label = side === 'employer' ? tx(lang, 'İşveren Aracısı', 'Employer Agent') : tx(lang, 'Aday Aracısı', 'Applicant Agent')
                 return (
-                  <fieldset key={side} className="space-y-2 rounded-lg border border-[#bbf7d0] p-2">
+                  <fieldset key={side} className="space-y-2 rounded-lg border border-[rgba(187,247,208,0.13)] p-2">
                     <legend className="px-1 text-xs font-semibold text-gray-700">{label}</legend>
                     <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
                       <select aria-label={label} value={agentId} onChange={e => {
@@ -1012,11 +1012,11 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                       <input type="number" aria-label={tx(lang, 'Komisyon oranı (%)', 'Commission rate (%)')} disabled={!agentId}
                         value={f[`${side}_agent_rate`]} onChange={e => set(`${side}_agent_rate`, e.target.value)} placeholder="%" className={input} style={st} />
                     </div>
-                    {agentId && cancelled && <Pill color="#6B7280">{tx(lang, 'Komisyon iptal edildi', 'Commission cancelled')}</Pill>}
+                    {agentId && cancelled && <Pill color="var(--muted2)">{tx(lang, 'Komisyon iptal edildi', 'Commission cancelled')}</Pill>}
                     {agentId && !cancelled && (commission > 0 || paid) && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="font-medium">{fmtMoney(commission, feeCurrency)}</span>
-                        <Pill color={paid ? '#15803D' : '#92400E'}>{paid ? tx(lang, 'Ödendi', 'Paid') : tx(lang, 'Ödenmedi', 'Unpaid')}</Pill>
+                        <Pill color={paid ? '#8ac09e' : '#c9a087'}>{paid ? tx(lang, 'Ödendi', 'Paid') : tx(lang, 'Ödenmedi', 'Unpaid')}</Pill>
                         <button type="button" className="ml-auto rounded-md border border-gray-200 px-2 py-1 font-medium hover:bg-gray-50"
                           onClick={async () => {
                             if (paid) {
@@ -1142,7 +1142,7 @@ function CandidatePicker({ options, countryName, lang, disabled, onPick }: {
             <p className="px-3 py-2 text-xs" style={{ color: C.muted }}>{tx(lang, 'Eşleşen aday yok', 'No matching applicant')}</p>
           ) : list.map(({ c, country }, k) => (
             <button key={c.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(c.id)} onMouseEnter={() => setHi(k)}
-              className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? '#f3efff' : undefined, color: C.text }}>
+              className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? 'rgba(243,239,255,0.13)' : undefined, color: C.text }}>
               {c.blacklist && <span title={tx(lang, 'Kara listede', 'Blacklisted')}>⚠</span>}
               <span className="font-medium truncate">{c.full_name}</span>
               <span className="ml-auto shrink-0" style={{ color: C.muted }}>{country}{country ? ' · ' : ''}#{c.id}</span>

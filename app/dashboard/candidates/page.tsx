@@ -94,7 +94,7 @@ export default function CandidatesPage() {
         return (dateA - dateB) || (a.original.id - b.original.id)
       },
       cell: ({ getValue }) => (
-        <span className="text-xs font-mono cursor-default" style={{ color: '#9CA3AF' }}>#{getValue() as number}</span>
+        <span className="text-xs font-mono cursor-default" style={{ color: 'var(--muted)' }}>#{getValue() as number}</span>
       ),
     },
     {
@@ -116,9 +116,9 @@ export default function CandidatesPage() {
       header: L.fullName,
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
-          {row.original.blacklist && <AlertCircle size={13} color="#EF4444" />}
+          {row.original.blacklist && <AlertCircle size={13} color="#f7a2a2" />}
           <div className="min-w-0 max-w-40">
-            <p className="text-sm font-medium leading-tight break-words" style={{ color: '#4A4A4A' }}>{row.original.full_name}</p>
+            <p className="text-sm font-medium leading-tight break-words" style={{ color: 'var(--tx)' }}>{row.original.full_name}</p>
             <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} email={row.original.email} lang={lang} />
           </div>
         </div>
@@ -131,7 +131,7 @@ export default function CandidatesPage() {
       filterFn: 'equals',
       cell: ({ row }) => (
         <div>
-          <p className="text-xs font-medium" style={{ color: '#4A4A4A' }}>
+          <p className="text-xs font-medium" style={{ color: 'var(--tx)' }}>
             {showName(row.original.origin_country || countryFromNationality(row.original.nationality) || '', lookups.countries, lang)}
           </p>
           {row.original.origin_city && (
@@ -149,11 +149,11 @@ export default function CandidatesPage() {
       header: tx(lang, 'Nerede', 'Where'),
       cell: ({ row }) => (
         <div>
-          <p className="text-sm" style={{ color: '#4A4A4A' }}>
+          <p className="text-sm" style={{ color: 'var(--tx)' }}>
             {showName(row.original.current_country, lookups.countries, lang)}
           </p>
           {(row.original.current_city || row.original.current_district) && (
-            <p className="text-xs" style={{ color: '#bd6f5b' }}>
+            <p className="text-xs" style={{ color: '#deb7ad' }}>
               {[row.original.current_city && showName(row.original.current_city, lookups.cities, lang), row.original.current_district].filter(Boolean).join(' · ')}
             </p>
           )}
@@ -172,15 +172,15 @@ export default function CandidatesPage() {
         return (
           <div className="max-w-20">
             {workType && (
-              <p className="text-xs font-medium" style={{ color: '#4A4A4A' }}>{workType}</p>
+              <p className="text-xs font-medium" style={{ color: 'var(--tx)' }}>{workType}</p>
             )}
-            <p className="text-xs" style={{ color: '#9CA3AF' }}>
+            <p className="text-xs" style={{ color: 'var(--muted)' }}>
               {[
                 r.birth_date ? `${new Date().getFullYear() - new Date(r.birth_date).getFullYear()} ${lang === 'en' ? 'yo' : 'yaş'}` : null,
                 r.num_children != null ? `${r.num_children} ${lang === 'en' ? 'kids' : 'çocuk'}${r.num_children > 0 && r.children_ages ? ` (${r.children_ages})` : ''}` : null,
               ].filter(Boolean).join(', ') || '—'}
             </p>
-            {religion && <p className="text-xs" style={{ color: '#9CA3AF' }}>{religion}</p>}
+            {religion && <p className="text-xs" style={{ color: 'var(--muted)' }}>{religion}</p>}
           </div>
         )
       },
@@ -220,7 +220,7 @@ export default function CandidatesPage() {
       accessorKey: 'expected_salary',
       header: L.expectedSalary,
       cell: ({ row }) => (
-        <span className="text-xs" style={{ color: '#4A4A4A' }}>
+        <span className="text-xs" style={{ color: 'var(--tx)' }}>
           {row.original.expected_salary ? `${Number(row.original.expected_salary).toLocaleString('tr-TR')} ${row.original.salary_currency}` : '—'}
         </span>
       ),
@@ -231,15 +231,15 @@ export default function CandidatesPage() {
       cell: ({ row }) => (
         <div className="grid grid-cols-3 gap-3 w-max">
           {[
-            { icon: Waves, val: row.original.can_swim, label: row.original.can_swim ? L.canSwim : L.cannotSwim, color: '#3B82F6' },
+            { icon: Waves, val: row.original.can_swim, label: row.original.can_swim ? L.canSwim : L.cannotSwim, color: '#9dc1fb' },
             { icon: Cigarette, val: row.original.smokes, label: row.original.smokes ? L.smokes : L.notSmokes, color: '#F59E0B' },
-            { icon: Wine, val: row.original.drinks, label: row.original.drinks ? L.drinks : L.notDrinks, color: '#8B5CF6' },
-            { icon: Sparkles, val: row.original.tattoo, label: row.original.tattoo ? L.hasTattoo : L.noTattoo, color: '#EF4444' },
+            { icon: Wine, val: row.original.drinks, label: row.original.drinks ? L.drinks : L.notDrinks, color: '#c5aefb' },
+            { icon: Sparkles, val: row.original.tattoo, label: row.original.tattoo ? L.hasTattoo : L.noTattoo, color: '#f7a2a2' },
             { icon: PawPrint, val: row.original.pet_ok, label: row.original.pet_ok ? L.petOk : L.petNotOk, color: '#10B981' },
             { icon: ArrowRightFromLine, val: row.original.ok_to_relocate, label: row.original.ok_to_relocate ? L.okToRelocate : L.notOkToRelocate, color: '#10B981' },
           ].map(({ icon: Icon, val, label, color }) => (
             <div key={label} className="relative group">
-              <Icon size={15} color={val ? color : '#E5E7EB'} />
+              <Icon size={15} color={val ? color : 'var(--line)'} />
               <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 px-2 py-1 rounded-lg shadow-lg text-xs whitespace-nowrap invisible group-hover:visible"
                 style={{ background: '#1F2937', color: '#fff' }}>
                 {label}
@@ -265,8 +265,8 @@ export default function CandidatesPage() {
             <div className="flex gap-0.5">
               {[1, 2, 3, 4, 5].map(i => (
                 <Star key={i} size={12}
-                  fill={i <= Number(getValue() ?? 0) ? '#E8673A' : 'none'}
-                  color={i <= Number(getValue() ?? 0) ? '#E8673A' : '#D1D5DB'} />
+                  fill={i <= Number(getValue() ?? 0) ? 'var(--brand)' : 'none'}
+                  color={i <= Number(getValue() ?? 0) ? 'var(--brand)' : 'rgba(255,255,255,0.22)'} />
               ))}
             </div>
           </div>
@@ -284,7 +284,7 @@ export default function CandidatesPage() {
           {row.original.notes ? (
             <div className="relative group">
               <button className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <Info size={15} color="#4A4A4A" />
+                <Info size={15} color="var(--tx)" />
               </button>
               <div className="absolute right-0 bottom-8 z-10 w-64 p-3 rounded-xl shadow-lg text-xs invisible group-hover:visible"
                 style={{ background: '#1F2937', color: '#fff', lineHeight: '1.5' }}>
@@ -295,7 +295,7 @@ export default function CandidatesPage() {
             </div>
           ) : (
             <span className="p-1.5">
-              <Info size={15} color="#E5E7EB" />
+              <Info size={15} color="var(--line)" />
             </span>
           )}
 
@@ -306,14 +306,14 @@ export default function CandidatesPage() {
               <FolderOpen size={15} color="#6ee27e" />
             </a>
           ) : (
-            <span className="p-1.5"><FolderOpen size={15} color="#E5E7EB" /></span>
+            <span className="p-1.5"><FolderOpen size={15} color="var(--line)" /></span>
           )}
           {/* Edit */}
           <button
             onClick={() => { setEditingCandidate(row.original); setShowModal(true) }}
             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
             title="Düzenle">
-            <Pencil size={15} color="#6B7280" />
+            <Pencil size={15} color="var(--muted2)" />
           </button>
 
           {/* Sil */}
@@ -322,7 +322,7 @@ export default function CandidatesPage() {
               onClick={() => handleDelete(row.original.id)}
               className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"
               title="Sil">
-              <Trash2 size={15} color="#EF4444" />
+              <Trash2 size={15} color="#f7a2a2" />
             </button>
           )}
 
@@ -384,15 +384,15 @@ export default function CandidatesPage() {
   return (
     <div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid #ede9e3' }}>
-        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
-          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${candidates.length}` : candidates.length})</span>
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid var(--line)' }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: 'var(--tx)' }}>
+          {L.title} <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${candidates.length}` : candidates.length})</span>
         </h2>
         <span className="order-1 ml-auto hidden sm:flex items-center pl-4 pr-2" aria-hidden="true"><span className="w-px h-7" style={{ background: C.border }} /></span>
         <button
           onClick={() => { setEditingCandidate(null); setShowModal(true) }}
           className="order-1 ml-auto sm:ml-0 flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90"
-          style={{ background: '#E8673A' }}>
+          style={{ background: 'var(--brand)' }}>
           <Plus size={16} /> {L.addNew}
         </button>
         <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-52">
@@ -402,7 +402,7 @@ export default function CandidatesPage() {
             onChange={e => setGlobalFilter(e.target.value)}
             placeholder={L.search}
             className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none"
-            style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}
+            style={{ background: 'var(--bg2)', border: '1px solid var(--line)', color: 'var(--tx)' }}
           />
           {globalFilter && (
             <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
@@ -413,11 +413,11 @@ export default function CandidatesPage() {
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {([
-            ['placed', tx(lang, 'Çalışıyor (aktif)', 'Working (active)'), '#16A34A'],
-            ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#DB2777'],
-            ['past', tx(lang, 'Eskiden çalıştı', 'Worked before'), '#64748B'],
-            ['never', tx(lang, 'Hiç yerleşmedi', 'Never placed'), '#0E7490'],
-            ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#EF4444'],
+            ['placed', tx(lang, 'Çalışıyor (aktif)', 'Working (active)'), '#8bd1a5'],
+            ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#ed93bb'],
+            ['past', tx(lang, 'Eskiden çalıştı', 'Worked before'), 'var(--muted2)'],
+            ['never', tx(lang, 'Hiç yerleşmedi', 'Never placed'), '#87bac8'],
+            ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#f7a2a2'],
           ] as [Exclude<CStatus, ''>, string, string][]).map(([k, label, color]) => (
             <FilterChip key={k} on={status === k} label={label} color={color} count={statusCount(k)}
               onClick={() => setStatus(status === k ? '' : k)} />
@@ -449,7 +449,7 @@ export default function CandidatesPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #ede9e3' }}>
+      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid var(--line)' }}>
         <div className="overflow-x-auto">
           {loading ? (
             <div className="p-12 text-center text-gray-400">{labels.loading}</div>
@@ -458,7 +458,7 @@ export default function CandidatesPage() {
               <table className="w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
-                    <tr key={hg.id} style={{ background: '#d7f5ee', borderBottom: '1px solid #ede9e3' }}>
+                    <tr key={hg.id} style={{ background: 'rgba(215,245,238,0.13)', borderBottom: '1px solid var(--line)' }}>
                       {hg.headers.map(header => (
                         <th key={header.id} className="text-left px-2 py-3">
                           {header.isPlaceholder ? null : (
@@ -491,9 +491,9 @@ export default function CandidatesPage() {
                       <tr key={row.id}
                         className="cursor-pointer"
                         onClick={() => router.push(`/dashboard/candidates/${row.original.id}`)}
-                        style={{ borderBottom: '1px solid #f3f0eb', background: row.original.blacklist ? '#fff5f5' : undefined }}
-                        onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
-                        onMouseLeave={e => e.currentTarget.style.background = row.original.blacklist ? '#fff5f5' : 'transparent'}>
+                        style={{ borderBottom: '1px solid var(--line2)', background: row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined }}
+                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,250,248,0.13)'}
+                        onMouseLeave={e => e.currentTarget.style.background = row.original.blacklist ? 'rgba(255,245,245,0.13)' : 'transparent'}>
                         {row.getVisibleCells().map(cell => (
                           <td key={cell.id} className="px-2 py-3">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -505,16 +505,16 @@ export default function CandidatesPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? '#fff5f5' : undefined} empty={L.notFound} />
+              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined} empty={L.notFound} />
 
-              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid #ede9e3' }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid var(--line)' }}>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-500">{labels.pageSize}:</span>
                   <select
                     value={table.getState().pagination.pageSize}
                     onChange={e => table.setPageSize(Number(e.target.value))}
                     className="px-2 py-1 rounded text-xs outline-none"
-                    style={{ background: '#F7F6FB', border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ background: 'var(--bg2)', border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     {[10, 25, 50].map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                   <span className="text-xs text-gray-500">{table.getFilteredRowModel().rows.length} {labels.results}</span>
@@ -524,11 +524,11 @@ export default function CandidatesPage() {
                     {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
                   </span>
                   <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}
-                    className="p-1 rounded disabled:opacity-30" style={{ color: '#4A4A4A' }}>
+                    className="p-1 rounded disabled:opacity-30" style={{ color: 'var(--tx)' }}>
                     <ChevronLeft size={16} />
                   </button>
                   <button onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}
-                    className="p-1 rounded disabled:opacity-30" style={{ color: '#4A4A4A' }}>
+                    className="p-1 rounded disabled:opacity-30" style={{ color: 'var(--tx)' }}>
                     <ChevronRight size={16} />
                   </button>
                 </div>

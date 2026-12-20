@@ -6,30 +6,30 @@ import { AlertCircle, Info, Star, TriangleAlert, UserRound } from 'lucide-react'
 
 /** Bondlio palette used across pages. */
 export const C = {
-  brand: '#E8673A',
-  text: '#4A4A4A',
-  muted: '#9CA3AF',
-  faint: '#E5E7EB',
-  border: '#ede9e3',
-  bg: '#F7F6FB',
-  tipBg: '#1F2937',
-  green: '#16A34A',
-  amber: '#F59E0B',
-  red: '#EF4444',
+  brand: 'var(--brand)',
+  text: 'var(--tx)',
+  muted: 'var(--muted)',
+  faint: 'rgba(255,255,255,0.10)',
+  border: 'var(--line)',
+  bg: 'var(--bg2)',
+  tipBg: '#1F2127',
+  green: '#4ADE80',
+  amber: '#FBBF24',
+  red: '#F87171',
 }
 
 /** Per-page pastel tints (table headers, menu, cards). */
 export const TINT = {
-  employers: '#f7ede4',
-  yellowCard: '#fff8de',
-  candidates: '#d7f5ee',
-  agents: '#d9d3f1',
-  requests: '#e9fdfd',
-  matches: '#bce5f0',
-  income: '#caf3dd',
-  expenses: '#ffccd3',
-  leads: '#fde7dc',
-  applications: '#d7f5ee',
+  employers: 'rgba(247,237,228,0.08)',
+  yellowCard: 'rgba(255,220,90,0.10)',
+  candidates: 'rgba(120,230,205,0.08)',
+  agents: 'rgba(180,165,240,0.10)',
+  requests: 'rgba(160,240,240,0.07)',
+  matches: 'rgba(150,215,240,0.10)',
+  income: 'rgba(120,230,170,0.10)',
+  expenses: 'rgba(255,140,160,0.10)',
+  leads: 'rgba(253,200,170,0.08)',
+  applications: 'rgba(120,230,205,0.08)',
 }
 
 /** Request stages that mean the request fell out of the funnel, and the "placed" stage. */
@@ -72,7 +72,7 @@ export function Stars({ value, size = 12 }: { value: number | null | undefined; 
   return (
     <div className="flex gap-0.5">
       {[1, 2, 3, 4, 5].map(i => (
-        <Star key={i} size={size} fill={i <= v ? C.brand : 'none'} color={i <= v ? C.brand : '#D1D5DB'} />
+        <Star key={i} size={size} fill={i <= v ? C.brand : 'none'} color={i <= v ? C.brand : 'rgba(255,255,255,0.22)'} />
       ))}
     </div>
   )
@@ -82,7 +82,7 @@ export function ReferringAgentBadge({ agentId, name }: { agentId: number; name: 
   const hue = (agentId * 137.508) % 360
   return (
     <span title={name} className="flex w-fit max-w-full items-center gap-1 rounded-full px-1.5 text-[11px] leading-tight"
-      style={{ backgroundColor: `hsl(${hue} 80% 93%)`, color: `hsl(${hue} 75% 30%)` }}>
+      style={{ backgroundColor: `hsl(${hue} 60% 60% / 0.16)`, color: `hsl(${hue} 80% 80%)` }}>
       <UserRound size={10} className="shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate">{name}</span>
     </span>
@@ -125,7 +125,7 @@ export function BlacklistMark({ on, lang, size = 14 }: { on?: boolean | null; la
   if (!on) return null
   return (
     <Tip label={tx(lang, 'Kara listede!', 'Blacklisted!')}>
-      <AlertCircle size={size} color={C.red} fill="#FEE2E2" />
+      <AlertCircle size={size} color={C.red} fill="rgba(254,226,226,0.13)" />
     </Tip>
   )
 }
@@ -144,7 +144,7 @@ export function LegalDot({ color, label, size = 10 }: { color?: string | null; l
 export function Pill({ color, children, solid }: { color: string; children: ReactNode; solid?: boolean }) {
   return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
-      style={solid ? { background: color, color: '#fff' } : { background: `${color}1f`, color }}>
+      style={solid ? { background: color, color: '#fff' } : { background: `color-mix(in srgb, ${color} 12%, transparent)`, color }}>
       {children}
     </span>
   )
@@ -154,7 +154,7 @@ export function YellowCardMark({ lang, size = 14 }: { lang: string; size?: numbe
   const label = tx(lang, 'Sarı Kart', 'Yellow Card')
   return (
     <Tip label={label}>
-      <TriangleAlert role="img" aria-label={label} size={size} color="#854D0E" fill="#FDE047" />
+      <TriangleAlert role="img" aria-label={label} size={size} color="#c2a687" fill="rgba(253,224,71,0.13)" />
     </Tip>
   )
 }
@@ -183,7 +183,7 @@ export function StageProgress({ stages, current, lost = [], lang, compact }: {
           <Tip key={s.name} label={lang === 'en' ? s.name_en || s.name : s.name}>
             <span className="block h-1.5 rounded-full" style={{
               width: compact ? 10 : 14,
-              background: isLost ? '#D1D5DB' : i <= idx ? color : '#EDEBF0',
+              background: isLost ? 'rgba(255,255,255,0.22)' : i <= idx ? color : 'rgba(255,255,255,0.1)',
             }} />
           </Tip>
         ))}
@@ -270,8 +270,8 @@ export function AgentChips({ employerAgent, candidateAgent, employerAgentId, can
   )
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      {chip(tx(lang, 'İşveren aracısı', 'Employer agent'), employerAgent, TINT.employers, '#9A3412', employerAgentId)}
-      {chip(tx(lang, 'Aday aracısı', 'Applicant agent'), candidateAgent, TINT.candidates, '#0F766E', candidateAgentId)}
+      {chip(tx(lang, 'İşveren aracısı', 'Employer agent'), employerAgent, TINT.employers, '#cd9a89', employerAgentId)}
+      {chip(tx(lang, 'Aday aracısı', 'Applicant agent'), candidateAgent, TINT.candidates, '#87bbb7', candidateAgentId)}
     </span>
   )
 }

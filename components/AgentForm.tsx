@@ -73,12 +73,12 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
         style={{ maxHeight: '90vh' }}>
 
         <div className="flex items-center justify-between p-6 flex-shrink-0"
-          style={{ borderBottom: '1px solid #ede9e3' }}>
-          <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
+          style={{ borderBottom: '1px solid var(--line)' }}>
+          <h3 className="font-bold text-lg" style={{ color: 'var(--tx)' }}>
             {agent ? L.editAgent : L.newAgent}
           </h3>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="#9CA3AF" />
+            <X size={18} color="var(--muted)" />
           </button>
         </div>
 
@@ -87,7 +87,7 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
             <label className="block text-xs font-medium text-gray-500 mb-1">{L.fullName} *</label>
             <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
               className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+              style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -95,13 +95,13 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.phone}</label>
               <input value={form.phone} onChange={e => set('phone', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.email}</label>
               <input value={form.email} onChange={e => set('email', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
           </div>
 
@@ -110,7 +110,7 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.nationality}</label>
               <select value={form.nationality} onChange={e => set('nationality', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {lookups.nationalities.map(n => (
                   <option key={n.id} value={n.name}>
@@ -123,7 +123,7 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.country}</label>
               <select value={form.country} onChange={e => setCountry(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {lookups.countries.map(c => (
                   <option key={c.id} value={c.name}>
@@ -136,7 +136,7 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.city}</label>
               <select value={form.city} onChange={e => set('city', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{lang === 'en' ? 'Select' : 'Seçiniz'}</option>
                 {citiesFor(lookups, form.country).map(c => (
                   <option key={c.id} value={c.name}>{showName(c.name, lookups.cities, lang)}</option>
@@ -151,19 +151,19 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
               <input type="number" min={0} max={100} value={form.default_rate}
                 onChange={e => set('default_rate', Number(e.target.value))}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div className="flex items-end pb-2">
               <label className="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-lg transition-colors"
                 style={{
-                  background: form.active ? '#f0fdf4' : '#F7F6FB',
-                  border: `1px solid ${form.active ? '#10B981' : '#ede9e3'}`
+                  background: form.active ? 'rgba(240,253,244,0.13)' : 'var(--bg2)',
+                  border: `1px solid ${form.active ? '#10B981' : 'var(--line)'}`
                 }}>
                 <input type="checkbox" className="hidden"
                   checked={form.active}
                   onChange={e => set('active', e.target.checked)} />
-                <Star size={14} color={form.active ? '#10B981' : '#9CA3AF'} />
-                <span className="text-xs" style={{ color: form.active ? '#10B981' : '#4A4A4A' }}>
+                <Star size={14} color={form.active ? '#10B981' : 'var(--muted)'} />
+                <span className="text-xs" style={{ color: form.active ? '#10B981' : 'var(--tx)' }}>
                   {form.active ? L.active : L.passive}
                 </span>
               </label>
@@ -175,19 +175,19 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
             <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
               rows={2}
               className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+              style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
           </div>
         </div>
 
-        <div className="flex gap-3 p-6 flex-shrink-0" style={{ borderTop: '1px solid #ede9e3' }}>
+        <div className="flex justify-end gap-3 p-6 flex-shrink-0" style={{ borderTop: '1px solid var(--line)' }}>
           <button onClick={onClose}
-            className="flex-1 py-2 rounded-xl text-sm font-medium"
-            style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
+            className="px-6 py-2 rounded-xl text-sm font-medium"
+            style={{ background: 'var(--bg2)', color: 'var(--tx)', border: '1px solid var(--line)' }}>
             {L.cancel}
           </button>
           <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
-            style={{ background: '#E8673A' }}>
+            className="px-6 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
+            style={{ background: 'var(--brand)', boxShadow: '0 6px 20px rgba(240,140,95,0.35)' }}>
             {saving ? L.saving : L.save}
           </button>
         </div>

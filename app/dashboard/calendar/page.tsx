@@ -45,7 +45,7 @@ export default function CalendarPage() {
     .map(e => {
       const def = CAL_TYPES.find(c => c.type === e.type)!
       const overdue = !e.done && (e.type === 'call' || e.type === 'alert' || e.type === 'installment' || e.type === 'followup') && (daysUntil(e.date) ?? 0) < 0
-      const color = e.done ? DONE_COLOR : overdue ? '#B91C1C' : def.color
+      const color = e.done ? DONE_COLOR : overdue ? '#dc8e8e' : def.color
       return {
         id: e.key,
         title: e.title,
@@ -83,15 +83,15 @@ export default function CalendarPage() {
     <div className="space-y-3">
       <div className="bg-white rounded-2xl px-4 py-3 flex flex-wrap items-center gap-2" style={{ border: `1px solid ${C.border}` }}>
         <h2 className="text-lg font-bold mr-2" style={{ color: C.text }}>{tx(lang, 'Takvim', 'Calendar')}</h2>
-        {counts.overdue > 0 && <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: '#FEE2E2', color: '#B91C1C' }}>{counts.overdue} {tx(lang, 'gecikmiş', 'overdue')}</span>}
-        <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: '#FFEDD5', color: '#C2410C' }}>{counts.today} {tx(lang, 'bugün', 'today')}</span>
+        {counts.overdue > 0 && <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ background: 'rgba(254,226,226,0.13)', color: '#dc8e8e' }}>{counts.overdue} {tx(lang, 'gecikmiş', 'overdue')}</span>}
+        <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: 'rgba(255,237,213,0.13)', color: '#e1a086' }}>{counts.today} {tx(lang, 'bugün', 'today')}</span>
         <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ background: C.bg, color: C.text }}>{counts.week} {tx(lang, '7 gün içinde', 'next 7 days')}</span>
         <span className="flex-1" />
         {canSeeMoney && (
           <Tip label={tx(lang, 'Ortak Bondlio Google takvimini şimdi güncelle', 'Update the shared Bondlio Google calendar now')}>
             <button onClick={syncNow} disabled={sync.state === 'busy'}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold"
-              style={{ background: '#E8F0FE', color: '#1A73E8' }}>
+              style={{ background: 'rgba(232,240,254,0.13)', color: '#8db9f4' }}>
               <RefreshCw size={13} className={sync.state === 'busy' ? 'animate-spin' : ''} /> Google Calendar
             </button>
           </Tip>
@@ -108,15 +108,15 @@ export default function CalendarPage() {
           return (
             <button key={c.type} onClick={() => toggle(c.type)}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border"
-              style={on ? { background: `${c.color}14`, color: c.color, borderColor: c.color } : { background: '#fff', color: C.muted, borderColor: C.border }}>
-              <span className="w-2 h-2 rounded-full" style={{ background: on ? c.color : '#D1D5DB' }} />
+              style={on ? { background: `color-mix(in srgb, ${c.color} 8%, transparent)`, color: c.color, borderColor: c.color } : { background: 'var(--card)', color: C.muted, borderColor: C.border }}>
+              <span className="w-2 h-2 rounded-full" style={{ background: on ? c.color : 'rgba(255,255,255,0.22)' }} />
               {lang === 'en' ? c.en : c.tr}
             </button>
           )
         })}
         <span className="inline-flex items-center gap-1.5 px-2 text-xs" style={{ color: C.muted }}>
           <span className="w-2 h-2 rounded-full" style={{ background: DONE_COLOR }} /> {tx(lang, 'yapıldı', 'done')}
-          <span className="w-2 h-2 rounded-full ml-2" style={{ background: '#B91C1C' }} /> {tx(lang, 'geçti', 'overdue')}
+          <span className="w-2 h-2 rounded-full ml-2" style={{ background: '#dc8e8e' }} /> {tx(lang, 'geçti', 'overdue')}
         </span>
       </div>
 
@@ -177,7 +177,7 @@ function PhoneAgenda({ events, lang, month, setMonth, onOpen }: {
       {days.length === 0 && <p className="p-6 text-center text-sm" style={{ color: C.muted }}>{tx(lang, 'Bu ay olay yok.', 'No events this month.')}</p>}
       {days.map(d => (
         <div key={d} className="mb-1">
-          <p className="px-2 py-1 text-xs font-bold rounded-md" style={{ background: d === today ? '#FFEDD5' : C.bg, color: d === today ? '#C2410C' : C.text }}>
+          <p className="px-2 py-1 text-xs font-bold rounded-md" style={{ background: d === today ? 'rgba(255,237,213,0.13)' : C.bg, color: d === today ? '#e1a086' : C.text }}>
             {fmtDate(d)}
           </p>
           {inMonth.filter(e => String(e.start).startsWith(d)).map(e => (

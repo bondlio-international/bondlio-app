@@ -48,7 +48,7 @@ export default function ProfilePage() {
       <h1 className="text-xl font-bold" style={{ color: C.text }}>{tx(lang, 'Profilim', 'My profile')}</h1>
 
       <Card title={tx(lang, 'Hesap bilgileri', 'Account details')} icon={<UserRound size={16} color={C.brand} />}>
-        <div className="divide-y divide-[#ede9e3]" style={{ borderColor: C.border }}>
+        <div className="divide-y divide-[var(--line)]" style={{ borderColor: C.border }}>
           {Row({ label: tx(lang, 'Ad soyad', 'Full name'), value: userName })}
           {Row({ label: tx(lang, 'E-posta', 'Email'), value: email })}
           {Row({ label: tx(lang, 'Rol', 'Role'), value: role ? tx(lang, role[0], role[1]) : '' })}

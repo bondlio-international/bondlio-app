@@ -238,7 +238,7 @@ export default function CollectionsPage() {
           <div className="flex flex-wrap gap-1 bg-white rounded-2xl p-1.5" style={{ border: `1px solid ${C.border}` }}>
             {tabs.map(t => (
               <button key={t.key} onClick={() => setTab(t.key)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium"
-                style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+                style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>
                 <t.icon size={14} /> {t.label}
               </button>
             ))}
@@ -250,7 +250,7 @@ export default function CollectionsPage() {
                 <input type="checkbox" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} /> {tx(lang, 'Sadece kalanı olanlar', 'Only with balance')}
               </label></div>
               <table className="w-full text-sm">
-                <thead><tr style={{ background: TINT.income, color: '#166534' }}>
+                <thead><tr style={{ background: TINT.income, color: '#8bb29a' }}>
                   <th className={th}>{tx(lang, 'İşveren', 'Employer')}</th><th className={th}>{tx(lang, 'Para b.', 'Cur.')}</th>
                   <th className={`${th} text-right`}>{tx(lang, 'Ücret', 'Fee')}</th><th className={`${th} text-right`}>{tx(lang, 'Tahsil', 'Collected')}</th>
                   <th className={`${th} text-right`}>{tx(lang, 'Kalan', 'Remaining')}</th><th className={`${th} text-right`}>{tx(lang, 'Gecikmiş', 'Overdue')}</th>
@@ -258,12 +258,12 @@ export default function CollectionsPage() {
                 <tbody>
                   {employerRows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-xs" style={{ color: C.muted }}>{tx(lang, 'Kalan bakiye yok 🎉', 'Nothing to collect 🎉')}</td></tr>}
                   {employerRows.map(r => (
-                    <tr key={`${r.empId}|${r.cur}`} style={{ borderTop: '1px solid #f3f0eb' }}>
+                    <tr key={`${r.empId}|${r.cur}`} style={{ borderTop: '1px solid var(--line2)' }}>
                       <td className="px-3 py-2">{empLink(r.m)} {r.n > 1 && <span className="text-xs" style={{ color: C.muted }}>({r.n} {tx(lang, 'yerleşme', 'placements')})</span>}</td>
                       <td className="px-3 py-2">{r.cur}</td>
                       <td className={num}>{fmtMoney(r.fee, r.cur)}</td>
                       <td className={num} style={{ color: C.green }}>{fmtMoney(r.paid, r.cur)}</td>
-                      <td className={`${num} font-semibold`} style={{ color: r.remaining > 0 ? '#C2410C' : undefined }}>{fmtMoney(r.remaining, r.cur)}</td>
+                      <td className={`${num} font-semibold`} style={{ color: r.remaining > 0 ? '#e1a086' : undefined }}>{fmtMoney(r.remaining, r.cur)}</td>
                       <td className={num} style={{ color: r.late > 0 ? C.red : C.faint }}>{r.late > 0 ? fmtMoney(r.late, r.cur) : '—'}</td>
                     </tr>
                   ))}
@@ -281,7 +281,7 @@ export default function CollectionsPage() {
                 ))}
               </div>
               <table className="w-full text-sm">
-                <thead><tr style={{ background: TINT.income, color: '#166534' }}>
+                <thead><tr style={{ background: TINT.income, color: '#8bb29a' }}>
                   <th className={th} /><th className={th}>{tx(lang, 'Vade', 'Due')}</th><th className={th}>{tx(lang, 'İşveren', 'Employer')}</th>
                   <th className={th}>{tx(lang, 'Aday', 'Applicant')}</th><th className={`${th} text-right`}>{tx(lang, 'Tutar', 'Amount')}</th>
                   <th className={th}>{tx(lang, 'Durum', 'Status')}</th><th className={th}>{tx(lang, 'Hesap', 'Account')}</th>
@@ -293,7 +293,7 @@ export default function CollectionsPage() {
                     const d = daysUntil(i.due_date)
                     const late = !i.paid && d != null && d < 0
                     return (
-                      <tr key={i.id} style={{ borderTop: '1px solid #f3f0eb', background: late ? '#fff7f7' : undefined }}>
+                      <tr key={i.id} style={{ borderTop: '1px solid var(--line2)', background: late ? 'rgba(255,247,247,0.13)' : undefined }}>
                         <td className="px-3 py-2">
                           {m?.fee_waived_amount != null ? <CheckCircle2 size={15} color={C.green} /> : <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
                             <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color={late ? C.red : C.muted} />}</button>
@@ -320,13 +320,13 @@ export default function CollectionsPage() {
           {tab === 'monthly' && (
             <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
               <table className="w-full text-sm">
-                <thead><tr style={{ background: TINT.income, color: '#166534' }}>
+                <thead><tr style={{ background: TINT.income, color: '#8bb29a' }}>
                   <th className={th}>{tx(lang, 'Ay', 'Month')}</th><th className={th}>{tx(lang, 'Para b.', 'Cur.')}</th>
                   <th className={`${th} text-right`}>{tx(lang, 'Vadesi gelen', 'Scheduled')}</th><th className={`${th} text-right`}>{tx(lang, 'Tahsil edilen', 'Collected')}</th>
                 </tr></thead>
                 <tbody>
                   {monthly.map(r => (
-                    <tr key={`${r.m}|${r.cur}`} style={{ borderTop: '1px solid #f3f0eb' }}>
+                    <tr key={`${r.m}|${r.cur}`} style={{ borderTop: '1px solid var(--line2)' }}>
                       <td className="px-3 py-2 font-medium">{r.m}</td><td className="px-3 py-2">{r.cur}</td>
                       <td className={num}>{fmtMoney(r.due, r.cur)}</td>
                       <td className={`${num} font-semibold`} style={{ color: C.green }}>{r.collected ? fmtMoney(r.collected, r.cur) : '—'}</td>
@@ -342,24 +342,24 @@ export default function CollectionsPage() {
               <div className="flex flex-wrap gap-2">
                 {agentTotals.map(a => (
                   <div key={`${a.agent}|${a.cur}`} className="bg-white rounded-xl px-3 py-2" style={{ border: `1px solid ${C.border}` }}>
-                    <p className="text-xs font-semibold" style={{ color: C.text }}><Handshake size={12} className="inline -mt-0.5" color="#8B5CF6" /> {a.agent}</p>
-                    <p className="text-xs"><span style={{ color: '#C2410C' }}>{tx(lang, 'Borç', 'Owed')} {fmtMoney(a.owed, a.cur)}</span> · <span style={{ color: C.green }}>{tx(lang, 'Ödendi', 'Paid')} {fmtMoney(a.paid, a.cur)}</span></p>
+                    <p className="text-xs font-semibold" style={{ color: C.text }}><Handshake size={12} className="inline -mt-0.5" color="#c5aefb" /> {a.agent}</p>
+                    <p className="text-xs"><span style={{ color: '#e1a086' }}>{tx(lang, 'Borç', 'Owed')} {fmtMoney(a.owed, a.cur)}</span> · <span style={{ color: C.green }}>{tx(lang, 'Ödendi', 'Paid')} {fmtMoney(a.paid, a.cur)}</span></p>
                   </div>
                 ))}
               </div>
               <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
                 <table className="w-full text-sm">
-                  <thead><tr style={{ background: TINT.agents, color: '#5B21B6' }}>
+                  <thead><tr style={{ background: TINT.agents, color: '#ad90db' }}>
                     <th className={th} /><th className={th}>{tx(lang, 'Aracı', 'Agent')}</th><th className={th}>{tx(lang, 'Taraf', 'Side')}</th>
                     <th className={th}>{tx(lang, 'İşveren', 'Employer')}</th><th className={th}>{tx(lang, 'Aday', 'Applicant')}</th>
                     <th className={`${th} text-right`}>{tx(lang, 'Oran', 'Rate')}</th><th className={`${th} text-right`}>{tx(lang, 'Komisyon', 'Commission')}</th>
                   </tr></thead>
                   <tbody>
                     {agentRows.sort((a, b) => Number(a.paid) - Number(b.paid)).map(r => (
-                      <tr key={`${r.m.id}|${r.side}`} style={{ borderTop: '1px solid #f3f0eb' }}>
+                      <tr key={`${r.m.id}|${r.side}`} style={{ borderTop: '1px solid var(--line2)' }}>
                         <td className="px-3 py-2">
                           <Tip label={r.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: aracıya ödendi', 'Click: paid to agent')}>
-                            <button onClick={() => toggleAgentPaid(r)}>{r.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color="#C2410C" />}</button>
+                            <button onClick={() => toggleAgentPaid(r)}>{r.paid ? <CheckCircle2 size={15} color={C.green} /> : <Circle size={15} color="#e1a086" />}</button>
                           </Tip>
                         </td>
                         <td className="px-3 py-2 font-medium">{r.agent}</td>
@@ -367,7 +367,7 @@ export default function CollectionsPage() {
                         <td className="px-3 py-2">{empLink(r.m)}</td>
                         <td className="px-3 py-2 text-xs" style={{ color: C.muted }}>{r.m.candidates?.full_name ?? '—'}</td>
                         <td className={num}>%{r.rate}</td>
-                        <td className={`${num} font-semibold`} style={{ color: r.paid ? C.green : '#C2410C' }}>{fmtMoney(r.share, r.cur)}</td>
+                        <td className={`${num} font-semibold`} style={{ color: r.paid ? C.green : '#e1a086' }}>{fmtMoney(r.share, r.cur)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -389,12 +389,12 @@ function MoneyCard({ title, sub, cur, v, lang, highlight, action, note }: {
   const rows: [string, number, string][] = [
     [tx(lang, 'Ücret', 'Fees'), v.fee, C.text],
     [tx(lang, 'Tahsil edilen', 'Collected'), v.paid, C.green],
-    [tx(lang, 'Kalan', 'To collect'), v.remaining, v.remaining > 0.5 ? '#C2410C' : C.text],
+    [tx(lang, 'Kalan', 'To collect'), v.remaining, v.remaining > 0.5 ? '#e1a086' : C.text],
     [tx(lang, 'Gecikmiş', 'Overdue'), v.late, v.late > 0.5 ? C.red : C.muted],
     [tx(lang, 'Bu ay vadeli', 'Due this month'), v.thisMonth, '#D97706'],
   ]
   return (
-    <div className="rounded-2xl p-4" style={{ border: `1px solid ${highlight ? '#bbf7d0' : C.border}`, background: highlight ? '#ffebeb' : '#fff' }}>
+    <div className="rounded-2xl p-4" style={{ border: `1px solid ${highlight ? 'rgba(187,247,208,0.13)' : C.border}`, background: highlight ? 'rgba(255,235,235,0.13)' : 'var(--card)' }}>
       <div className="flex items-start gap-2 mb-2">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-bold" style={{ color: C.text }}>{title}</p>

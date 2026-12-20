@@ -72,7 +72,7 @@ export function ExchangeRates({ lang }: { lang: string }) {
       {rates.length === 0 ? (
         <p className="p-4 text-xs" style={{ color: C.muted }}>{tx(lang, 'Henüz kur girilmedi.', 'No rates yet.')}</p>
       ) : (
-        <div className="divide-y" style={{ borderColor: '#f3f0eb' }}>
+        <div className="divide-y" style={{ borderColor: 'var(--line2)' }}>
           {rates.map(r => (
             <div key={r.id} className="flex items-center gap-3 px-4 py-2 text-sm" style={{ color: C.text }}>
               <span className="w-40">1 <b>{r.from_currency}</b> = </span>

@@ -130,8 +130,8 @@ export default function EmployerCardPage() {
   return (
     <div className="space-y-3">
       {/* ---------- Kimlik ---------- */}
-      <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${emp.blacklist ? '#FCA5A5' : emp.yellow_card ? '#efd78b' : C.border}` }}>
-        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: emp.blacklist ? '#fff1f1' : emp.yellow_card ? TINT.yellowCard : TINT.employers }}>
+      <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${emp.blacklist ? '#FCA5A5' : emp.yellow_card ? 'rgba(239,215,139,0.13)' : C.border}` }}>
+        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: emp.blacklist ? 'rgba(255,241,241,0.13)' : emp.yellow_card ? TINT.yellowCard : TINT.employers }}>
           <button onClick={() => router.push('/dashboard/employers')} className="p-1 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
             <ArrowLeft size={18} color={C.text} />
           </button>
@@ -150,13 +150,13 @@ export default function EmployerCardPage() {
               <Stars value={emp.rank} size={12} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
-              {emp.phone && <a href={`tel:${emp.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#3B82F6" /> {emp.phone}</a>}
+              {emp.phone && <a href={`tel:${emp.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#9dc1fb" /> {emp.phone}</a>}
               {waPhone && <a href={`https://wa.me/${waPhone}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:underline"><WhatsAppIcon size={12} /> WhatsApp{emp.whatsapp_phone && ` · ${emp.whatsapp_phone}`}</a>}
               {emp.email && <a href={`mailto:${emp.email}`} className="inline-flex items-center gap-1 hover:underline"><Mail size={12} color={C.brand} /> {emp.email}</a>}
               <span className="inline-flex items-center gap-1"><MapPin size={12} color={C.brand} />
                 {[showName(emp.city, lookups.cities, lang), emp.district, showName(emp.country, lookups.countries, lang)].filter(x => x && x !== '—').join(', ') || '—'}
               </span>
-              <span className="inline-flex items-center gap-1"><Baby size={12} color={emp.num_kids ? '#C2410C' : C.faint} /> {emp.num_kids ?? 0}{emp.num_kids > 0 && emp.kids_ages ? ` (${formatChildAges(emp.kids_ages, lang)})` : ''}</span>
+              <span className="inline-flex items-center gap-1"><Baby size={12} color={emp.num_kids ? '#e1a086' : C.faint} /> {emp.num_kids ?? 0}{emp.num_kids > 0 && emp.kids_ages ? ` (${formatChildAges(emp.kids_ages, lang)})` : ''}</span>
               <Tip label={emp.private_room ? tx(lang, 'Özel oda var', 'Private room') : tx(lang, 'Özel oda yok', 'No private room')}>
                 <DoorClosed size={12} color={emp.private_room ? '#0EA5E9' : C.faint} />
               </Tip>
@@ -181,20 +181,20 @@ export default function EmployerCardPage() {
         {/* Özet rozetler + para */}
         <div className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: `1px solid ${C.border}` }}>
           {emp.agent_id && (
-            <Link href={`/dashboard/agents/${emp.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#6D28D9' }}>
+            <Link href={`/dashboard/agents/${emp.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#b694ec' }}>
               <Handshake size={13} /> {tx(lang, 'İşveren Aracısı', 'Employer Agent')}: {agents.find(a => a.id === emp.agent_id)?.full_name ?? `#${emp.agent_id}`}
             </Link>
           )}
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.requests, color: '#0E7490' }}>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.requests, color: '#87bac8' }}>
             <ClipboardList size={13} /> {openJobs} <span className="font-normal">{tx(lang, 'açık talep', 'open orders')}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: '#ecfdf5', color: C.green }}>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
             <UserCheck size={13} /> {activePlacements} <span className="font-normal">{tx(lang, 'çalışan', 'working')}</span>
           </span>
           {canSeeMoney && money.map(([cur, g]) => (
             <Tip key={cur} label={`${tx(lang, 'Ücret', 'Fee')} ${fmtMoney(g.fee, cur)} · ${tx(lang, 'Tahsil', 'Collected')} ${fmtMoney(g.paid, cur)}`}>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                style={{ background: g.fee - g.paid > 0 ? '#fff7ed' : '#ecfdf5', color: g.fee - g.paid > 0 ? '#C2410C' : C.green }}>
+                style={{ background: g.fee - g.paid > 0 ? 'rgba(255,247,237,0.13)' : 'rgba(236,253,245,0.13)', color: g.fee - g.paid > 0 ? '#e1a086' : C.green }}>
                 <Wallet size={13} /> {g.fee - g.paid > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(g.fee - g.paid, cur)}` : `${fmtMoney(g.fee, cur)} ✓`}
               </span>
             </Tip>
@@ -215,9 +215,9 @@ export default function EmployerCardPage() {
         ] as const).map(t => (
           <button key={t.key} onClick={() => setTab(t.key as typeof tab)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors"
-            style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: '#6B7280' }}>
+            style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>
             <t.icon size={14} /> {t.label}
-            {t.count > 0 && <span className="text-[11px] px-1.5 rounded-full" style={{ background: tab === t.key ? 'rgba(255,255,255,0.25)' : '#F3F0EB' }}>{t.count}</span>}
+            {t.count > 0 && <span className="text-[11px] px-1.5 rounded-full" style={{ background: tab === t.key ? 'rgba(255,255,255,0.25)' : 'var(--line2)' }}>{t.count}</span>}
           </button>
         ))}
         <span className="flex-1" />

@@ -199,12 +199,12 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
 
         {/* Sabit Header */}
         <div className="flex items-center justify-between p-6 flex-shrink-0"
-          style={{ borderBottom: '1px solid #ede9e3' }}>
-          <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
+          style={{ borderBottom: '1px solid var(--line)' }}>
+          <h3 className="font-bold text-lg" style={{ color: 'var(--tx)' }}>
             {candidate ? L.editTitle : L.newTitle}
           </h3>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="#9CA3AF" />
+            <X size={18} color="var(--muted)" />
           </button>
         </div>
 
@@ -212,12 +212,12 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
         <div className="overflow-y-auto flex-1">
           <div className="p-6 space-y-5">
             <div className="space-y-3">
-              <div className="grid grid-cols-2 items-end gap-3 rounded-xl bg-orange-50 p-3 [&_input]:bg-white sm:grid-cols-[2fr_1fr]">
+              <div className="grid grid-cols-2 items-end gap-3 rounded-xl p-3 bg-[rgba(80,200,200,0.07)] border border-[rgba(80,200,200,0.20)] [&_input]:bg-white sm:grid-cols-[2fr_1fr]">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.fullName} *</label>
                   <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
@@ -231,25 +231,25 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <input id="candidate-whatsapp-phone" type="tel" placeholder="+90 5XX XXX XX XX"
                     value={form.whatsapp_phone} onChange={e => set('whatsapp_phone', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.phone}</label>
                   <input value={form.phone} onChange={e => set('phone', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.email}</label>
                   <input type="email" value={form.email} onChange={e => set('email', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket Ülkesi'}</label>
                   <select value={form.origin_country} onChange={e => set('origin_country', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.countries.map(n => (
                       <option key={n.id} value={n.name}>{showName(n.name, lookups.countries, lang)}</option>
@@ -262,7 +262,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCountry}</label>
                   <select value={form.current_country} onChange={e => setCountry(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.countries.map(c => (
                       <option key={c.id} value={c.name}>{showName(c.name, lookups.countries, lang)}</option>
@@ -273,7 +273,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCity}</label>
                   <select value={form.current_city} onChange={e => setForm(f => ({ ...f, current_city: e.target.value, current_district: '' }))}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{L.select}</option>
                     {citiesFor(lookups, form.current_country).map(c => (
                       <option key={c.id} value={c.name}>
@@ -289,7 +289,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <input id="candidate-current-district" value={form.current_district}
                     onChange={e => set('current_district', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
               <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,0.8fr)]">
@@ -298,7 +298,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <DateInput value={form.birth_date}
                     onValueChange={value => set('birth_date', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-turkey-arrival-date" className="block text-xs font-medium text-gray-500 mb-1">
@@ -307,20 +307,20 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <DateInput id="candidate-turkey-arrival-date" value={form.turkey_arrival_date}
                     onValueChange={value => set('turkey_arrival_date', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-available-from" className="block text-xs font-medium text-gray-500 mb-1">{L.availableFrom}</label>
                   <DateInput id="candidate-available-from" value={form.available_from}
                     onValueChange={value => set('available_from', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.religion}</label>
                   <select value={form.religion} onChange={e => set('religion', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.religions.map(r => (
                       <option key={r.id} value={r.name}>{showName(r.name, lookups.religions, lang)}</option>
@@ -333,7 +333,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.workType}</label>
                   <select value={form.work_type} onChange={e => set('work_type', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.workTypes.map(w => (
                       <option key={w.id} value={w.name}>{showName(w.name, lookups.workTypes, lang)}</option>
@@ -345,7 +345,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <input id="candidate-expected-salary" type="number" value={form.expected_salary}
                     onChange={e => set('expected_salary', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-salary-currency" className="block text-xs font-medium text-gray-500 mb-1">
@@ -353,7 +353,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </label>
                   <select id="candidate-salary-currency" value={form.salary_currency} onChange={e => set('salary_currency', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
                   </select>
                 </div>
@@ -361,7 +361,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.legalStatus}</label>
                   <select value={form.legal_status} onChange={e => set('legal_status', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.legalStatus.map(l => (
                       <option key={l.id} value={l.name}>{showName(l.name, lookups.legalStatus, lang)}</option>
@@ -375,7 +375,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <input type="number" min={0} value={form.num_children}
                     onChange={e => set('num_children', Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-children-ages" className="block text-xs font-medium text-gray-500 mb-1">
@@ -384,13 +384,13 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <input id="candidate-children-ages" placeholder="2, 5" value={form.children_ages}
                     onChange={e => set('children_ages', e.target.value)} disabled={form.num_children <= 0}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none disabled:bg-gray-100"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Stage' : 'Aşama'}</label>
                   <select value={form.availability} onChange={e => set('availability', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.availability.map(a => (
                       <option key={a.id} value={a.name}>{showName(a.name, lookups.availability, lang)}</option>
@@ -403,8 +403,8 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     {[1, 2, 3, 4, 5].map(i => (
                       <button key={i} type="button" aria-label={String(i)} aria-pressed={form.rank === i} onClick={() => set('rank', i)}>
                         <Star size={18}
-                          fill={i <= form.rank ? '#E8673A' : 'none'}
-                          color={i <= form.rank ? '#E8673A' : '#D1D5DB'} />
+                          fill={i <= form.rank ? 'var(--brand)' : 'none'}
+                          color={i <= form.rank ? 'var(--brand)' : 'rgba(255,255,255,0.22)'} />
                       </button>
                     ))}
                   </div>
@@ -427,9 +427,9 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                           onClick={() => toggleArray('skills', s.name)}
                           className="px-3 py-1.5 rounded-lg text-xs transition-colors"
                           style={{
-                            background: checked ? '#E8673A' : '#F7F6FB',
-                            color: checked ? '#fff' : '#4A4A4A',
-                            border: `1px solid ${checked ? '#E8673A' : '#ede9e3'}`
+                            background: checked ? 'var(--brand)' : 'var(--bg2)',
+                            color: checked ? '#fff' : 'var(--tx)',
+                            border: `1px solid ${checked ? 'var(--brand)' : 'var(--line)'}`
                           }}>
                           {showName(s.name, lookups.services, lang)}
                         </button>
@@ -449,9 +449,9 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                           onClick={() => toggleArray('languages', l.name)}
                           className="px-3 py-1.5 rounded-lg text-xs transition-colors"
                           style={{
-                            background: checked ? '#3B82F6' : '#F7F6FB',
-                            color: checked ? '#fff' : '#4A4A4A',
-                            border: `1px solid ${checked ? '#3B82F6' : '#ede9e3'}`
+                            background: checked ? '#9dc1fb' : 'var(--bg2)',
+                            color: checked ? '#fff' : 'var(--tx)',
+                            border: `1px solid ${checked ? '#9dc1fb' : 'var(--line)'}`
                           }}>
                           {showName(l.name, lookups.languages, lang)}
                         </button>
@@ -465,7 +465,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
 
             {/* Kişisel */}
             <div>
-              <p className="text-xs font-semibold tracking-wide mb-3" style={{ color: '#9CA3AF' }}>{L.personal}</p>
+              <p className="text-xs font-semibold tracking-wide mb-3" style={{ color: 'var(--muted)' }}>{L.personal}</p>
 
 
 
@@ -475,9 +475,9 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   const Icon = item.icon
                   const checked = !!form[item.field as keyof typeof form]
                   const isBlacklist = item.field === 'blacklist'
-                  const activeColor = isBlacklist ? '#fff' : '#E8673A'
-                  const activeBg = isBlacklist ? '#333' : '#fdf1ec'
-                  const activeBorder = isBlacklist ? '#1F2937' : '#E8673A'
+                  const activeColor = isBlacklist ? '#fff' : 'var(--brand)'
+                  const activeBg = isBlacklist ? '#333' : 'rgba(253,241,236,0.13)'
+                  const activeBorder = isBlacklist ? '#1F2937' : 'var(--brand)'
                   return (
                     <button
                       key={item.field}
@@ -485,11 +485,11 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                       onClick={() => set(item.field, !checked)}
                       className="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors text-left"
                       style={{
-                        background: checked ? activeBg : '#F7F6FB',
-                        border: `1px solid ${checked ? activeBorder : '#ede9e3'}`
+                        background: checked ? activeBg : 'var(--bg2)',
+                        border: `1px solid ${checked ? activeBorder : 'var(--line)'}`
                       }}>
-                      <Icon size={14} color={checked ? activeColor : '#9CA3AF'} />
-                      <span className="text-xs" style={{ color: checked ? activeColor : '#6B7280' }}>
+                      <Icon size={14} color={checked ? activeColor : 'var(--muted)'} />
+                      <span className="text-xs" style={{ color: checked ? activeColor : 'var(--muted2)' }}>
                         {checked ? item.trueLabel : item.falseLabel}
                       </span>
                     </button>
@@ -500,27 +500,27 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
 
             {/* Referans */}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: '#9CA3AF' }}>{L.reference}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: 'var(--muted)' }}>{L.reference}</p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.referenceName}</label>
                   <input value={form.reference_name} onChange={e => set('reference_name', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.referenceContact}</label>
                   <input value={form.reference_contact} onChange={e => set('reference_contact', e.target.value)}
                     placeholder="Telefon veya email"
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
             </div>
 
             {/* Linkler */}
             <div>
-              <p className="text-xs font-semibold tracking-wide mb-3" style={{ color: '#9CA3AF' }}>{L.links}</p>
+              <p className="text-xs font-semibold tracking-wide mb-3" style={{ color: 'var(--muted)' }}>{L.links}</p>
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">
@@ -532,7 +532,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <input value={form.documents_url} onChange={e => set('documents_url', e.target.value)}
                     placeholder="https://drive.google.com/..."
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
             </div>
@@ -546,14 +546,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     onChange={e => set('reason_for_leaving', e.target.value)}
                     rows={2}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
                   <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
                     rows={2}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
             </div>
@@ -561,16 +561,16 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
         </div>
 
         {/* Sabit Footer */}
-        <div className="flex gap-3 p-6 flex-shrink-0"
-          style={{ borderTop: '1px solid #ede9e3' }}>
+        <div className="flex justify-end gap-3 p-6 flex-shrink-0"
+          style={{ borderTop: '1px solid var(--line)' }}>
           <button onClick={onClose}
-            className="flex-1 py-2 rounded-xl text-sm font-medium"
-            style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
+            className="px-6 py-2 rounded-xl text-sm font-medium"
+            style={{ background: 'var(--bg2)', color: 'var(--tx)', border: '1px solid var(--line)' }}>
             {L.cancel}
           </button>
           <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
-            style={{ background: '#E8673A' }}>
+            className="px-6 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
+            style={{ background: 'var(--brand)', boxShadow: '0 6px 20px rgba(240,140,95,0.35)' }}>
             {saving ? L.saving : L.save}
           </button>
         </div>

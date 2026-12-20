@@ -193,7 +193,7 @@ export default function ApplicationsPage() {
             </p>
             <p className="text-xs" style={{ color: C.muted }}>{appLocation(r)}</p>
             {r.legal_status && (
-              <p className="text-xs" style={{ color: r.legal_status === 'none' ? C.red : r.legal_status === 'in_progress' ? '#B45309' : '#16A34A' }}>
+              <p className="text-xs" style={{ color: r.legal_status === 'none' ? C.red : r.legal_status === 'in_progress' ? '#daa984' : '#8bd1a5' }}>
                 {t(LEGAL[r.legal_status])}
               </p>
             )}
@@ -208,11 +208,11 @@ export default function ApplicationsPage() {
         const r = row.original
         return (
           <div className="min-w-[115px]">
-            {r.work_type && <Pill color="#0F766E">{t(WORK[r.work_type])}</Pill>}
+            {r.work_type && <Pill color="#87bbb7">{t(WORK[r.work_type])}</Pill>}
             {r.skills.length > 0 && <p className="text-xs mt-1" style={{ color: C.text }}>{r.skills.join(', ')}</p>}
-            {r.languages.length > 0 && <p className="text-xs" style={{ color: '#2563EB' }}>{r.languages.join(', ')}</p>}
+            {r.languages.length > 0 && <p className="text-xs" style={{ color: '#92b1f5' }}>{r.languages.join(', ')}</p>}
             {r.expected_salary ? (
-              <p className="text-xs font-semibold mt-0.5" style={{ color: '#16A34A' }}>
+              <p className="text-xs font-semibold mt-0.5" style={{ color: '#8bd1a5' }}>
                 {Number(r.expected_salary).toLocaleString('tr-TR')} {r.salary_currency}
               </p>
             ) : null}
@@ -232,9 +232,9 @@ export default function ApplicationsPage() {
               {r.employer_count && <span style={{ color: C.muted }}> · {r.employer_count} {tx(lang, 'işveren', 'employers')}</span>}
             </p>
             {r.work_countries?.length > 0 && <p className="text-xs" style={{ color: C.text }}>{r.work_countries.join(', ')}</p>}
-            {r.age_groups?.length > 0 && <p className="text-xs" style={{ color: '#7C3AED' }}>{r.age_groups.map(g => AGE_GROUPS[g] ? t(AGE_GROUPS[g]) : g).join(', ')}</p>}
+            {r.age_groups?.length > 0 && <p className="text-xs" style={{ color: '#be9df6' }}>{r.age_groups.map(g => AGE_GROUPS[g] ? t(AGE_GROUPS[g]) : g).join(', ')}</p>}
             {r.has_reference != null && (
-              <p className="text-xs" style={{ color: r.has_reference ? '#16A34A' : C.muted }}
+              <p className="text-xs" style={{ color: r.has_reference ? '#8bd1a5' : C.muted }}
                 title={[r.reference_name, r.reference_contact].filter(Boolean).join(' · ') || undefined}>
                 {r.has_reference ? tx(lang, 'Referansı var', 'Has reference') : tx(lang, 'Referans yok', 'No reference')}
                 {r.has_reference && r.reference_name ? `: ${r.reference_name}` : ''}
@@ -267,7 +267,7 @@ export default function ApplicationsPage() {
             )}
             {r.notes && (
               <p className="text-xs leading-snug whitespace-pre-wrap" style={{ color: C.text }}>
-                <span className="font-semibold" style={{ color: '#2563EB' }}>{tx(lang, 'Ekip: ', 'Team: ')}</span>{r.notes}
+                <span className="font-semibold" style={{ color: '#92b1f5' }}>{tx(lang, 'Ekip: ', 'Team: ')}</span>{r.notes}
               </p>
             )}
           </div>
@@ -285,7 +285,7 @@ export default function ApplicationsPage() {
         return (
           <select value={r.status} onClick={e => e.stopPropagation()} onChange={e => setStatus(r, e.target.value as AppStatus)}
             className="px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
-            style={{ background: `${s.color}1f`, color: s.color, border: 'none' }}>
+            style={{ background: `color-mix(in srgb, ${s.color} 12%, transparent)`, color: s.color, border: 'none' }}>
             {(Object.keys(STATUS) as AppStatus[]).map(k => <option key={k} value={k}>{k === 'converted' ? tx(lang, 'Adaylara eklendi', 'Added to applicants') : t(STATUS[k])}</option>)}
           </select>
         )
@@ -313,7 +313,7 @@ export default function ApplicationsPage() {
             )}
             <div className="flex gap-1">
             <button onClick={() => setEditing(r)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title={tx(lang, 'Düzenle', 'Edit')}>
-              <Pencil size={15} color="#6B7280" />
+              <Pencil size={15} color="var(--muted2)" />
             </button>
             {isAdmin && (
               <button onClick={() => remove(r)} className="p-1.5 rounded-lg hover:bg-red-50 transition-colors" title={tx(lang, 'Sil', 'Delete')}>
@@ -368,7 +368,7 @@ export default function ApplicationsPage() {
   const newCount = rows.filter(r => r.status === 'new').length
   const inputStyle = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
   const rowBg = (r: Application, hovered = false) =>
-    r.status === 'new' ? (hovered ? '#fff1ea' : '#fffaf7') : r.status === 'spam' ? '#fafafa' : hovered ? '#fffaf8' : undefined
+    r.status === 'new' ? (hovered ? 'rgba(255,241,234,0.13)' : 'rgba(255,250,247,0.13)') : r.status === 'spam' ? 'rgba(250,250,250,0.13)' : hovered ? 'rgba(255,250,248,0.13)' : undefined
 
   return (
     <div>
@@ -435,7 +435,7 @@ export default function ApplicationsPage() {
                           {header.isPlaceholder ? null : (
                             <div
                               className={`flex items-center gap-1 text-xs font-semibold tracking-wide select-none ${header.column.getCanSort() ? 'cursor-pointer' : ''}`}
-                              style={{ color: '#0F766E' }}
+                              style={{ color: '#87bbb7' }}
                               onClick={header.column.getToggleSortingHandler()}>
                               {flexRender(header.column.columnDef.header, header.getContext())}
                               {header.column.getCanSort() && (
@@ -456,7 +456,7 @@ export default function ApplicationsPage() {
                   ) : (
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
-                        style={{ borderBottom: '1px solid #f3f0eb', background: rowBg(row.original) }}
+                        style={{ borderBottom: '1px solid var(--line2)', background: rowBg(row.original) }}
                         onMouseEnter={e => e.currentTarget.style.background = rowBg(row.original, true) ?? ''}
                         onMouseLeave={e => e.currentTarget.style.background = rowBg(row.original) ?? ''}>
                         {row.getVisibleCells().map(cell => (

@@ -45,7 +45,7 @@ export function FilterCombo({ label, value, options, onChange, width = 'w-32' }:
     <div ref={box} className={`relative ${width}`}>
       <div className="flex items-center rounded-full text-xs h-7 pl-2.5 pr-1"
         style={value
-          ? { background: '#FFF1EB', border: `1px solid ${C.brand}`, color: C.brand }
+          ? { background: 'rgba(255,241,235,0.13)', border: `1px solid ${C.brand}`, color: C.brand }
           : { background: C.bg, border: `1px solid ${C.border}`, color: C.text }}>
         <input ref={input}
           value={open ? q : chosen?.label ?? ''}
@@ -71,7 +71,7 @@ export function FilterCombo({ label, value, options, onChange, width = 'w-32' }:
             <button key={o.value} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(o.value)}
               onMouseEnter={() => setHi(i)}
               className="w-full flex items-center justify-between gap-3 px-3 py-1.5 text-left text-xs"
-              style={{ background: i === hi ? '#FFF6F1' : undefined, color: o.value === value ? C.brand : C.text, fontWeight: o.value === value ? 600 : 400 }}>
+              style={{ background: i === hi ? 'rgba(255,246,241,0.13)' : undefined, color: o.value === value ? C.brand : C.text, fontWeight: o.value === value ? 600 : 400 }}>
               <span>{o.label}</span>
               {o.count != null && <span style={{ color: C.faint }}>{o.count}</span>}
             </button>
@@ -89,7 +89,7 @@ export function FilterChip({ on, label, count, color, onClick }: {
   return (
     <button type="button" onClick={onClick}
       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors"
-      style={on ? { background: color, color: '#fff', border: `1px solid ${color}` } : { background: `${color}14`, color, border: `1px solid ${color}33` }}>
+      style={on ? { background: color, color: '#fff', border: `1px solid ${color}` } : { background: `color-mix(in srgb, ${color} 8%, transparent)`, color, border: `1px solid color-mix(in srgb, ${color} 20%, transparent)` }}>
       {label}
       {count != null && <span className="text-[10px] font-bold opacity-80">{count}</span>}
     </button>

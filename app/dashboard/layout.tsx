@@ -23,6 +23,8 @@ import {
   Settings,
   ShieldCheck,
   X,
+  Sun,
+  Moon,
 } from 'lucide-react'
 import { LangProvider } from '@/lib/LangContext'
 import { LookupsProvider } from '@/lib/useLookups'
@@ -37,43 +39,43 @@ type MenuItem = { href: string; labelTr: string; labelEn: string; icon: typeof L
 const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
   {
     tr: 'Çalışma', en: 'Work', items: [
-      { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: '#fde7dc' },
-      { href: '/dashboard/calendar', labelTr: 'Takvim', labelEn: 'Calendar', icon: CalendarDays, tint: '#E8F0FE' },
-      { href: '/dashboard/leads', labelTr: 'Web · İşveren', labelEn: 'Web · Employer', icon: Globe, tint: '#fde7dc' },
-      { href: '/dashboard/applications', labelTr: 'Web · Aday', labelEn: 'Web · Applicant', icon: Inbox, tint: '#d7f5ee' },
+      { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: 'rgba(253,231,220,0.13)' },
+      { href: '/dashboard/calendar', labelTr: 'Takvim', labelEn: 'Calendar', icon: CalendarDays, tint: 'rgba(232,240,254,0.13)' },
+      { href: '/dashboard/leads', labelTr: 'Web · İşveren', labelEn: 'Web · Employer', icon: Globe, tint: 'rgba(253,231,220,0.13)' },
+      { href: '/dashboard/applications', labelTr: 'Web · Aday', labelEn: 'Web · Applicant', icon: Inbox, tint: 'rgba(215,245,238,0.13)' },
     ]
   },
   {
     tr: 'Kişiler', en: 'People', items: [
-      { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2, tint: '#f7ede4' },
-      { href: '/dashboard/candidates', labelTr: 'Adaylar', labelEn: 'Applicants', icon: Users, tint: '#d7f5ee' },
-      { href: '/dashboard/agents', labelTr: 'Aracılar', labelEn: 'Agents', icon: Handshake, tint: '#d9d3f1' },
+      { href: '/dashboard/employers', labelTr: 'İşverenler', labelEn: 'Employers', icon: Building2, tint: 'rgba(247,237,228,0.13)' },
+      { href: '/dashboard/candidates', labelTr: 'Adaylar', labelEn: 'Applicants', icon: Users, tint: 'rgba(215,245,238,0.13)' },
+      { href: '/dashboard/agents', labelTr: 'Aracılar', labelEn: 'Agents', icon: Handshake, tint: 'rgba(217,211,241,0.13)' },
     ]
   },
   {
     tr: 'Para', en: 'Money', items: [
-      { href: '/dashboard/collections', labelTr: 'Tahsilat', labelEn: 'Collections', icon: Wallet, tint: '#caf3dd' },
-      { href: '/dashboard/cash', labelTr: 'Kasa & Hesaplar', labelEn: 'Cash & Accounts', icon: Landmark, tint: '#fdf1c7' },
-      { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown, tint: '#ffccd3' },
+      { href: '/dashboard/collections', labelTr: 'Tahsilat', labelEn: 'Collections', icon: Wallet, tint: 'rgba(202,243,221,0.13)' },
+      { href: '/dashboard/cash', labelTr: 'Kasa & Hesaplar', labelEn: 'Cash & Accounts', icon: Landmark, tint: 'rgba(253,241,199,0.13)' },
+      { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown, tint: 'rgba(255,204,211,0.13)' },
     ]
   },
   {
     tr: 'İçerik', en: 'Content', items: [
-      { href: '/dashboard/reports', labelTr: 'İş İlanları', labelEn: 'Job Offers', icon: Megaphone, tint: '#fff3c4' },
+      { href: '/dashboard/reports', labelTr: 'İş İlanları', labelEn: 'Job Offers', icon: Megaphone, tint: 'rgba(255,243,196,0.13)' },
     ]
   },
   {
     tr: 'Ayarlar', en: 'Settings', items: [
-      { href: '/dashboard/users', labelTr: 'Kullanıcılar & Roller', labelEn: 'Users & Roles', icon: ShieldCheck, tint: '#eceaf0' },
-      { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings, tint: '#eceaf0' },
+      { href: '/dashboard/users', labelTr: 'Kullanıcılar & Roller', labelEn: 'Users & Roles', icon: ShieldCheck, tint: 'rgba(236,234,240,0.13)' },
+      { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings, tint: 'rgba(236,234,240,0.13)' },
     ]
   },
 ]
 
 const ROLE_LABEL: Record<string, { tr: string; en: string; color: string }> = {
-  admin: { tr: 'Admin', en: 'Admin', color: '#E8673A' },
+  admin: { tr: 'Admin', en: 'Admin', color: 'var(--brand)' },
   staff: { tr: 'Personel', en: 'Staff', color: '#0EA5E9' },
-  agent: { tr: 'Aracı', en: 'Agent', color: '#8B5CF6' },
+  agent: { tr: 'Aracı', en: 'Agent', color: '#c5aefb' },
 }
 
 const HEADER_HEIGHT = 'h-16'
@@ -94,6 +96,12 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [userMenu, setUserMenu] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
+  const [dark, setDark] = useState(true)
+  useEffect(() => { setDark(localStorage.getItem('bondlio-theme') !== 'light') }, [])
+  useEffect(() => {
+    document.documentElement.classList.toggle('light', !dark)
+    localStorage.setItem('bondlio-theme', dark ? 'dark' : 'light')
+  }, [dark])
   const { lang, toggleLang, userRole, userName, isAdmin, canSeeMoney } = useLang()
 
 
@@ -134,7 +142,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   const initials = (userName || 'B').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden" style={{ background: '#F7F6FB' }}>
+    <div className="flex h-screen w-screen overflow-hidden" style={{ background: 'transparent' }}>
 
       {/* Mobile overlay */}
       {isMobile && sidebarOpen && (
@@ -146,24 +154,23 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <aside
-        className="flex flex-col flex-shrink-0 shadow-sm transition-all duration-300 h-full"
+        className={`flex flex-col flex-shrink-0 transition-all duration-300 glass ${isMobile ? "h-full" : "m-3 mr-0 rounded-3xl"}`}
         style={{
           width: sidebarOpen ? '240px' : isMobile ? '0px' : '64px',
           minWidth: sidebarOpen ? '240px' : isMobile ? '0px' : '64px',
-          background: '#fff',
-          borderRight: '1px solid #ede9e3',
+          height: isMobile ? '100%' : 'calc(100% - 1.5rem)',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
           position: isMobile ? 'fixed' : 'relative',
           zIndex: isMobile ? 30 : 'auto',
           overflow: 'hidden',
         }}
       >
         {/* Logo */}
-        <div className={`${HEADER_HEIGHT} flex items-center gap-3 px-4 flex-shrink-0`}
-          style={{ borderBottom: '1px solid #ede9e3' }}>
+        <div className={`${HEADER_HEIGHT} flex items-center gap-3 flex-shrink-0 ${sidebarOpen ? "px-4" : "justify-center"}`}>
           {sidebarOpen ? (
-            <img src="/bondlio-logo.png" alt="Bondlio" className="h-10 w-auto" />
+            <img src={dark ? "/bondlio-logo-light.png" : "/bondlio-logo.png"} alt="Bondlio" className="h-10 w-auto" />
           ) : (
-            !isMobile && <img src="/bondlio-icon.png" alt="Bondlio" className="h-9 w-auto" />
+            !isMobile && <img src={dark ? "/bondlio-icon-light.png" : "/bondlio-icon.png"} alt="Bondlio" className="h-8 w-8 object-contain max-w-none" />
           )}
         </div>
 
@@ -175,6 +182,24 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
           </Suspense>
         </nav>
 
+        {/* Açık / koyu tema */}
+        <div className="flex-shrink-0 px-3 py-3" style={{ borderTop: '1px solid var(--line2)' }}>
+          <button onClick={() => setDark(d => !d)}
+            title={dark ? (lang === 'tr' ? 'Açık tema' : 'Light theme') : (lang === 'tr' ? 'Koyu tema' : 'Dark theme')}
+            className={`flex items-center gap-2.5 w-full rounded-xl py-1.5 ${sidebarOpen ? 'px-2' : 'justify-center'}`}
+            style={{ color: 'var(--muted2)' }}>
+            {sidebarOpen ? (
+              <>
+                <Sun size={16} style={{ opacity: dark ? 0.5 : 1 }} />
+                <span className="relative w-9 h-5 rounded-full transition-colors" style={{ background: dark ? 'var(--brand)' : 'var(--line)' }}>
+                  <span className="absolute top-0.5 w-4 h-4 rounded-full bg-[#fff] transition-all" style={{ left: dark ? 18 : 2 }} />
+                </span>
+                <Moon size={16} style={{ opacity: dark ? 1 : 0.5 }} />
+                </>
+            ) : (dark ? <Moon size={16} /> : <Sun size={16} />)}
+          </button>
+        </div>
+
       </aside>
 
       {/* Main */}
@@ -182,13 +207,12 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Header */}
         <header
-          className={`${HEADER_HEIGHT} bg-white px-4 flex items-center gap-3 flex-shrink-0`}
-          style={{ borderBottom: '1px solid #ede9e3' }}
+          className={`${HEADER_HEIGHT} glass mx-3 mt-3 rounded-2xl px-4 flex items-center gap-3 flex-shrink-0`}
         >
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="p-1.5 rounded-lg transition-colors flex-shrink-0"
-            style={{ color: '#4A4A4A' }}
+            style={{ color: 'var(--tx)' }}
           >
             {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -196,13 +220,13 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
           <div className="flex-1" />
 
           <div className="flex items-center gap-1 p-1 rounded-lg flex-shrink-0"
-            style={{ background: '#F7F6FB', border: '1px solid #ede9e3' }}>
+            style={{ background: 'var(--bg2)', border: '1px solid var(--line)' }}>
             <button
               onClick={() => lang !== 'tr' && toggleLang()}
               className="px-2.5 py-1 rounded-md text-xs font-semibold transition-all"
               style={{
-                background: lang === 'tr' ? '#E8673A' : 'transparent',
-                color: lang === 'tr' ? '#fff' : '#9CA3AF',
+                background: lang === 'tr' ? 'var(--brand)' : 'transparent',
+                color: lang === 'tr' ? '#fff' : 'var(--muted)',
               }}>
               TR
             </button>
@@ -210,43 +234,43 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
               onClick={() => lang !== 'en' && toggleLang()}
               className="px-2.5 py-1 rounded-md text-xs font-semibold transition-all"
               style={{
-                background: lang === 'en' ? '#E8673A' : 'transparent',
-                color: lang === 'en' ? '#fff' : '#9CA3AF',
+                background: lang === 'en' ? 'var(--brand)' : 'transparent',
+                color: lang === 'en' ? '#fff' : 'var(--muted)',
               }}>
               EN
             </button>
           </div>
 
           {/* Giriş yapan kullanıcı → menü: Profil / Çıkış */}
-          <div className="relative pl-3 ml-1 flex-shrink-0" style={{ borderLeft: '1px solid #ede9e3' }}>
-            <button onClick={() => setUserMenu(v => !v)} className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-[#F7F6FB]">
+          <div className="relative pl-3 ml-1 flex-shrink-0" style={{ borderLeft: '1px solid var(--line)' }}>
+            <button onClick={() => setUserMenu(v => !v)} className="flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition-colors hover:bg-[var(--bg2)]">
               <div className="hidden sm:block text-right leading-tight">
-                <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{userName || '—'}</p>
+                <p className="text-sm font-semibold" style={{ color: 'var(--tx)' }}>{userName || '—'}</p>
                 {role && (
                   <p className="text-[11px] font-semibold" style={{ color: role.color }}>{lang === 'tr' ? role.tr : role.en}</p>
                 )}
               </div>
               <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white"
-                style={{ background: role?.color ?? '#9CA3AF' }}>
+                style={{ background: role?.color ?? 'var(--muted)' }}>
                 {initials}
               </div>
-              <ChevronDown size={14} color="#9CA3AF" />
+              <ChevronDown size={14} color="var(--muted)" />
             </button>
             {userMenu && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setUserMenu(false)} />
                 <div className="absolute right-0 top-full mt-2 z-50 w-48 bg-white rounded-xl shadow-lg py-1.5"
-                  style={{ border: '1px solid #ede9e3' }}>
-                  <div className="sm:hidden px-3 py-2 mb-1" style={{ borderBottom: '1px solid #ede9e3' }}>
-                    <p className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>{userName || '—'}</p>
+                  style={{ border: '1px solid var(--line)' }}>
+                  <div className="sm:hidden px-3 py-2 mb-1" style={{ borderBottom: '1px solid var(--line)' }}>
+                    <p className="text-sm font-semibold" style={{ color: 'var(--tx)' }}>{userName || '—'}</p>
                     {role && <p className="text-[11px] font-semibold" style={{ color: role.color }}>{lang === 'tr' ? role.tr : role.en}</p>}
                   </div>
                   <Link href="/dashboard/profile" onClick={() => setUserMenu(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-[#fdf1ec]" style={{ color: '#4A4A4A' }}>
+                    className="flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-[rgba(253,241,236,0.13)]" style={{ color: 'var(--tx)' }}>
                     <UserRound size={16} /> {lang === 'tr' ? 'Profilim' : 'My profile'}
                   </Link>
                   <button onClick={handleLogout}
-                    className="flex items-center gap-2.5 w-full px-3 py-2 text-sm hover:bg-[#fdf1ec]" style={{ color: '#E8673A' }}>
+                    className="flex items-center gap-2.5 w-full px-3 py-2 text-sm hover:bg-[rgba(253,241,236,0.13)]" style={{ color: 'var(--brand)' }}>
                     <LogOut size={16} /> {lang === 'tr' ? 'Çıkış Yap' : 'Log out'}
                   </button>
                 </div>
@@ -289,13 +313,10 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
   const isActiveHref = (href: string) => href === '/dashboard' ? pathname === href : pathname.startsWith(href)
   return (
     <>
-      {groups.map(group => (
-        <div key={group.tr} className="mb-3">
-          {sidebarOpen && (
-            <p className="px-6 mb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>
-              {lang === 'tr' ? group.tr : group.en}
-            </p>
-          )}
+      {groups.map((group, gi) => (
+        <div key={group.tr} className="mb-2">
+          {gi > 0 && <div className="mx-4 mb-2" style={{ borderTop: '1px solid var(--line)' }} />}
+
           {group.items.map(item => {
             const isActive = isActiveHref(item.href)
             const Icon = item.icon
@@ -306,12 +327,12 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
                 onClick={onNavigate}
                 title={sidebarOpen ? undefined : (lang === 'tr' ? item.labelTr : item.labelEn)}
                 className="flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all"
-                style={isActive ? { background: '#E8673A', color: '#fff' } : { color: '#4A4A4A' }}
-                onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = item.tint }}
+                style={isActive ? { background: 'rgba(240,150,110,0.22)', color: 'var(--nav-on)', border: '1px solid rgba(240,150,110,0.35)' } : { color: 'var(--muted2)', border: '1px solid transparent' }}
+                onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = 'var(--bg2)' }}
                 onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = 'transparent' }}
               >
                 <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                  style={{ background: isActive ? 'rgba(255,255,255,0.18)' : item.tint }}>
+                  style={{ background: isActive ? 'rgba(240,150,110,0.22)' : 'var(--bg2)', border: '1px solid var(--line2)' }}>
                   <Icon size={16} />
                 </span>
                 {sidebarOpen && (

@@ -44,9 +44,9 @@ type MatchLite = { id: number; employer_id: number; is_active: boolean | null; s
 type Row = Employer & { requests: ReqLite[]; matches: MatchLite[] }
 
 function employerRowBackground(employer: Employer, hovered = false) {
-  if (employer.blacklist) return hovered ? '#ffe9e9' : '#fff5f5'
-  if (employer.yellow_card) return hovered ? '#fff1c2' : TINT.yellowCard
-  return hovered ? '#fffaf8' : undefined
+  if (employer.blacklist) return hovered ? 'rgba(255,233,233,0.13)' : 'rgba(255,245,245,0.13)'
+  if (employer.yellow_card) return hovered ? 'rgba(255,241,194,0.13)' : TINT.yellowCard
+  return hovered ? 'rgba(255,250,248,0.13)' : undefined
 }
 
 export default function EmployersPage() {
@@ -191,7 +191,7 @@ export default function EmployersPage() {
           <div className="flex items-center gap-3">
             <div>
               <p className="text-sm flex items-center gap-1 whitespace-nowrap" style={{ color: C.text }}>
-                <Baby size={13} color={r.num_kids ? '#C2410C' : C.faint} /> {r.num_kids ?? 0} {tx(lang, 'çocuk', 'kids')}
+                <Baby size={13} color={r.num_kids ? '#e1a086' : C.faint} /> {r.num_kids ?? 0} {tx(lang, 'çocuk', 'kids')}
               </p>
               {r.num_kids > 0 && r.kids_ages && <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Yaş', 'Age')}: {formatChildAges(r.kids_ages, lang)}</p>}
             </div>
@@ -219,7 +219,7 @@ export default function EmployersPage() {
             <StageProgress stages={lookups.requestStages} current={latest.stage} lost={REQ_LOST} lang={lang} compact />
             {open.length > 1 && (
               <Tip label={tx(lang, `${open.length} açık talep`, `${open.length} open requests`)}>
-                <span className="text-[11px] font-bold px-1.5 rounded-full" style={{ background: TINT.requests, color: '#0E7490' }}>
+                <span className="text-[11px] font-bold px-1.5 rounded-full" style={{ background: TINT.requests, color: '#87bac8' }}>
                   <ClipboardList size={10} className="inline -mt-0.5" /> {open.length}
                 </span>
               </Tip>
@@ -259,7 +259,7 @@ export default function EmployersPage() {
           <NotesTip notes={row.original.notes} />
           <button onClick={() => { setEditingEmployer(row.original); setShowModal(true) }}
             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" title={tx(lang, 'Düzenle', 'Edit')}>
-            <Pencil size={15} color="#6B7280" />
+            <Pencil size={15} color="var(--muted2)" />
           </button>
           {isAdmin && (
             <button onClick={() => handleDelete(row.original.id)}
@@ -317,9 +317,9 @@ export default function EmployersPage() {
   return (
     <div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid #ede9e3' }}>
-        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: '#4A4A4A' }}>
-          {L.title} <span className="text-sm font-semibold" style={{ color: '#9CA3AF' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${rows.length}` : rows.length})</span>
+      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid var(--line)' }}>
+        <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: 'var(--tx)' }}>
+          {L.title} <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${rows.length}` : rows.length})</span>
         </h2>
         <span className="order-1 ml-auto hidden sm:flex items-center pl-4 pr-2" aria-hidden="true"><span className="w-px h-7" style={{ background: C.border }} /></span>
         <button
@@ -359,16 +359,16 @@ export default function EmployersPage() {
         {/* Durum düğmeleri */}
         <div className="order-3 basis-full flex flex-wrap items-center gap-1.5">
           {([
-            ['open', tx(lang, 'Açık talep', 'Open order'), '#0E7490'],
-            ['noCandidate', tx(lang, 'Aday sunulmadı', 'No candidates yet'), '#DC2626'],
-            ['inProgress', tx(lang, 'Süreç Devam', 'In progress'), '#7C3AED'],
-            ['placed', tx(lang, 'Yerleşti (aktif)', 'Placed (active)'), '#16A34A'],
-            ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#DB2777'],
-            ['pastPlaced', tx(lang, 'Eski yerleşme', 'Past placement'), '#64748B'],
-            ['noRequest', tx(lang, 'Talebi yok', 'No order'), '#9CA3AF'],
-            ['lost', tx(lang, 'Kaybedildi', 'Lost'), '#B45309'],
-            ['yellow', tx(lang, 'Sarı kart', 'Yellow card'), '#A16207'],
-            ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#EF4444'],
+            ['open', tx(lang, 'Açık talep', 'Open order'), '#87bac8'],
+            ['noCandidate', tx(lang, 'Aday sunulmadı', 'No candidates yet'), '#ee9393'],
+            ['inProgress', tx(lang, 'Süreç Devam', 'In progress'), '#be9df6'],
+            ['placed', tx(lang, 'Yerleşti (aktif)', 'Placed (active)'), '#8bd1a5'],
+            ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#ed93bb'],
+            ['pastPlaced', tx(lang, 'Eski yerleşme', 'Past placement'), 'var(--muted2)'],
+            ['noRequest', tx(lang, 'Talebi yok', 'No order'), 'var(--muted)'],
+            ['lost', tx(lang, 'Kaybedildi', 'Lost'), '#daa984'],
+            ['yellow', tx(lang, 'Sarı kart', 'Yellow card'), '#d0b183'],
+            ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#f7a2a2'],
           ] as [Exclude<Status, ''>, string, string][]).map(([k, label, color]) => (
             <FilterChip key={k} on={status === k} label={label} color={color} count={statusCount(k)}
               onClick={() => setStatus(status === k ? '' : k)} />
@@ -414,7 +414,7 @@ export default function EmployersPage() {
                       <tr key={row.id}
                         className="cursor-pointer"
                         onClick={() => router.push(`/dashboard/employers/${row.original.id}`)}
-                        style={{ borderBottom: '1px solid #f3f0eb', background: employerRowBackground(row.original) }}
+                        style={{ borderBottom: '1px solid var(--line2)', background: employerRowBackground(row.original) }}
                         onMouseEnter={e => e.currentTarget.style.background = employerRowBackground(row.original, true) ?? ''}
                         onMouseLeave={e => e.currentTarget.style.background = employerRowBackground(row.original) ?? ''}>
                         {row.getVisibleCells().map(cell => (

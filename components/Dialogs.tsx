@@ -57,17 +57,17 @@ export function DialogHost({ lang }: { lang: string }) {
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.35)' }} onMouseDown={() => close(false)}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5" onMouseDown={e => e.stopPropagation()}>
         <div className="flex gap-3">
-          {isConfirm ? <AlertTriangle size={20} color="#F59E0B" className="flex-shrink-0 mt-0.5" /> : <Info size={20} color="#3B82F6" className="flex-shrink-0 mt-0.5" />}
-          <p className="text-sm whitespace-pre-wrap" style={{ color: '#4A4A4A' }}>{cur.message}</p>
+          {isConfirm ? <AlertTriangle size={20} color="#F59E0B" className="flex-shrink-0 mt-0.5" /> : <Info size={20} color="#9dc1fb" className="flex-shrink-0 mt-0.5" />}
+          <p className="text-sm whitespace-pre-wrap" style={{ color: 'var(--tx)' }}>{cur.message}</p>
         </div>
         <div className="flex justify-end gap-2 mt-5">
           {isConfirm && (
             <button onClick={() => close(false)} className="px-4 py-1.5 rounded-xl text-sm font-medium"
-              style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
+              style={{ background: 'var(--bg2)', color: 'var(--tx)', border: '1px solid var(--line)' }}>
               {lang === 'en' ? 'Cancel' : 'Vazgeç'}
             </button>
           )}
-          <button autoFocus onClick={() => close(true)} className="px-4 py-1.5 rounded-xl text-sm font-semibold text-white" style={{ background: '#E8673A' }}>
+          <button autoFocus onClick={() => close(true)} className="px-4 py-1.5 rounded-xl text-sm font-semibold text-white" style={{ background: 'var(--brand)' }}>
             {isConfirm ? (lang === 'en' ? 'Yes' : 'Evet') : 'OK'}
           </button>
         </div>

@@ -31,9 +31,9 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4"
-      style={{ background: '#F7F6FB' }}>
+      style={{ background: 'var(--bg2)' }}>
       <div className="bg-white rounded-2xl shadow-sm w-full max-w-md p-8"
-        style={{ border: '1px solid #ede9e3' }}>
+        style={{ border: '1px solid var(--line)' }}>
 
         {/* Logo */}
         <div className="text-center mb-8">
@@ -46,30 +46,30 @@ export default function LoginPage() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold mb-1.5"
-              style={{ color: '#4A4A4A' }}>E-posta</label>
+              style={{ color: 'var(--tx)' }}>E-posta</label>
             <input
               type="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
-              style={{ border: '1.5px solid #ede9e3', color: '#4A4A4A', background: '#F7F6FB' }}
-              onFocus={e => e.target.style.borderColor = '#E8673A'}
-              onBlur={e => e.target.style.borderColor = '#ede9e3'}
+              style={{ border: '1.5px solid var(--line)', color: 'var(--tx)', background: 'var(--bg2)' }}
+              onFocus={e => e.target.style.borderColor = 'var(--brand)'}
+              onBlur={e => e.target.style.borderColor = 'var(--line)'}
               placeholder="ornek@bondlio.com"
               required
             />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1.5"
-              style={{ color: '#4A4A4A' }}>Şifre</label>
+              style={{ color: 'var(--tx)' }}>Şifre</label>
             <input
               type="password"
               value={password}
               onChange={e => setPassword(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl text-sm outline-none"
-              style={{ border: '1.5px solid #ede9e3', color: '#4A4A4A', background: '#F7F6FB' }}
-              onFocus={e => e.target.style.borderColor = '#E8673A'}
-              onBlur={e => e.target.style.borderColor = '#ede9e3'}
+              style={{ border: '1.5px solid var(--line)', color: 'var(--tx)', background: 'var(--bg2)' }}
+              onFocus={e => e.target.style.borderColor = 'var(--brand)'}
+              onBlur={e => e.target.style.borderColor = 'var(--line)'}
               placeholder="••••••••"
               required
             />
@@ -77,7 +77,7 @@ export default function LoginPage() {
 
           {error && (
             <div className="px-4 py-3 rounded-xl text-sm"
-              style={{ background: '#FEF2F2', color: '#EF4444', border: '1px solid #FECACA' }}>
+              style={{ background: 'rgba(254,242,242,0.13)', color: '#f7a2a2', border: '1px solid rgba(254,202,202,0.13)' }}>
               {error}
             </div>
           )}
@@ -86,7 +86,7 @@ export default function LoginPage() {
             type="submit"
             disabled={loading}
             className="w-full py-2.5 rounded-xl text-sm font-bold text-white hover:opacity-90 transition-opacity disabled:opacity-50"
-            style={{ background: '#E8673A' }}>
+            style={{ background: 'var(--brand)' }}>
             {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
           </button>
         </form>

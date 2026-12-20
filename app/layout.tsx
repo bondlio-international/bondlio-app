@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Nunito } from 'next/font/google'
 import './globals.css'
+import './theme-light.css'
 
 const nunito = Nunito({
   subsets: ['latin'],
@@ -8,8 +9,8 @@ const nunito = Nunito({
 })
 
 export const metadata: Metadata = {
-  title: 'Bondlio',
-  description: 'Bondlio Operasyon',
+  title: 'Bondlio Management',
+  description: 'Bondlio Management',
   icons: {
     icon: '/favicon.ico',
   },
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="tr" className={nunito.className}>
-      <body className="min-h-screen" style={{ background: '#F7F6FB' }}>
+      <body className="min-h-screen" style={{ background: 'transparent' }}>
         {children}
       </body>
     </html>

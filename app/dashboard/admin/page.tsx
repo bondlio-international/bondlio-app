@@ -149,8 +149,8 @@ export default function AdminPage() {
 
     return (
         <div>
-            <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex items-center gap-3" style={{ border: '1px solid #ede9e3' }}>
-                <h2 className="text-lg font-bold" style={{ color: '#4A4A4A' }}>{L.title}</h2>
+            <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex items-center gap-3" style={{ border: '1px solid var(--line)' }}>
+                <h2 className="text-lg font-bold" style={{ color: 'var(--tx)' }}>{L.title}</h2>
                 <span className="text-sm text-gray-400">{L.subtitle}</span>
             </div>
 
@@ -158,7 +158,7 @@ export default function AdminPage() {
             {/* Telefonda: liste seçimi açılır menü */}
             <select value={activeTab} onChange={e => { setActiveTab(e.target.value); setShowNew(false); setEditingId(null) }}
                 className="md:hidden w-full px-3 py-2.5 rounded-xl text-sm font-semibold outline-none bg-white"
-                style={{ border: '1px solid #ede9e3', color: '#E8673A' }}>
+                style={{ border: '1px solid var(--line)', color: 'var(--brand)' }}>
                 {GROUPS.map(g => (
                     <optgroup key={g.tr} label={lang === 'en' ? g.en : g.tr}>
                         {g.keys.map(k => {
@@ -170,10 +170,10 @@ export default function AdminPage() {
                 ))}
             </select>
             {/* Sol: tablo listesi (SMT gibi) */}
-            <nav className="hidden md:block bg-white rounded-2xl p-2 w-56 flex-shrink-0 sticky top-0" style={{ border: '1px solid #ede9e3' }}>
+            <nav className="hidden md:block bg-white rounded-2xl p-2 w-56 flex-shrink-0 sticky top-0" style={{ border: '1px solid var(--line)' }}>
                 {GROUPS.map(g => (
                     <div key={g.tr} className="mb-2 last:mb-0">
-                        <p className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: '#B0ABB8' }}>{lang === 'en' ? g.en : g.tr}</p>
+                        <p className="px-3 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--muted)' }}>{lang === 'en' ? g.en : g.tr}</p>
                         {g.keys.map(k => {
                             const t = TABLES.find(x => x.key === k)
                             const label = k === 'rates' ? (lang === 'en' ? 'Exchange Rates' : 'Kurlar') : k === 'gcal' ? 'Google Calendar' : (lang === 'en' ? t!.labelEn : t!.label)
@@ -181,9 +181,9 @@ export default function AdminPage() {
                             return (
                                 <button key={k} onClick={() => { setActiveTab(k); setShowNew(false); setEditingId(null) }}
                                     className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-sm transition-colors"
-                                    style={on ? { background: '#fdf1ec', color: '#E8673A', fontWeight: 600 } : { color: '#4B5563' }}>
+                                    style={on ? { background: 'rgba(253,241,236,0.13)', color: 'var(--brand)', fontWeight: 600 } : { color: 'var(--muted2)' }}>
                                     <span className="truncate">{label}</span>
-                                    {k !== 'rates' && k !== 'gcal' && <span className="text-xs" style={{ color: '#9CA3AF' }}>{counts[t!.type] ?? ''}</span>}
+                                    {k !== 'rates' && k !== 'gcal' && <span className="text-xs" style={{ color: 'var(--muted)' }}>{counts[t!.type] ?? ''}</span>}
                                 </button>
                             )
                         })}
@@ -193,20 +193,20 @@ export default function AdminPage() {
 
             <div className="flex-1 min-w-0">
             {activeTab === 'gcal' ? <GoogleCalendarAdmin lang={lang} /> : activeTab === 'rates' ? <ExchangeRates lang={lang} /> : (
-            <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid #ede9e3' }}>
+            <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid var(--line)' }}>
                 <div className="overflow-x-auto">
 
                     {/* Başlık */}
                     <div className="flex items-center justify-between px-4 py-3"
-                        style={{ borderBottom: '1px solid #ede9e3', background: '#F7F6FB' }}>
-                        <span className="text-sm font-semibold" style={{ color: '#4A4A4A' }}>
+                        style={{ borderBottom: '1px solid var(--line)', background: 'var(--bg2)' }}>
+                        <span className="text-sm font-semibold" style={{ color: 'var(--tx)' }}>
                             {lang === 'en' ? activeConfig.labelEn : activeConfig.label}
                             <span className="ml-2 text-xs font-normal text-gray-400">({rows.length} {L.records})</span>
                         </span>
                         <button
                             onClick={() => { setShowNew(true); setNewForm({}) }}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white"
-                            style={{ background: '#E8673A' }}>
+                            style={{ background: 'var(--brand)' }}>
                             <Plus size={13} /> {L.newRecord}
                         </button>
                     </div>
@@ -214,13 +214,13 @@ export default function AdminPage() {
                     {/* Yeni satır formu */}
                     {showNew && (
                         <div className="flex items-center gap-2 px-4 py-3"
-                            style={{ borderBottom: '1px solid #ede9e3', background: '#fffaf8' }}>
+                            style={{ borderBottom: '1px solid var(--line)', background: 'rgba(255,250,248,0.13)' }}>
                             <input
                                 value={newForm.name ?? ''}
                                 onChange={e => setNewForm(f => ({ ...f, name: e.target.value }))}
                                 placeholder={L.namePlaceholder}
                                 className="flex-1 px-3 py-1.5 rounded-lg text-sm outline-none"
-                                style={{ border: '1px solid #E8673A', color: '#4A4A4A', minWidth: 0 }}
+                                style={{ border: '1px solid var(--brand)', color: 'var(--tx)', minWidth: 0 }}
                                 onKeyDown={e => e.key === 'Enter' && handleAdd()}
                                 autoFocus
                             />
@@ -230,7 +230,7 @@ export default function AdminPage() {
                                     onChange={e => setNewForm(f => ({ ...f, name_en: e.target.value }))}
                                     placeholder="English name"
                                     className="flex-1 px-3 py-1.5 rounded-lg text-sm outline-none"
-                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                                 />
                             )}
                             {activeConfig.parentType && (
@@ -238,7 +238,7 @@ export default function AdminPage() {
                                     value={newForm.parent_id ?? ''}
                                     onChange={e => setNewForm(f => ({ ...f, parent_id: e.target.value ? Number(e.target.value) : null }))}
                                     className="w-40 px-3 py-1.5 rounded-lg text-sm outline-none"
-                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                                     <option value="">{lang === 'en' ? 'All countries' : 'Tüm ülkeler'}</option>
                                     {parents.map(pr => <option key={pr.id} value={pr.id}>{lang === 'en' ? (pr.name_en || pr.name) : pr.name}</option>)}
                                 </select>
@@ -249,7 +249,7 @@ export default function AdminPage() {
                                     onChange={e => setNewForm(f => ({ ...f, code: e.target.value }))}
                                     placeholder={L.codePlaceholder}
                                     className="w-20 px-3 py-1.5 rounded-lg text-sm outline-none"
-                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                                 />
                             )}
                             {activeConfig.hasSymbol && (
@@ -258,7 +258,7 @@ export default function AdminPage() {
                                     onChange={e => setNewForm(f => ({ ...f, symbol: e.target.value }))}
                                     placeholder={L.symbolPlaceholder}
                                     className="w-16 px-3 py-1.5 rounded-lg text-sm outline-none"
-                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                                 />
                             )}
                             <input
@@ -267,14 +267,14 @@ export default function AdminPage() {
                                 onChange={e => setNewForm(f => ({ ...f, sort_order: Number(e.target.value) }))}
                                 placeholder={L.order}
                                 className="w-28 px-3 py-1.5 rounded-lg text-sm outline-none"
-                                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                             />
                             {activeConfig.hasColor && (
                                 <div className="flex items-center gap-1.5">
-                                    <Palette size={14} color="#9CA3AF" />
+                                    <Palette size={14} color="var(--muted)" />
                                     <input
                                         type="color"
-                                        value={newForm.color ?? '#6B7280'}
+                                        value={newForm.color ?? 'var(--muted2)'}
                                         onChange={e => setNewForm(f => ({ ...f, color: e.target.value }))}
                                         className="w-8 h-8 rounded cursor-pointer border-0 p-0"
                                     />
@@ -286,7 +286,7 @@ export default function AdminPage() {
                             </button>
                             <button onClick={() => setShowNew(false)}
                                 className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                                <X size={16} color="#9CA3AF" />
+                                <X size={16} color="var(--muted)" />
                             </button>
                         </div>
                     )}
@@ -297,7 +297,7 @@ export default function AdminPage() {
                     ) : (
                         <table className="w-full">
                             <thead>
-                                <tr style={{ borderBottom: '1px solid #f5a2a2', background: '#fff2f2', color: '#13459b' }}>
+                                <tr style={{ borderBottom: '1px solid #f5a2a2', background: 'rgba(255,242,242,0.13)', color: '#89a2cd' }}>
                                     <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide">ID</th>
                                     <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.name} </th>
                                     {activeConfig.hasCode && <th className="text-left px-4 py-2 text-xs font-semibold tracking-wide"> {L.code} </th>}
@@ -317,11 +317,11 @@ export default function AdminPage() {
                                     </tr>
                                 ) : rows.map(row => (
                                     <tr key={row.id}
-                                        style={{ borderBottom: '1px solid #f3f0eb' }}
-                                        onMouseEnter={e => e.currentTarget.style.background = '#fffaf8'}
+                                        style={{ borderBottom: '1px solid var(--line2)' }}
+                                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,250,248,0.13)'}
                                         onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                                         <td className="px-4 py-2.5">
-                                            <span className="text-xs font-mono" style={{ color: '#9CA3AF' }}>#{row.id}</span>
+                                            <span className="text-xs font-mono" style={{ color: 'var(--muted)' }}>#{row.id}</span>
                                         </td>
                                         <td className="px-4 py-2.5">
                                             {editingId === row.id ? (
@@ -329,11 +329,11 @@ export default function AdminPage() {
                                                     value={editForm.name ?? ''}
                                                     onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
                                                     className="px-2 py-1 rounded text-sm outline-none w-full"
-                                                    style={{ border: '1px solid #E8673A', color: '#4A4A4A' }}
+                                                    style={{ border: '1px solid var(--brand)', color: 'var(--tx)' }}
                                                     autoFocus
                                                 />
                                             ) : (
-                                                <span className="text-sm" style={{ color: '#4A4A4A' }}>{row.name}</span>
+                                                <span className="text-sm" style={{ color: 'var(--tx)' }}>{row.name}</span>
                                             )}
                                         </td>
 
@@ -345,10 +345,10 @@ export default function AdminPage() {
                                                         onChange={e => setEditForm(f => ({ ...f, name_en: e.target.value }))}
                                                         placeholder="English name"
                                                         className="px-2 py-1 rounded text-sm outline-none w-32"
-                                                        style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                                        style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                                                     />
                                                 ) : (
-                                                    <span className="text-xs" style={{ color: '#9CA3AF' }}>{row.name_en ?? '—'}</span>
+                                                    <span className="text-xs" style={{ color: 'var(--muted)' }}>{row.name_en ?? '—'}</span>
                                                 )}
                                             </td>
                                         )}
@@ -359,12 +359,12 @@ export default function AdminPage() {
                                     value={editForm.parent_id ?? ''}
                                     onChange={e => setEditForm(f => ({ ...f, parent_id: e.target.value ? Number(e.target.value) : null }))}
                                     className="px-2 py-1 rounded-lg text-sm outline-none"
-                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                                     <option value="">{lang === 'en' ? 'All countries' : 'Tüm ülkeler'}</option>
                                     {parents.map(pr => <option key={pr.id} value={pr.id}>{lang === 'en' ? (pr.name_en || pr.name) : pr.name}</option>)}
                                 </select>
                                                 ) : (
-                                                    <span className="text-xs" style={{ color: '#6B7280' }}>
+                                                    <span className="text-xs" style={{ color: 'var(--muted2)' }}>
                                                         {(() => { const pr = parents.find(x => x.id === row.parent_id); return pr ? (lang === 'en' ? (pr.name_en || pr.name) : pr.name) : (lang === 'en' ? 'All countries' : 'Tüm ülkeler') })()}
                                                     </span>
                                                 )}
@@ -377,10 +377,10 @@ export default function AdminPage() {
                                                         value={editForm.code ?? ''}
                                                         onChange={e => setEditForm(f => ({ ...f, code: e.target.value }))}
                                                         className="px-2 py-1 rounded text-sm outline-none w-20"
-                                                        style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                                        style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                                                     />
                                                 ) : (
-                                                    <span className="text-xs" style={{ color: '#9CA3AF' }}>{row.code}</span>
+                                                    <span className="text-xs" style={{ color: 'var(--muted)' }}>{row.code}</span>
                                                 )}
                                             </td>
                                         )}
@@ -391,10 +391,10 @@ export default function AdminPage() {
                                                         value={editForm.symbol ?? ''}
                                                         onChange={e => setEditForm(f => ({ ...f, symbol: e.target.value }))}
                                                         className="px-2 py-1 rounded text-sm outline-none w-16"
-                                                        style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                                        style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                                                     />
                                                 ) : (
-                                                    <span className="text-xs" style={{ color: '#9CA3AF' }}>{row.symbol}</span>
+                                                    <span className="text-xs" style={{ color: 'var(--muted)' }}>{row.symbol}</span>
                                                 )}
                                             </td>
                                         )}
@@ -403,14 +403,14 @@ export default function AdminPage() {
                                                 {editingId === row.id ? (
                                                     <input
                                                         type="color"
-                                                        value={editForm.color ?? '#6B7280'}
+                                                        value={editForm.color ?? 'var(--muted2)'}
                                                         onChange={e => setEditForm(f => ({ ...f, color: e.target.value }))}
                                                         className="w-8 h-8 rounded cursor-pointer border-0 p-0"
                                                     />
                                                 ) : (
                                                     <div className="flex items-center gap-2">
-                                                        <div className="w-4 h-4 rounded-full" style={{ background: row.color ?? '#6B7280' }} />
-                                                        <span className="text-xs" style={{ color: '#9CA3AF' }}>{row.color}</span>
+                                                        <div className="w-4 h-4 rounded-full" style={{ background: row.color ?? 'var(--muted2)' }} />
+                                                        <span className="text-xs" style={{ color: 'var(--muted)' }}>{row.color}</span>
                                                     </div>
                                                 )}
                                             </td>
@@ -418,7 +418,7 @@ export default function AdminPage() {
                                         <td className="px-4 py-2.5">
                                             {/* Aktif/Pasif sadece düzenleme modunda değişir (yanlış tıklamaya karşı) */}
                                             {editingId === row.id ? (
-                                                <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: '#4A4A4A' }}>
+                                                <label className="inline-flex items-center gap-1.5 text-xs cursor-pointer" style={{ color: 'var(--tx)' }}>
                                                     <input type="checkbox" checked={editForm.active ?? true}
                                                         onChange={e => setEditForm(f => ({ ...f, active: e.target.checked }))} />
                                                     {(editForm.active ?? true) ? L.active : L.passive}
@@ -426,8 +426,8 @@ export default function AdminPage() {
                                             ) : (
                                                 <span className="px-2 py-0.5 rounded-full text-xs"
                                                     style={{
-                                                        background: row.active ? '#dcfce7' : '#F7F6FB',
-                                                        color: row.active ? '#16a34a' : '#9CA3AF'
+                                                        background: row.active ? 'rgba(220,252,231,0.13)' : 'var(--bg2)',
+                                                        color: row.active ? '#8bd1a5' : 'var(--muted)'
                                                     }}>
                                                     {row.active ? L.active : L.passive}
                                                 </span>
@@ -440,10 +440,10 @@ export default function AdminPage() {
                                                     value={editForm.sort_order ?? 0}
                                                     onChange={e => setEditForm(f => ({ ...f, sort_order: Number(e.target.value) }))}
                                                     className="px-2 py-1 rounded text-sm outline-none w-16"
-                                                    style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}
+                                                    style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}
                                                 />
                                             ) : (
-                                                <span className="text-xs" style={{ color: '#9CA3AF' }}>{row.sort_order}</span>
+                                                <span className="text-xs" style={{ color: 'var(--muted)' }}>{row.sort_order}</span>
                                             )}
                                         </td>
                                         <td className="px-4 py-2.5">
@@ -456,7 +456,7 @@ export default function AdminPage() {
                                                         </button>
                                                         <button onClick={() => setEditingId(null)}
                                                             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                                                            <X size={14} color="#9CA3AF" />
+                                                            <X size={14} color="var(--muted)" />
                                                         </button>
                                                     </>
                                                 ) : (
@@ -464,11 +464,11 @@ export default function AdminPage() {
                                                         <button
                                                             onClick={() => { setEditingId(row.id); setEditForm(row) }}
                                                             className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                                                            <Pencil size={14} color="#6B7280" />
+                                                            <Pencil size={14} color="var(--muted2)" />
                                                         </button>
                                                         <button onClick={() => handleDelete(row.id)}
                                                             className="p-1.5 rounded-lg hover:bg-red-50 transition-colors">
-                                                            <Trash2 size={14} color="#EF4444" />
+                                                            <Trash2 size={14} color="#f7a2a2" />
                                                         </button>
                                                     </>
                                                 )}

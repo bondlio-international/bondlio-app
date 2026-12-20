@@ -235,7 +235,7 @@ export default function ReportsPage() {
     const on = sortBy.key === k
     const Icon = !on ? ChevronsUpDown : sortBy.dir === 1 ? ChevronUp : ChevronDown
     return (
-      <th key={k} className={`text-left px-3 py-2 text-xs font-semibold ${className}`}>
+      <th key={k} className={`text-left px-2.5 py-3 text-xs font-semibold tracking-wide ${className}`}>
         <button type="button" onClick={() => sortOn(k)} className="inline-flex items-center gap-0.5 hover:underline">
           {label} <Icon size={12} style={{ opacity: on ? 1 : 0.45 }} />
         </button>
@@ -251,11 +251,11 @@ export default function ReportsPage() {
 
   const urgency = (d: number | null) =>
     d == null ? { label: '—', bg: C.bg, fg: C.muted }
-      : d < 0 ? { label: tx(lang, `${-d} gün geçti`, `${-d} days overdue`), bg: '#FEE2E2', fg: '#B91C1C' }
-        : d === 0 ? { label: tx(lang, 'Bugün', 'Today'), bg: '#FEE2E2', fg: '#B91C1C' }
-          : d <= 7 ? { label: tx(lang, `${d} gün`, `${d} days`), bg: '#FFEDD5', fg: '#C2410C' }
-            : d <= 30 ? { label: tx(lang, `${d} gün`, `${d} days`), bg: '#FEF9C3', fg: '#A16207' }
-              : { label: tx(lang, `${d} gün`, `${d} days`), bg: '#DCFCE7', fg: '#166534' }
+      : d < 0 ? { label: tx(lang, `${-d} gün geçti`, `${-d} days overdue`), bg: 'rgba(254,226,226,0.13)', fg: '#dc8e8e' }
+        : d === 0 ? { label: tx(lang, 'Bugün', 'Today'), bg: 'rgba(254,226,226,0.13)', fg: '#dc8e8e' }
+          : d <= 7 ? { label: tx(lang, `${d} gün`, `${d} days`), bg: 'rgba(255,237,213,0.13)', fg: '#e1a086' }
+            : d <= 30 ? { label: tx(lang, `${d} gün`, `${d} days`), bg: 'rgba(254,249,195,0.13)', fg: '#d0b183' }
+              : { label: tx(lang, `${d} gün`, `${d} days`), bg: 'rgba(220,252,231,0.13)', fg: '#8bb29a' }
 
   return (
     <div className="flex flex-col xl:flex-row gap-3 items-start">
@@ -270,7 +270,7 @@ export default function ReportsPage() {
         </div>
         <table className="w-full text-sm">
           <thead>
-            <tr style={{ background: TINT.requests, color: '#0E7490' }}>
+            <tr style={{ background: 'rgba(120,220,175,0.10)', color: '#9FD8BC', borderBottom: `1px solid ${C.border}` }}>
               {th('left', tx(lang, 'Kalan', 'Left'))}
               {th('start', tx(lang, 'Başlangıç', 'Start'), 'hidden sm:table-cell')}
               {th('employer', tx(lang, 'İşveren', 'Employer'))}
@@ -285,10 +285,10 @@ export default function ReportsPage() {
               const on = i === current
               return (
                 <tr key={q.id} onClick={() => { setCurrent(i); if (window.innerWidth < 1280) document.getElementById('offer-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="cursor-pointer"
-                  style={{ borderTop: `1px solid ${C.border}`, background: on ? '#fdf1ec' : undefined, boxShadow: on ? `inset 3px 0 0 ${C.brand}` : undefined }}>
+                  style={{ borderTop: `1px solid ${C.border}`, background: on ? 'rgba(253,241,236,0.13)' : undefined, boxShadow: on ? `inset 3px 0 0 ${C.brand}` : undefined }}>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: u.bg, color: u.fg }}>{u.label}</span>
-                    {q.desired_start && <p className="sm:hidden text-[10px] mt-1" style={{ color: '#6B7280' }}>{fmtDate(q.desired_start)}</p>}
+                    {q.desired_start && <p className="sm:hidden text-[10px] mt-1" style={{ color: 'var(--muted2)' }}>{fmtDate(q.desired_start)}</p>}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap text-xs hidden sm:table-cell" style={{ color: C.text }}>{fmtDate(q.desired_start) || '—'}</td>
                   <td className="px-3 py-2">
@@ -298,11 +298,11 @@ export default function ReportsPage() {
                   </td>
                   <td className="px-3 py-2">
                     <p className="text-xs font-semibold" style={{ color: C.text }}>{cityOf(q) || '—'}</p>
-                    {areaOf(q) && <p className="text-[11px]" style={{ color: '#6B7280' }}>{areaOf(q)}</p>}
+                    {areaOf(q) && <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>{areaOf(q)}</p>}
                   </td>
                   <td className="px-3 py-2">
                     <p className="text-xs font-semibold" style={{ color: C.text }}>{showName(q.service, lookups.services, lang)}</p>
-                    <p className="text-[11px]" style={{ color: '#6B7280' }}>
+                    <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>
                       {[q.work_type ? showName(q.work_type, lookups.workTypes, lang) : null, q.max_salary ? fmtMoney(q.max_salary, q.salary_currency) : null].filter(Boolean).join(' · ')}
                     </p>
                   </td>
@@ -329,7 +329,7 @@ export default function ReportsPage() {
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
         <button onClick={() => setCurrent(c => Math.max(0, c - 1))} disabled={current === 0}
           style={{
-            background: current === 0 ? 'rgba(255,255,255,0.1)' : '#E8673A',
+            background: current === 0 ? 'rgba(255,255,255,0.1)' : 'var(--brand)',
             color: '#fff', border: 'none', borderRadius: '12px',
             padding: '10px 20px', fontSize: '12px', fontWeight: '600',
             cursor: current === 0 ? 'not-allowed' : 'pointer',
@@ -342,7 +342,7 @@ export default function ReportsPage() {
 
         <button onClick={() => setCurrent(c => Math.min(sorted.length - 1, c + 1))} disabled={current === sorted.length - 1}
           style={{
-            background: current === sorted.length - 1 ? 'rgba(255,255,255,0.1)' : '#E8673A',
+            background: current === sorted.length - 1 ? 'rgba(255,255,255,0.1)' : 'var(--brand)',
             color: '#fff', border: 'none', borderRadius: '12px',
             padding: '10px 20px', fontSize: '12px', fontWeight: '600',
             cursor: current === sorted.length - 1 ? 'not-allowed' : 'pointer',
@@ -352,9 +352,9 @@ export default function ReportsPage() {
 
         <button onClick={downloadImage}
           style={{
-            background: '#fff',
-            color: '#E8673A',
-            border: '1px solid #E8673A',
+            background: 'var(--card)',
+            color: 'var(--brand)',
+            border: '1px solid var(--brand)',
             borderRadius: '12px',
             padding: '10px 16px',
             fontSize: '12px',
@@ -372,7 +372,7 @@ export default function ReportsPage() {
                 padding: '10px 16px',
                 fontSize: '12px', fontWeight: '700',
                 border: 'none', cursor: 'pointer',
-                background: reportLang === l ? '#E8673A' : 'rgba(255,255,255,0.1)',
+                background: reportLang === l ? 'var(--brand)' : 'rgba(255,255,255,0.1)',
                 color: reportLang === l ? '#fff' : 'rgba(255,255,255,0.5)',
                 transition: 'all 0.15s',
                 letterSpacing: '0.5px',
@@ -397,7 +397,7 @@ export default function ReportsPage() {
         overflow: 'hidden',
         position: 'relative',
         fontFamily: "'Poppins', sans-serif",
-        background: '#FDF6EE',
+        background: 'radial-gradient(260px 220px at 100% 45%, rgba(255,190,150,0.45), transparent 70%), radial-gradient(240px 220px at 0% 75%, rgba(255,214,186,0.55), transparent 70%), linear-gradient(180deg, #FFF3EA 0%, #FDE9DC 55%, #FBDCC8 100%)',
         boxShadow: '0 25px 60px rgba(0,0,0,0.5)',
         display: 'flex',
         flexDirection: 'column',
@@ -405,8 +405,11 @@ export default function ReportsPage() {
 
         {/* Üst turuncu bölüm */}
         <div style={{
-          background: 'linear-gradient(135deg, #E8673A 0%, #d4522a 100%)',
-          padding: '5px',
+          background: 'radial-gradient(180px 140px at 85% 10%, rgba(255,214,170,0.55), transparent 70%), radial-gradient(200px 160px at 0% 100%, rgba(190,60,30,0.45), transparent 70%), linear-gradient(140deg, #F08452 0%, #E8673A 45%, #D4522A 100%)',
+          padding: '10px 14px 12px',
+          flexShrink: 0,
+          borderRadius: '0 0 26px 26px',
+          boxShadow: '0 8px 20px rgba(212,82,42,0.25)',
           position: 'relative',
           overflow: 'hidden',
           display: 'flex',
@@ -427,7 +430,7 @@ export default function ReportsPage() {
           )}
 
           {/* Logo */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '5px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '4px' }}>
             <img src="/bondlio-icon.png" alt="Bondlio" style={{ height: '34px', width: 'auto', filter: 'brightness(0) invert(1)', display: 'block' }} />
 
           </div>
@@ -435,28 +438,27 @@ export default function ReportsPage() {
           {/* İş ilanı etiketi */}
           <div style={{
             display: 'inline-block',
-            background: 'rgba(80, 79, 79, 0.76)',
+            background: 'rgba(255,255,255,0.18)',
+            border: '1px solid rgba(255,255,255,0.45)',
             borderRadius: '14px',
-            padding: '1px 10px',
-            marginBottom: '5px',
+            padding: '1px 12px',
+            marginBottom: '6px',
           }}>
-            <span style={{ color: '#fff', fontSize: '12px', fontWeight: '700', letterSpacing: '1px', textTransform: 'uppercase' }}>
-              <span> - {L.searching} -</span>
+            <span style={{ color: '#fff', fontSize: '11px', fontWeight: '700', letterSpacing: '2px', textTransform: 'uppercase' }}>
+              <span>✦ {L.searching} ✦</span>
             </span>
           </div>
 
           {/* Hizmet */}
           <div style={{
             width: '100%',
-            marginBottom: '2px',
+            marginBottom: '6px',
           }}>
             <div style={{
-              background: 'hsla(0, 7%, 92%, 0.86)',
-              borderRadius: '10px',
-              padding: '7px 1px',
+              padding: '2px 4px',
               width: '100%',
             }}>
-              <h1 style={{ color: '#070707', fontSize: '26px', fontWeight: '800', lineHeight: '1.1', textTransform: 'uppercase', letterSpacing: '-0.5px', margin: 0 }}>
+              <h1 style={{ color: '#fff', fontSize: '26px', fontWeight: '800', lineHeight: '1.1', textTransform: 'uppercase', letterSpacing: '-0.3px', margin: 0, textShadow: '0 2px 10px rgba(120,30,0,0.25)' }}>
                  {reportLang === 'tr' ? r.service?.split('/')[0].trim() : toEn(r.service || '', svcLookup).toUpperCase()}
               </h1>
             </div>
@@ -466,9 +468,10 @@ export default function ReportsPage() {
           {r.work_type && (
             <div style={{
               display: 'inline-block',
-              background: r.work_type === 'Gündüzlü' ? '#DBEAFE' : '#ffffffe8',
+              background: r.work_type === 'Gündüzlü' ? '#DBEAFE' : '#fff',
               borderRadius: '12px',
-              padding: '0px 10px',
+              padding: '1px 12px',
+              boxShadow: '0 2px 8px rgba(120,30,0,0.18)',
               marginTop: '2px',
             }}>
               <span style={{ color: r.work_type === 'Gündüzlü' ? '#1D4ED8' : '#ca4705', fontSize: '12px', fontWeight: '700', textTransform: 'uppercase' }}>
@@ -480,11 +483,11 @@ export default function ReportsPage() {
         </div>
 
         {/* İçerik */}
-        <div style={{ padding: '0', flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: '4px 0', margin: '8px 10px 0', flex: 1, display: 'flex', flexDirection: 'column', background: 'rgba(255,255,255,0.78)', borderRadius: '18px', border: '1px solid rgba(232,103,58,0.12)', boxShadow: '0 4px 16px rgba(232,103,58,0.08)' }}>
 
           {/* Lokasyon */}
           {location && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
               <MapPin size={14} color="#E8673A" />
               <span style={{ fontSize: '15px', fontWeight: '700', color: '#4A4A4A' }}>{location}</span>
             </div>
@@ -559,7 +562,7 @@ export default function ReportsPage() {
 
           {/* Sorumluluklar */}
           {r.responsibilities?.length > 0 && (
-            <div style={{ padding: '9px 20px' }}>
+            <div style={{ padding: '7px 20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
                 <ClipboardList size={14} color="#E8673A" />
                 <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: '600', letterSpacing: '0.5px' }}>{L.responsibilities}</span>
@@ -590,7 +593,7 @@ export default function ReportsPage() {
 
           {/* Koşullar */}
           {(!r.smoking_ok || !r.drinking_ok || r.legal_required) && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '9px 20px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '7px 20px' }}>
               {!r.smoking_ok && <span style={{ color: '#EF4444', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid #FCA5A5' }}>{L.noSmoking}</span>}
               {!r.drinking_ok && <span style={{ color: '#EF4444', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid #FCA5A5' }}>{L.noAlcohol}</span>}
               {r.legal_required && <span style={{ color: '#E8673A', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid #E8673A' }}>{L.legal}</span>}
@@ -598,7 +601,7 @@ export default function ReportsPage() {
           )}
 
           {/* Maaş */}
-          <div style={{ background: 'linear-gradient(135deg, #E8673A 0%, #d4522a 100%)', borderRadius: '16px', margin: '0 10px 10px', padding: '10px 20px' }}>
+          <div style={{ background: 'linear-gradient(135deg, #E8673A 0%, #d4522a 100%)', borderRadius: '16px', margin: '0 10px 8px', padding: '10px 20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
               <span style={{ color: 'rgba(255, 255, 255, 0.94)', fontSize: '20px', fontWeight: '800' }}>{L.salary}</span>
               <span style={{ color: '#fff', fontSize: '24px', fontWeight: '800', fontFamily: "'Poppins', sans-serif" }}>
@@ -617,14 +620,14 @@ export default function ReportsPage() {
 
         {/* Footer */}
         <div style={{
-          background: '#4A4A4A',
-          padding: '12px 24px',
+          background: 'transparent',
+          padding: '4px 24px 6px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
         }}>
-          <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px' }}>bondlio.com</span>
-          <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '11px' }}>People · Trust · Connect</span>
+          <span style={{ color: '#B5704F', fontSize: '11px', fontWeight: 600 }}>bondlio.com</span>
+          <span style={{ color: '#B5704F', fontSize: '11px', fontWeight: 600 }}>People · Trust · Connect</span>
         </div>
 
       </div>
@@ -660,7 +663,7 @@ function InfoItem({ icon: Icon, value, highlight }: {
 /** One line of the job offer card (always shown, so cards have the same rows). */
 function Row({ children }: { children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '9px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
       {children}
     </div>
   )

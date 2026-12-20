@@ -114,22 +114,22 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col">
-        <div className="flex shrink-0 items-center justify-between p-6" style={{ borderBottom: '1px solid #ede9e3' }}>
-          <h3 className="font-bold text-lg" style={{ color: '#4A4A4A' }}>
+        <div className="flex shrink-0 items-center justify-between p-6" style={{ borderBottom: '1px solid var(--line)' }}>
+          <h3 className="font-bold text-lg" style={{ color: 'var(--tx)' }}>
             {employer ? L.editTitle : L.newTitle}
           </h3>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="#9CA3AF" />
+            <X size={18} color="var(--muted)" />
           </button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
-          <div className="grid grid-cols-2 items-end gap-3 rounded-xl bg-orange-50 p-3 sm:grid-cols-[2fr_1fr]">
+          <div className="grid grid-cols-2 items-end gap-3 rounded-xl p-3 bg-[rgba(80,200,200,0.07)] border border-[rgba(80,200,200,0.20)] sm:grid-cols-[2fr_1fr]">
             <div className="min-w-0">
               <label htmlFor="employer-full-name" className="block text-xs font-medium text-gray-500 mb-1">{L.fullName} *</label>
               <input id="employer-full-name" value={form.full_name} onChange={e => set('full_name', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-white text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div className="min-w-0">
               <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
@@ -141,7 +141,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.phone} </label>
               <input value={form.phone} onChange={e => set('phone', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div>
               <label htmlFor="employer-whatsapp-phone" className="block text-xs font-medium text-gray-500 mb-1">
@@ -150,20 +150,20 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               <input id="employer-whatsapp-phone" type="tel" placeholder="+90 5XX XXX XX XX"
                 value={form.whatsapp_phone} onChange={e => set('whatsapp_phone', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.email} </label>
               <input value={form.email} onChange={e => set('email', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div className="min-w-0">
               <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
               <DateInput value={form.birth_date}
                 onValueChange={value => set('birth_date', value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
           </div>
 
@@ -173,7 +173,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.country} </label>
               <select value={form.country} onChange={e => setCountry(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {lookups.countries.map(c => (
                   <option key={c.id} value={c.name}> {showName(c.name, lookups.countries, lang)}</option>
@@ -184,7 +184,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.city} </label>
               <select value={form.city} onChange={e => set('city', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {citiesFor(lookups, form.country).map(c => (
                   <option key={c.id} value={c.name}> {showName(c.name, lookups.cities, lang)}</option>
@@ -195,13 +195,13 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.district} </label>
               <input value={form.district} onChange={e => set('district', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.source} </label>
               <select value={form.source} onChange={e => set('source', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }}>
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {lookups.sources.map(s => (
                   <option key={s.id} value={s.name}> {showName(s.name, lookups.sources, lang)}</option>
@@ -219,7 +219,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                   set('num_kids', count)
                 }}
                 className="w-20 max-w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             {form.num_kids > 0 && (
               <fieldset className="col-span-2 min-w-0 sm:col-span-1">
@@ -233,7 +233,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                       <div key={index} className="min-w-0 text-xs text-gray-500">
                         <DateInput id={`employer-child-birth-date-${index}`} max={today} value={birthDate}
                           onValueChange={value => setChildBirthDate(index, value)}
-                          className="w-full rounded-lg border border-[#ede9e3] px-2 py-2 text-sm text-gray-700" />
+                          className="w-full rounded-lg border border-[var(--line)] px-2 py-2 text-sm text-gray-700" />
                         <label htmlFor={`employer-child-birth-date-${index}`} className="mt-1 block">{child}{storedAge ? ` – ${formatChildAges(storedAge, lang, today)}` : ''}</label>
                       </div>
                     )
@@ -247,8 +247,8 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                 {[1, 2, 3, 4, 5].map(i => (
                   <button key={i} type="button" onClick={() => set('rank', i)}>
                     <Star size={20}
-                      fill={i <= form.rank ? '#E8673A' : 'none'}
-                      color={i <= form.rank ? '#E8673A' : '#D1D5DB'} />
+                      fill={i <= form.rank ? 'var(--brand)' : 'none'}
+                      color={i <= form.rank ? 'var(--brand)' : 'rgba(255,255,255,0.22)'} />
                   </button>
                 ))}
               </div>
@@ -261,15 +261,15 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             <div className="flex flex-wrap gap-2">
               {[
                 { field: 'private_room', icon: DoorClosed, color: '#0EA5E9', trueLabel: L.privateRoom, falseLabel: L.noPrivateRoom },
-                { field: 'yellow_card', icon: TriangleAlert, color: '#A16207', trueLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart', falseLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart' },
-                { field: 'blacklist', icon: AlertCircle, color: '#EF4444', trueLabel: L.blacklist, falseLabel: L.notBlacklist },
+                { field: 'yellow_card', icon: TriangleAlert, color: '#d0b183', trueLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart', falseLabel: lang === 'en' ? 'Yellow Card' : 'Sarı Kart' },
+                { field: 'blacklist', icon: AlertCircle, color: '#f7a2a2', trueLabel: L.blacklist, falseLabel: L.notBlacklist },
               ].map(item => {
                 const checked = !!form[item.field as keyof typeof form]
                 const Icon = item.icon
                 return (
                   <button key={item.field} type="button" aria-pressed={checked} onClick={() => set(item.field, !checked)}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs transition-colors"
-                    style={{ background: checked ? `${item.color}1a` : '#F7F6FB', border: `1px solid ${checked ? item.color : '#ede9e3'}`, color: checked ? item.color : '#9CA3AF' }}>
+                    style={{ background: checked ? `color-mix(in srgb, ${item.color} 10%, transparent)` : 'var(--bg2)', border: `1px solid ${checked ? item.color : 'var(--line)'}`, color: checked ? item.color : 'var(--muted)' }}>
                     <Icon size={13} /> {checked ? item.trueLabel : item.falseLabel}
                   </button>
                 )
@@ -283,19 +283,19 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
               rows={2}
               className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
-              style={{ border: '1px solid #ede9e3', color: '#4A4A4A' }} />
+              style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
           </div>
         </div>
 
-        <div className="flex shrink-0 gap-3 p-6" style={{ borderTop: '1px solid #ede9e3' }}>
+        <div className="flex justify-end shrink-0 gap-3 p-6" style={{ borderTop: '1px solid var(--line)' }}>
           <button onClick={onClose}
-            className="flex-1 py-2 rounded-xl text-sm font-medium"
-            style={{ background: '#F7F6FB', color: '#4A4A4A', border: '1px solid #ede9e3' }}>
+            className="px-6 py-2 rounded-xl text-sm font-medium"
+            style={{ background: 'var(--bg2)', color: 'var(--tx)', border: '1px solid var(--line)' }}>
             {L.cancel}
           </button>
           <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
-            style={{ background: '#E8673A' }}>
+            className="px-6 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
+            style={{ background: 'var(--brand)', boxShadow: '0 6px 20px rgba(240,140,95,0.35)' }}>
             {saving ? L.saving : L.save}
           </button>
         </div>

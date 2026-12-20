@@ -43,8 +43,8 @@ export function GoogleCalendarAdmin({ lang }: { lang: string }) {
 
   return (
     <div className="bg-white rounded-2xl" style={{ border: `1px solid ${C.border}` }}>
-      <div className="px-4 py-3 flex flex-wrap items-center gap-2" style={{ borderBottom: `1px solid ${C.border}`, background: '#E8F0FE' }}>
-        <CalendarCheck size={16} color="#1A73E8" />
+      <div className="px-4 py-3 flex flex-wrap items-center gap-2" style={{ borderBottom: `1px solid ${C.border}`, background: 'rgba(232,240,254,0.13)' }}>
+        <CalendarCheck size={16} color="#8db9f4" />
         <p className="text-sm font-semibold flex-1" style={{ color: C.text }}>Google Calendar</p>
         {configured === null ? <span className="text-xs" style={{ color: C.muted }}>…</span>
           : configured
@@ -56,14 +56,14 @@ export function GoogleCalendarAdmin({ lang }: { lang: string }) {
           'Panel asıl kaynaktır; ortak "Bondlio" Google takvimi onun aynasıdır. Satış aramaları, alarmlar, istenen başlangıçlar, yerleşme takipleri, garanti bitişleri ve taksit vadeleri oraya yazılır; telefonunuza Google bildirimi gelir (saatli olaylarda 30 dk önce, diğerlerinde bir gün önce 09:00).',
           'The panel is the source of truth; the shared "Bondlio" Google calendar mirrors it. Sales calls, alerts, wanted starts, placement follow-ups, guarantee ends and instalments are written there and Google notifies your phone (30 min before timed events, 09:00 the day before others).')}</p>
         {configured === false && (
-          <ol className="list-decimal pl-5 space-y-1 text-xs" style={{ color: '#4B5563' }}>
+          <ol className="list-decimal pl-5 space-y-1 text-xs" style={{ color: 'var(--muted2)' }}>
             {steps.map(s => <li key={s}>{s}</li>)}
           </ol>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <button onClick={sync} disabled={!configured || busy}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-white disabled:opacity-40"
-            style={{ background: '#1A73E8' }}>
+            style={{ background: '#8db9f4' }}>
             <RefreshCw size={14} className={busy ? 'animate-spin' : ''} /> {tx(lang, 'Şimdi senkronize et', 'Sync now')}
           </button>
           {result && <span className="text-xs" style={{ color: result.startsWith('✓') ? C.green : C.red }}>{result}</span>}
