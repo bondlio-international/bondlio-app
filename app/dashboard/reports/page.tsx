@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus, ChevronUp, ChevronDown, ChevronsUpDown, CigaretteOff, WineOff, ShieldCheck } from 'lucide-react'
+import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus, ChevronUp, ChevronDown, ChevronsUpDown, CigaretteOff, WineOff, ShieldCheck, Download, Share2, Send } from 'lucide-react'
 import type { ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
@@ -328,25 +328,27 @@ export default function ReportsPage() {
             : tx(lang, 'sıralamak için sütun başlığına tıkla', 'click a column title to sort')}</span>
           <div className="ml-auto flex items-center gap-2">
             <button onClick={async () => saveFiles(await makeFiles(sorted, picked))} disabled={!!bulk || picked.length === 0}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold disabled:opacity-40" style={{ color: 'var(--brand)', border: '1px solid var(--brand)' }}>
-              {bulk && !ready ? '⏳ ' + bulk : `⬇ ${tx(lang, 'İndir', 'Download')} (${picked.length})`}
+              title={tx(lang, 'Seçilenleri indir', 'Download selected')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold disabled:opacity-40" style={{ color: 'var(--brand)', border: '1px solid var(--brand)' }}>
+              {bulk && !ready ? '⏳ ' + bulk : <><Download size={15} />{tx(lang, 'İndir', 'Download')} ({picked.length})</>}
             </button>
             {ready ? (
-              <button onClick={sendReady} className="px-3 py-1.5 rounded-xl text-xs font-bold text-white animate-pulse" style={{ background: '#25D366' }}>
-                {tx(lang, `WhatsApp'a gönder (${ready.length})`, `Send to WhatsApp (${ready.length})`)}
+              <button onClick={sendReady} title={tx(lang, "WhatsApp'a gönder", 'Send to WhatsApp')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white animate-pulse" style={{ background: '#25D366' }}>
+                <Send size={15} />{tx(lang, 'Gönder', 'Send')} ({ready.length})
               </button>
             ) : (
               <button onClick={async () => { const fs = await makeFiles(sorted, picked); if (fs.length) setReady(fs) }} disabled={!!bulk || picked.length === 0}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold text-white disabled:opacity-40" style={{ background: '#25D366' }}>
-                {tx(lang, 'Paylaş', 'Share')} ({picked.length})
+                title={tx(lang, 'Seçilenleri paylaş', 'Share selected')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white disabled:opacity-40" style={{ background: '#25D366' }}>
+                {bulk && !ready ? '⏳' : <Share2 size={15} />}{tx(lang, 'Paylaş', 'Share')} ({picked.length})
               </button>
             )}
           </div>
         </div>
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto">
+        <table className="w-full text-sm min-w-[640px]">
           <thead>
             <tr style={{ background: 'rgba(120,220,175,0.10)', color: '#9FD8BC', borderBottom: `1px solid ${C.border}` }}>
-              <th className="pl-3 pr-0 py-3 w-6"><input type="checkbox" className="accent-[#F08C5F] size-4 cursor-pointer" checked={sorted.length > 0 && picked.length === sorted.length} onChange={e => setPicked(e.target.checked ? sorted.map(q => q.id) : [])} /></th>
+              <th className="pl-3 pr-0 py-3 w-6"><input type="checkbox" className="bx-check" checked={sorted.length > 0 && picked.length === sorted.length} onChange={e => setPicked(e.target.checked ? sorted.map(q => q.id) : [])} /></th>
               {th('left', tx(lang, 'Kalan', 'Left'))}
               {th('start', tx(lang, 'Başlangıç', 'Start'), 'hidden sm:table-cell')}
               {th('employer', tx(lang, 'İşveren', 'Employer'))}
@@ -363,7 +365,7 @@ export default function ReportsPage() {
               return (
                 <tr key={q.id} onClick={() => { setCurrent(i); if (window.innerWidth < 1280) document.getElementById('offer-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="cursor-pointer"
                   style={{ borderTop: `1px solid ${C.border}`, background: on ? 'rgba(253,241,236,0.13)' : undefined, boxShadow: on ? `inset 3px 0 0 ${C.brand}` : undefined }}>
-                  <td className="pl-3 pr-0 py-2 w-6" onClick={e => e.stopPropagation()}><input type="checkbox" className="accent-[#F08C5F] size-4 cursor-pointer" checked={picked.includes(q.id)} onChange={e => setPicked(p => e.target.checked ? [...p, q.id] : p.filter(x => x !== q.id))} /></td>
+                  <td className="pl-3 pr-0 py-2 w-6" onClick={e => e.stopPropagation()}><input type="checkbox" className="bx-check" checked={picked.includes(q.id)} onChange={e => setPicked(p => e.target.checked ? [...p, q.id] : p.filter(x => x !== q.id))} /></td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: u.bg, color: u.fg }}>{u.label}</span>
                     {q.desired_start && <p className="sm:hidden text-[10px] mt-1" style={{ color: 'var(--muted2)' }}>{fmtDate(q.desired_start)}</p>}
@@ -394,6 +396,7 @@ export default function ReportsPage() {
             })}
           </tbody>
         </table>
+        </div>
         <p className="px-4 py-2 text-[11px]" style={{ color: C.muted, borderTop: `1px solid ${C.border}` }}>
           <Tip label={tx(lang, "Başlangıç tarihi talep kartındaki 'İstenen başlangıç' kutusundan değişir", "Change the start date in the order card's 'Wanted start' box")}>
             <span>{tx(lang, 'Renk: kırmızı = geçti / bugün · turuncu ≤ 7 gün · sarı ≤ 30 gün · yeşil daha uzak', 'Colour: red = overdue / today · orange ≤ 7 days · yellow ≤ 30 days · green later')}</span>

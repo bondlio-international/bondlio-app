@@ -147,7 +147,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
       {/* Mobile overlay */}
       {isMobile && sidebarOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/40"
+          className="fixed inset-0 z-[35] bg-black/40"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -162,7 +162,8 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
           ...(isMobile ? { background: 'var(--mobile-menu)', backdropFilter: 'blur(20px)' } : {}),
           boxShadow: '0 20px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
           position: isMobile ? 'fixed' : 'relative',
-          zIndex: isMobile ? 30 : 'auto',
+          zIndex: isMobile ? 40 : 'auto',
+          ...(isMobile ? { top: 0, left: 0 } : {}),
           overflow: 'hidden',
         }}
       >

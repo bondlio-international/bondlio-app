@@ -643,3 +643,9 @@ tbody { --tw-divide-y-reverse: 0; }
 tbody > * + * { border-top-color: transparent !important; }
 /* job card JPG capture: no backdrop blur (Safari paints it black) */
 #story-card.capturing, #story-card.capturing * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* custom checkbox (iPhone drew the native one tiny and black) */
+.bx-check { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.06); display: inline-grid; place-content: center; cursor: pointer; vertical-align: middle; }
+.bx-check:checked { background: #F08C5F; border-color: #F08C5F; }
+.bx-check:checked::after { content: ''; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px,-1px); }
+html.light .bx-check { border-color: #cbd5e1; background: #fff; }
+html.light .bx-check:checked { background: #E8794A; border-color: #E8794A; }
