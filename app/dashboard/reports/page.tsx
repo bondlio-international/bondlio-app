@@ -46,7 +46,7 @@ type Request = {
   employers?: { city: string; district: string; country: string; full_name: string; blacklist?: boolean | null }
 }
 
-type SortKey = 'left' | 'start' | 'employer' | 'location' | 'order'
+type SortKey = 'left' | 'start' | 'employer' | 'location' | 'order' | 'salary'
 
 export default function ReportsPage() {
   // Uygulama dili (tablo, başlıklar); ilan kartının kendi TR/EN düğmesi ayrı
@@ -188,38 +188,52 @@ export default function ReportsPage() {
     link.click()
   }
 
-  // Tüm aktif ilanları tek tek kartı çizip JPG yapar; telefonda paylaş menüsü (WhatsApp), bilgisayarda indirir
-  const allImages = async (share: boolean) => {
+  // Seçili ilanların kartlarını tek tek çizip JPG yapar
+  const [picked, setPicked] = useState<number[]>([])
+  const [ready, setReady] = useState<File[] | null>(null)
+  const makeFiles = async (list: { id: number; service?: string | null }[], ids: number[]) => {
     const start = current
     const files: File[] = []
     try {
-      for (let i = 0; i < sorted.length; i++) {
-        setBulk(`${i + 1}/${sorted.length}`)
+      const targets = list.map((q, i) => ({ q, i })).filter(x => ids.includes(x.q.id))
+      for (let k = 0; k < targets.length; k++) {
+        const { q, i } = targets[k]
+        setBulk(`${k + 1}/${targets.length}`)
         setCurrent(i)
         await new Promise(res => setTimeout(res, 450))
         const card = document.getElementById('story-card')
         if (!card) continue
-        const q = sorted[i]
-        const blob: Blob = await domtoimage.toBlob(card, { quality: 0.95, scale: 2, bgcolor: '#142029' })
+        const blob: Blob = await domtoimage.toBlob(card, { scale: 2, bgcolor: '#142029' })
         const jpg = await new Promise<Blob>(res => {
-          const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d')!.drawImage(img, 0, 0); c.toBlob(b => res(b!), 'image/jpeg', 0.95) }; img.src = URL.createObjectURL(blob)
+          const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.fillStyle = '#142029'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); c.toBlob(b => res(b!), 'image/jpeg', 0.95) }; img.src = URL.createObjectURL(blob)
         })
         files.push(new File([jpg], `bondlio-${q.service?.split('/')[0].trim() || 'ilan'}-${q.id}.jpg`, { type: 'image/jpeg' }))
-      }
-      if (share && navigator.canShare?.({ files })) {
-        await navigator.share({ files, title: 'Bondlio' }).catch(() => {})
-      } else {
-        for (const file of files) {
-          const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click()
-          await new Promise(res => setTimeout(res, 300))
-        }
       }
     } finally {
       setCurrent(start); setBulk(null)
     }
+    return files
   }
-  const [canShareFiles, setCanShareFiles] = useState(false)
-  useEffect(() => { setCanShareFiles(!!navigator.canShare && /Android|iPhone|iPad/i.test(navigator.userAgent)) }, [])
+  const saveFiles = async (files: File[]) => {
+    for (const file of files) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click()
+      await new Promise(res => setTimeout(res, 300))
+    }
+  }
+  // Paylaş iki adım: önce resimler hazırlanır, sonra "Gönder" ile paylaş menüsü açılır
+  // (tarayıcı paylaşımı yalnızca tıklamanın hemen ardından izin veriyor; uzun hazırlıktan sonra reddediyordu)
+  const sendReady = async () => {
+    if (!ready) return
+    const files = ready
+    if (navigator.canShare?.({ files })) {
+      try { await navigator.share({ files }) } catch { /* kapatıldı */ }
+    } else {
+      await saveFiles(files)
+      window.open('https://web.whatsapp.com/', '_blank')
+    }
+    setReady(null)
+  }
+  useEffect(() => { setReady(null) }, [picked, reportLang])
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#1a1a1a' }}>
@@ -255,6 +269,7 @@ export default function ReportsPage() {
     else if (key === 'employer') r = text(a.employers?.full_name ?? '', b.employers?.full_name ?? '')
     else if (key === 'location') r = text(cityOf(a), cityOf(b)) || text(areaOf(a), areaOf(b))
     else if (key === 'order') r = text(showName(a.service, lookups.services, lang), showName(b.service, lookups.services, lang))
+    else if (key === 'salary') r = (a.max_salary || 0) - (b.max_salary || 0)
     return r * dir || byUrgency(a, b)
   })
   const sorted = ordered(sortBy.key, sortBy.dir)
@@ -295,21 +310,39 @@ export default function ReportsPage() {
     <div className="flex flex-col xl:flex-row gap-3 items-start">
 
       {/* ---------- Sol: aciliyete göre talepler ---------- */}
-      <div className="bg-white rounded-2xl overflow-hidden w-full xl:w-[52%] flex-shrink-0" style={{ border: `1px solid ${C.border}` }}>
-        <div className="px-4 py-3 flex items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
+      <div className="bg-white rounded-2xl overflow-hidden w-full xl:w-[60%] flex-shrink-0" style={{ border: `1px solid ${C.border}` }}>
+        <div className="px-4 py-3 flex flex-wrap items-center gap-2" style={{ borderBottom: `1px solid ${C.border}` }}>
           <h2 className="text-lg font-bold" style={{ color: C.text }}>{tx(lang, 'İş İlanları', 'Job Offers')} <span className="text-sm font-semibold" style={{ color: C.muted }}>({sorted.length})</span></h2>
           <span className="text-xs" style={{ color: C.muted }}>· {sortBy.key === 'left' || sortBy.key === 'start'
             ? (sortBy.dir === 1 ? tx(lang, 'en acil en üstte (istenen başlangıca kalan gün)', 'most urgent first (days left to wanted start)') : tx(lang, 'en az acil en üstte', 'least urgent first'))
             : tx(lang, 'sıralamak için sütun başlığına tıkla', 'click a column title to sort')}</span>
+          <div className="ml-auto flex items-center gap-2">
+            <button onClick={async () => saveFiles(await makeFiles(sorted, picked))} disabled={!!bulk || picked.length === 0}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold disabled:opacity-40" style={{ color: 'var(--brand)', border: '1px solid var(--brand)' }}>
+              {bulk && !ready ? '⏳ ' + bulk : `⬇ ${tx(lang, 'İndir', 'Download')} (${picked.length})`}
+            </button>
+            {ready ? (
+              <button onClick={sendReady} className="px-3 py-1.5 rounded-xl text-xs font-bold text-white animate-pulse" style={{ background: '#25D366' }}>
+                {tx(lang, `WhatsApp'a gönder (${ready.length})`, `Send to WhatsApp (${ready.length})`)}
+              </button>
+            ) : (
+              <button onClick={async () => { const fs = await makeFiles(sorted, picked); if (fs.length) setReady(fs) }} disabled={!!bulk || picked.length === 0}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold text-white disabled:opacity-40" style={{ background: '#25D366' }}>
+                {tx(lang, 'Paylaş', 'Share')} ({picked.length})
+              </button>
+            )}
+          </div>
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr style={{ background: 'rgba(120,220,175,0.10)', color: '#9FD8BC', borderBottom: `1px solid ${C.border}` }}>
+              <th className="pl-3 pr-0 py-3 w-6"><input type="checkbox" className="accent-[#F08C5F] size-4 cursor-pointer" checked={sorted.length > 0 && picked.length === sorted.length} onChange={e => setPicked(e.target.checked ? sorted.map(q => q.id) : [])} /></th>
               {th('left', tx(lang, 'Kalan', 'Left'))}
               {th('start', tx(lang, 'Başlangıç', 'Start'), 'hidden sm:table-cell')}
               {th('employer', tx(lang, 'İşveren', 'Employer'))}
               {th('location', tx(lang, 'Konum', 'Location'))}
               {th('order', tx(lang, 'Talep', 'Order'))}
+              {th('salary', tx(lang, 'Maaş', 'Salary'))}
             </tr>
           </thead>
           <tbody>
@@ -320,6 +353,7 @@ export default function ReportsPage() {
               return (
                 <tr key={q.id} onClick={() => { setCurrent(i); if (window.innerWidth < 1280) document.getElementById('offer-view')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="cursor-pointer"
                   style={{ borderTop: `1px solid ${C.border}`, background: on ? 'rgba(253,241,236,0.13)' : undefined, boxShadow: on ? `inset 3px 0 0 ${C.brand}` : undefined }}>
+                  <td className="pl-3 pr-0 py-2 w-6" onClick={e => e.stopPropagation()}><input type="checkbox" className="accent-[#F08C5F] size-4 cursor-pointer" checked={picked.includes(q.id)} onChange={e => setPicked(p => e.target.checked ? [...p, q.id] : p.filter(x => x !== q.id))} /></td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: u.bg, color: u.fg }}>{u.label}</span>
                     {q.desired_start && <p className="sm:hidden text-[10px] mt-1" style={{ color: 'var(--muted2)' }}>{fmtDate(q.desired_start)}</p>}
@@ -336,9 +370,14 @@ export default function ReportsPage() {
                   </td>
                   <td className="px-3 py-2">
                     <p className="text-xs font-semibold" style={{ color: C.text }}>{showName(q.service, lookups.services, lang)}</p>
-                    <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>
-                      {[q.work_type ? showName(q.work_type, lookups.workTypes, lang) : null, q.max_salary ? fmtMoney(q.max_salary, q.salary_currency) : null].filter(Boolean).join(' · ')}
+                    <p className="text-[11px] font-semibold" style={{ color: /yat|live.?in/i.test(q.work_type || '') ? '#F6A27A' : /gündüz|live.?out|day/i.test(q.work_type || '') ? '#7DD3FC' : 'var(--muted2)' }}>
+                      {q.work_type ? showName(q.work_type, lookups.workTypes, lang) : ''}
                     </p>
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    {q.max_salary
+                      ? <span className="text-xs font-bold" style={{ color: C.text }}>{fmtMoney(q.max_salary, q.salary_currency)}</span>
+                      : <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ background: 'rgba(254,226,226,0.13)', color: '#F87171' }}>{tx(lang, 'Fiyat yok', 'No price')}</span>}
                   </td>
                 </tr>
               )
@@ -397,14 +436,6 @@ export default function ReportsPage() {
           }}>
           ⬇ JPG
         </button>
-        <button onClick={() => allImages(false)} disabled={!!bulk} style={{ background: 'var(--card)', color: 'var(--brand)', border: '1px solid var(--brand)', borderRadius: '12px', padding: '10px 16px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
-          {bulk ? '⏳ ' + bulk : tx(lang, '⬇ Tümü', '⬇ All')}
-        </button>
-        {canShareFiles && (
-          <button onClick={() => allImages(true)} disabled={!!bulk} style={{ background: '#25D366', color: '#fff', border: 'none', borderRadius: '12px', padding: '10px 16px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
-            {tx(lang, 'Paylaş', 'Share')}
-          </button>
-        )}
 
         {/* TR/EN Toggle */}
         <div style={{ display: 'flex', borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.2)' }}>
@@ -439,7 +470,7 @@ export default function ReportsPage() {
         overflow: 'hidden',
         position: 'relative',
         fontFamily: "'Poppins', sans-serif",
-        background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0) 0 10px, rgba(200,225,240,0.07) 22px, rgba(255,255,255,0) 34px 44px, rgba(220,235,245,0.045) 54px, rgba(255,255,255,0) 64px 76px), radial-gradient(260px 300px at 100% 30%, rgba(70,110,140,0.45), transparent 70%), linear-gradient(180deg, #1B2A36 0%, #142029 55%, #0E171E 100%)',
+        background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0) 0 10px, rgba(200,225,240,0.025) 22px, rgba(255,255,255,0) 34px 44px, rgba(220,235,245,0.015) 54px, rgba(255,255,255,0) 64px 76px), radial-gradient(260px 300px at 100% 30%, rgba(70,110,140,0.45), transparent 70%), linear-gradient(180deg, #1B2A36 0%, #142029 55%, #0E171E 100%)',
         boxShadow: '0 25px 60px rgba(0,0,0,0.5)',
         display: 'flex',
         flexDirection: 'column',
