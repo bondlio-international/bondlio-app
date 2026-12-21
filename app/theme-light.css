@@ -641,3 +641,5 @@ html.light { --preview-bg: #777373; }
 tbody tr, tbody td, tbody th { border-top-color: transparent !important; border-bottom-color: transparent !important; }
 tbody { --tw-divide-y-reverse: 0; }
 tbody > * + * { border-top-color: transparent !important; }
+/* job card JPG capture: no backdrop blur (Safari paints it black) */
+#story-card.capturing, #story-card.capturing * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

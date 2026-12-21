@@ -6,8 +6,12 @@ import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo,
 import type { ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
+import { Poppins } from 'next/font/google'
 import { C, TINT, Tip, tx, daysUntil, fmtDate, fmtMoney } from '@/components/ui'
 import { useLang } from '@/lib/LangContext'
+
+// Kart yazı tipi: sunucudan yüklenir, böylece JPG'ye de gömülür (telefonda yüklü olmasa bile)
+const poppins = Poppins({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700', '800'] })
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
 
@@ -175,16 +179,25 @@ export default function ReportsPage() {
     if (respData) setRespLookup(respData)
   }
 
+  // JPG çekerken cam bulanıklığını kapat: Safari/iPhone onu siyah kutu olarak çiziyordu
+  const capture = async (card: HTMLElement) => {
+    card.classList.add('capturing')
+    await document.fonts.ready
+    try { return await domtoimage.toBlob(card, { scale: 2, bgcolor: '#142029' }) } finally { card.classList.remove('capturing') }
+  }
+  const toJpg = async (card: HTMLElement) => {
+    const blob: Blob = await capture(card)
+    return new Promise<Blob>(res => {
+      const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.fillStyle = '#142029'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); c.toBlob(b => res(b!), 'image/jpeg', 0.95) }; img.src = URL.createObjectURL(blob)
+    })
+  }
   const downloadImage = async () => {
     const card = document.getElementById('story-card')
     if (!card) return
-    const dataUrl = await domtoimage.toJpeg(card, {
-      quality: 0.95,
-      scale: 2,
-    })
+    const jpg = await toJpg(card)
     const link = document.createElement('a')
     link.download = `bondlio-${r.service?.split('/')[0].trim() || 'ilan'}-${r.id}.jpg`
-    link.href = dataUrl
+    link.href = URL.createObjectURL(jpg)
     link.click()
   }
 
@@ -203,10 +216,7 @@ export default function ReportsPage() {
         await new Promise(res => setTimeout(res, 450))
         const card = document.getElementById('story-card')
         if (!card) continue
-        const blob: Blob = await domtoimage.toBlob(card, { scale: 2, bgcolor: '#142029' })
-        const jpg = await new Promise<Blob>(res => {
-          const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.fillStyle = '#142029'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); c.toBlob(b => res(b!), 'image/jpeg', 0.95) }; img.src = URL.createObjectURL(blob)
-        })
+        const jpg = await toJpg(card)
         files.push(new File([jpg], `bondlio-${q.service?.split('/')[0].trim() || 'ilan'}-${q.id}.jpg`, { type: 'image/jpeg' }))
       }
     } finally {
@@ -469,7 +479,7 @@ export default function ReportsPage() {
         borderRadius: '24px',
         overflow: 'hidden',
         position: 'relative',
-        fontFamily: "'Poppins', sans-serif",
+        fontFamily: poppins.style.fontFamily,
         background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0) 0 10px, rgba(200,225,240,0.025) 22px, rgba(255,255,255,0) 34px 44px, rgba(220,235,245,0.015) 54px, rgba(255,255,255,0) 64px 76px), radial-gradient(260px 300px at 100% 30%, rgba(70,110,140,0.45), transparent 70%), linear-gradient(180deg, #1B2A36 0%, #142029 55%, #0E171E 100%)',
         boxShadow: '0 25px 60px rgba(0,0,0,0.5)',
         display: 'flex',
@@ -677,13 +687,13 @@ export default function ReportsPage() {
           <div style={{ background: 'linear-gradient(135deg, #E8673A 0%, #d4522a 100%)', borderRadius: '16px', margin: '0 10px 8px', padding: '10px 20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
               <span style={{ color: 'rgba(255, 255, 255, 0.94)', fontSize: '20px', fontWeight: '800' }}>{L.salary}</span>
-              <span style={{ color: '#fff', fontSize: '24px', fontWeight: '800', fontFamily: "'Poppins', sans-serif" }}>
+              <span style={{ color: '#fff', fontSize: '24px', fontWeight: '800', fontFamily: poppins.style.fontFamily }}>
                 {r.max_salary ? `${r.max_salary.toLocaleString('tr-TR')} ${r.salary_currency}` : '—'}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.2)' }}>
               <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '14px', fontWeight: '600' }}>{L.allowance}</span>
-              <span style={{ color: '#fff', fontSize: '16px', fontWeight: '700', fontFamily: "'Poppins', sans-serif" }}>
+              <span style={{ color: '#fff', fontSize: '16px', fontWeight: '700', fontFamily: poppins.style.fontFamily }}>
                 {r.allowance ? `${r.allowance.toLocaleString('tr-TR')} ${r.allowance_currency || 'TRY'}` : '—'}
               </span>
             </div>
