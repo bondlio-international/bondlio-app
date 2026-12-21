@@ -349,7 +349,7 @@ export default function ReportsPage() {
           <thead>
             <tr style={{ background: 'rgba(120,220,175,0.10)', color: '#9FD8BC', borderBottom: `1px solid ${C.border}` }}>
               <th className="pl-3 pr-0 py-3 w-6"><input type="checkbox" className="bx-check" checked={sorted.length > 0 && picked.length === sorted.length} onChange={e => setPicked(e.target.checked ? sorted.map(q => q.id) : [])} /></th>
-              {th('left', tx(lang, 'Kalan', 'Left'))}
+              {th('left', tx(lang, 'Kalan', 'Time Left'))}
               {th('start', tx(lang, 'Başlangıç', 'Start'), 'hidden sm:table-cell')}
               {th('employer', tx(lang, 'İşveren', 'Employer'))}
               {th('location', tx(lang, 'Konum', 'Location'))}
