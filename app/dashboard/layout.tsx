@@ -208,7 +208,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Header */}
         <header
-          className={`${HEADER_HEIGHT} glass mx-3 mt-3 rounded-2xl px-4 flex items-center gap-3 flex-shrink-0`}
+          className={`${HEADER_HEIGHT} glass relative z-30 mx-3 mt-3 rounded-2xl px-4 flex items-center gap-3 flex-shrink-0`}
         >
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}

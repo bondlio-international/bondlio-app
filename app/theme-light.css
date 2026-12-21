@@ -633,3 +633,11 @@ html:not(.light) {
 }
 :root { --mobile-menu: rgba(17,32,37,0.97); }
 html.light { --mobile-menu: #fff; }
+/* open dropdowns stay above the glass cards that follow them */
+main :is(.bg-white,.glass):not(.fixed):focus-within { position: relative; z-index: 40; }
+:root { --preview-bg: rgba(10,22,26,0.55); }
+html.light { --preview-bg: #777373; }
+/* tables: no row divider lines, glass shows through */
+tbody tr, tbody td, tbody th { border-top-color: transparent !important; border-bottom-color: transparent !important; }
+tbody { --tw-divide-y-reverse: 0; }
+tbody > * + * { border-top-color: transparent !important; }

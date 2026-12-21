@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
+import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus, ChevronUp, ChevronDown, ChevronsUpDown, CigaretteOff, WineOff, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
@@ -61,6 +61,7 @@ export default function ReportsPage() {
   const [workLookup, setWorkLookup] = useState<{ name: string; name_en?: string }[]>([])
   const [loading, setLoading] = useState(true)
   const [current, setCurrent] = useState(0)
+  const [bulk, setBulk] = useState<string | null>(null)
   // Liste sıralaması: varsayılan aciliyet (kalan gün)
   const [sortBy, setSortBy] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'left', dir: 1 })
   const [cardScale, setCardScale] = useState(1)
@@ -89,9 +90,9 @@ export default function ReportsPage() {
       room: 'Özel Oda',
       pets: 'Evcil Hayvan',
       salary: 'MAAŞ',
-      noSmoking: '🚭 Sigara İçemez',
-      noAlcohol: '🚫 Alkol İçemez',
-      legal: '📋 Legal',
+      noSmoking: 'Sigara İçemez',
+      noAlcohol: 'Alkol İçemez',
+      legal: 'Legal',
       privateRoom: 'Özel Oda Mevcut',
       petsHome: 'Evcil Hayvan',
       responsibilities: 'Sorumluluklar',
@@ -114,9 +115,9 @@ export default function ReportsPage() {
       room: 'Private Room',
       pets: 'PETS',
       salary: 'SALARY',
-      noSmoking: '🚭 Non-Smoker',
-      noAlcohol: '🚫 No Alcohol',
-      legal: '📋 Legal Required',
+      noSmoking: 'Non-Smoker',
+      noAlcohol: 'No Alcohol',
+      legal: 'Legal Required',
       privateRoom: 'Private Room Provided',
       petsHome: 'Pets at Home',
       responsibilities: 'RESPONSIBILITIES',
@@ -186,6 +187,39 @@ export default function ReportsPage() {
     link.href = dataUrl
     link.click()
   }
+
+  // Tüm aktif ilanları tek tek kartı çizip JPG yapar; telefonda paylaş menüsü (WhatsApp), bilgisayarda indirir
+  const allImages = async (share: boolean) => {
+    const start = current
+    const files: File[] = []
+    try {
+      for (let i = 0; i < sorted.length; i++) {
+        setBulk(`${i + 1}/${sorted.length}`)
+        setCurrent(i)
+        await new Promise(res => setTimeout(res, 450))
+        const card = document.getElementById('story-card')
+        if (!card) continue
+        const q = sorted[i]
+        const blob: Blob = await domtoimage.toBlob(card, { quality: 0.95, scale: 2, bgcolor: '#142029' })
+        const jpg = await new Promise<Blob>(res => {
+          const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d')!.drawImage(img, 0, 0); c.toBlob(b => res(b!), 'image/jpeg', 0.95) }; img.src = URL.createObjectURL(blob)
+        })
+        files.push(new File([jpg], `bondlio-${q.service?.split('/')[0].trim() || 'ilan'}-${q.id}.jpg`, { type: 'image/jpeg' }))
+      }
+      if (share && navigator.canShare?.({ files })) {
+        await navigator.share({ files, title: 'Bondlio' }).catch(() => {})
+      } else {
+        for (const file of files) {
+          const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click()
+          await new Promise(res => setTimeout(res, 300))
+        }
+      }
+    } finally {
+      setCurrent(start); setBulk(null)
+    }
+  }
+  const [canShareFiles, setCanShareFiles] = useState(false)
+  useEffect(() => { setCanShareFiles(!!navigator.canShare && /Android|iPhone|iPad/i.test(navigator.userAgent)) }, [])
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#1a1a1a' }}>
@@ -320,7 +354,7 @@ export default function ReportsPage() {
 
       {/* ---------- Sağ: seçili iş ilanı ---------- */}
     <div id="offer-view" className="w-full rounded-2xl scroll-mt-3" style={{
-      background: '#777373', minHeight: '85vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
+      background: 'var(--preview-bg)', minHeight: '85vh', display: 'flex', flexDirection: 'column', alignItems: 'center',
       justifyContent: 'flex-start', padding: '12px 5px'
     }}>
 
@@ -363,6 +397,14 @@ export default function ReportsPage() {
           }}>
           ⬇ JPG
         </button>
+        <button onClick={() => allImages(false)} disabled={!!bulk} style={{ background: 'var(--card)', color: 'var(--brand)', border: '1px solid var(--brand)', borderRadius: '12px', padding: '10px 16px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
+          {bulk ? '⏳ ' + bulk : tx(lang, '⬇ Tümü', '⬇ All')}
+        </button>
+        {canShareFiles && (
+          <button onClick={() => allImages(true)} disabled={!!bulk} style={{ background: '#25D366', color: '#fff', border: 'none', borderRadius: '12px', padding: '10px 16px', fontSize: '12px', fontWeight: '700', cursor: 'pointer' }}>
+            {tx(lang, 'Paylaş', 'Share')}
+          </button>
+        )}
 
         {/* TR/EN Toggle */}
         <div style={{ display: 'flex', borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.2)' }}>
@@ -397,7 +439,7 @@ export default function ReportsPage() {
         overflow: 'hidden',
         position: 'relative',
         fontFamily: "'Poppins', sans-serif",
-        background: 'radial-gradient(260px 220px at 100% 45%, rgba(255,190,150,0.45), transparent 70%), radial-gradient(240px 220px at 0% 75%, rgba(255,214,186,0.55), transparent 70%), linear-gradient(180deg, #FFF3EA 0%, #FDE9DC 55%, #FBDCC8 100%)',
+        background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0) 0 10px, rgba(200,225,240,0.07) 22px, rgba(255,255,255,0) 34px 44px, rgba(220,235,245,0.045) 54px, rgba(255,255,255,0) 64px 76px), radial-gradient(260px 300px at 100% 30%, rgba(70,110,140,0.45), transparent 70%), linear-gradient(180deg, #1B2A36 0%, #142029 55%, #0E171E 100%)',
         boxShadow: '0 25px 60px rgba(0,0,0,0.5)',
         display: 'flex',
         flexDirection: 'column',
@@ -483,78 +525,78 @@ export default function ReportsPage() {
         </div>
 
         {/* İçerik */}
-        <div style={{ padding: '4px 0', margin: '8px 10px 0', flex: 1, display: 'flex', flexDirection: 'column', background: 'rgba(255,255,255,0.78)', borderRadius: '18px', border: '1px solid rgba(232,103,58,0.12)', boxShadow: '0 4px 16px rgba(232,103,58,0.08)' }}>
+        <div style={{ padding: '4px 0', margin: '8px 10px 0', flex: 1, display: 'flex', flexDirection: 'column', background: 'linear-gradient(160deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.12) 100%)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', borderRadius: '18px', border: '1px solid rgba(255,255,255,0.22)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 8px 24px rgba(0,0,0,0.25)' }}>
 
           {/* Lokasyon */}
           {location && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
-              <MapPin size={14} color="#E8673A" />
-              <span style={{ fontSize: '15px', fontWeight: '700', color: '#4A4A4A' }}>{location}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 20px', borderBottom: '1px solid rgba(255,255,255,0.14)' }}>
+              <MapPin size={14} color="#F6A27A" />
+              <span style={{ fontSize: '15px', fontWeight: '700', color: '#F1F4F7' }}>{location}</span>
             </div>
           )}
 
           {/* Bilgiler — tablo satırları (hep görünür, boşsa 0 / —) */}
           <Row>
-            <Users size={14} color="#E8673A" />
-            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+            <Users size={14} color="#F6A27A" />
+            <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
               {r.num_kids ?? 0} {L.person}{r.kids_ages ? ` (${L.kids}: ${r.kids_ages})` : ''}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
-              <BadgeInfo size={14} color="#E8673A" />
-              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              <BadgeInfo size={14} color="#F6A27A" />
+              <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
                 {`${L.age}: `}{r.min_age && r.max_age ? `${r.min_age} - ${r.max_age}` : r.min_age ? `Min ${r.min_age}` : r.max_age ? `Max ${r.max_age}` : '—'}
               </span>
             </span>
           </Row>
 
           <Row>
-            <Globe size={14} color="#E8673A" />
-            <span style={{ fontSize: '12px', color: '#E8673A', fontWeight: '600' }}>
+            <Globe size={14} color="#F6A27A" />
+            <span style={{ fontSize: '12px', color: '#F6A27A', fontWeight: '600' }}>
               {r.desired_nationality?.length ? r.desired_nationality.map(n => reportLang === 'tr' ? n : toEn(n, natLookup)).join(', ') : L.anyNationality}
             </span>
           </Row>
 
           <Row>
-            <Languages size={14} color="#E8673A" />
-            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+            <Languages size={14} color="#F6A27A" />
+            <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
               {r.language_pref?.length ? r.language_pref.map(l => toEn(l, langLookup)).join(', ') : '—'}
             </span>
           </Row>
 
           <Row>
-            <Calendar size={14} color="#E8673A" />
-            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+            <Calendar size={14} color="#F6A27A" />
+            <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
               {`${L.start}: `}{r.desired_start ? fmtDate(r.desired_start) : (reportLang === 'tr' ? 'Hemen' : 'ASAP')}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
-              <BookOpen size={14} color="#E8673A" />
-              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              <BookOpen size={14} color="#F6A27A" />
+              <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
                 {r.religion_pref ? (reportLang === 'tr' ? r.religion_pref : toEn(r.religion_pref, relLookup)) : L.religionPreference}
               </span>
             </span>
           </Row>
 
           <Row>
-            <BedDouble size={14} color="#E8673A" />
-            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+            <BedDouble size={14} color="#F6A27A" />
+            <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
               {r.private_room ? L.privateRoom : (reportLang === 'tr' ? 'Özel Oda Yok' : 'No Private Room')}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
-              <PawPrint size={14} color="#E8673A" />
-              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              <PawPrint size={14} color="#F6A27A" />
+              <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
                 {r.has_pet ? L.petsHome : (reportLang === 'tr' ? 'Evcil Hayvan Yok' : 'No Pets')}
               </span>
             </span>
           </Row>
 
           <Row>
-            <Home size={14} color="#E8673A" />
-            <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+            <Home size={14} color="#F6A27A" />
+            <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
               {r.home_type ? (reportLang === 'en' ? r.home_type.replace('kat)', r.home_type.includes('(1') ? 'floor)' : 'floors)') : r.home_type) : '—'}
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: 'auto' }}>
-              <UserPlus size={14} color="#E8673A" />
-              <span style={{ fontSize: '12px', color: '#4A4A4A' }}>
+              <UserPlus size={14} color="#F6A27A" />
+              <span style={{ fontSize: '12px', color: '#F1F4F7' }}>
                 {r.other_help == null ? '—' : r.other_help ? L.otherHelpYes : L.otherHelpNo}
               </span>
             </span>
@@ -564,8 +606,8 @@ export default function ReportsPage() {
           {r.responsibilities?.length > 0 && (
             <div style={{ padding: '7px 20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                <ClipboardList size={14} color="#E8673A" />
-                <span style={{ fontSize: '11px', color: '#9CA3AF', fontWeight: '600', letterSpacing: '0.5px' }}>{L.responsibilities}</span>
+                <ClipboardList size={14} color="#F6A27A" />
+                <span style={{ fontSize: '11px', color: '#B8C4CE', fontWeight: '600', letterSpacing: '0.5px' }}>{L.responsibilities}</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                 {[...r.responsibilities].sort((a, b) => {
@@ -580,7 +622,7 @@ export default function ReportsPage() {
                   const respItem = respLookup.find(l => l.name === resp)
                   const respLabel = reportLang === 'en' && respItem?.name_en ? respItem.name_en : resp
                   return (
-                    <span key={resp} style={{ border: '1px solid #ede9e3', borderRadius: '20px', padding: '2px 10px', fontSize: '11px', color: '#4A4A4A', fontWeight: '500' }}>
+                    <span key={resp} style={{ border: '1px solid rgba(246,162,122,0.75)', background: 'rgba(246,162,122,0.10)', borderRadius: '20px', padding: '2px 10px', fontSize: '11px', color: '#F1F4F7', fontWeight: '500' }}>
                       {respLabel}
                     </span>
                   )
@@ -594,9 +636,9 @@ export default function ReportsPage() {
           {/* Koşullar */}
           {(!r.smoking_ok || !r.drinking_ok || r.legal_required) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', padding: '7px 20px' }}>
-              {!r.smoking_ok && <span style={{ color: '#EF4444', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid #FCA5A5' }}>{L.noSmoking}</span>}
-              {!r.drinking_ok && <span style={{ color: '#EF4444', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid #FCA5A5' }}>{L.noAlcohol}</span>}
-              {r.legal_required && <span style={{ color: '#E8673A', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid #E8673A' }}>{L.legal}</span>}
+              {!r.smoking_ok && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#FCA5A5', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid rgba(252,165,165,0.6)', background: 'rgba(255,255,255,0.06)' }}><CigaretteOff size={12} />{L.noSmoking}</span>}
+              {!r.drinking_ok && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#FCA5A5', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid rgba(252,165,165,0.6)', background: 'rgba(255,255,255,0.06)' }}><WineOff size={12} />{L.noAlcohol}</span>}
+              {r.legal_required && <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#F6A27A', fontSize: '11px', fontWeight: '600', padding: '3px 10px', borderRadius: '20px', border: '1px solid rgba(246,162,122,0.7)', background: 'rgba(255,255,255,0.06)' }}><ShieldCheck size={12} />{L.legal}</span>}
             </div>
           )}
 
@@ -626,8 +668,8 @@ export default function ReportsPage() {
           alignItems: 'center',
           justifyContent: 'space-between',
         }}>
-          <span style={{ color: '#B5704F', fontSize: '11px', fontWeight: 600 }}>bondlio.com</span>
-          <span style={{ color: '#B5704F', fontSize: '11px', fontWeight: 600 }}>People · Trust · Connect</span>
+          <span style={{ color: 'rgba(235,242,247,0.92)', fontSize: '11px', fontWeight: 600 }}><span style={{ color: '#FFC9A8' }}>bondlio</span>.com</span>
+          <span style={{ color: 'rgba(235,242,247,0.92)', fontSize: '11px', fontWeight: 600 }}>People <span style={{ color: '#FFC9A8' }}>·</span> Trust <span style={{ color: '#FFC9A8' }}>·</span> Connect</span>
         </div>
 
       </div>
@@ -663,7 +705,7 @@ function InfoItem({ icon: Icon, value, highlight }: {
 /** One line of the job offer card (always shown, so cards have the same rows). */
 function Row({ children }: { children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 20px', borderBottom: '1px solid rgba(0,0,0,0.07)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 20px' }}>
       {children}
     </div>
   )
