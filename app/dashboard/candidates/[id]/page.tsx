@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, FolderOpen, ClipboardList, Sparkles, UserCheck, StickyNote,
-  Cigarette, Wine, Waves, PawPrint, ArrowRightFromLine, Languages, BookOpen, Briefcase, Wallet, CalendarClock, Plus, ShieldCheck, Building2, Handshake,
+  Cigarette, Wine, Waves, PawPrint, ArrowRightFromLine, Languages, BookOpen, Briefcase, Wallet, CalendarClock, Plus, ShieldCheck, Building2, Handshake, MessageSquare
 } from 'lucide-react'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { createClient } from '@/lib/supabase/client'
@@ -243,7 +243,7 @@ export default function CandidateCardPage() {
                   {j && <StageProgress stages={lookups.requestStages} current={j.stage} lost={REQ_LOST} lang={lang} compact />}
                   <Pill color={funnelColor(m.status)} solid>{lang === 'en' ? FUNNEL.find(f => f.name === m.status)?.name_en ?? m.status : m.status}</Pill>
                 </div>
-                {m.note && <p className="px-4 py-2 text-xs" style={{ color: C.text }}>💬 {m.note}</p>}
+                {m.note && <p className="px-4 py-2 text-xs flex items-start gap-1.5" style={{ color: C.text }}><MessageSquare size={13} className="mt-0.5 flex-shrink-0" style={{ color: C.muted }} />{m.note}</p>}
               </div>
             )
           })

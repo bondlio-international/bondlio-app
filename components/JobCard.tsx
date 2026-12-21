@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import {
   Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
   Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
-  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, Search,
+  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, Search, TriangleAlert
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -1143,7 +1143,7 @@ function CandidatePicker({ options, countryName, lang, disabled, onPick }: {
           ) : list.map(({ c, country }, k) => (
             <button key={c.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(c.id)} onMouseEnter={() => setHi(k)}
               className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? 'rgba(243,239,255,0.13)' : undefined, color: C.text }}>
-              {c.blacklist && <span title={tx(lang, 'Kara listede', 'Blacklisted')}>⚠</span>}
+              {c.blacklist && <span title={tx(lang, 'Kara listede', 'Blacklisted')}><TriangleAlert size={13} style={{ color: '#F87171' }} /></span>}
               <span className="font-medium truncate">{c.full_name}</span>
               <span className="ml-auto shrink-0" style={{ color: C.muted }}>{country}{country ? ' · ' : ''}#{c.id}</span>
             </button>

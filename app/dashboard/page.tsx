@@ -337,7 +337,7 @@ export default function DashboardPage() {
                         action={<Link href="/dashboard/collections" className="text-xs font-semibold inline-flex items-center gap-1" style={{ color: C.brand }}>
                           {tx(lang, 'Tahsilat', 'Collections')} <ArrowRight size={12} /></Link>}>
                         {!fin ? <Empty>{tx(lang, 'Yükleniyor…', 'Loading…')}</Empty>
-                          : !fin.receivables.length ? <Empty>{tx(lang, 'Alınacak para yok 🎉', 'Nothing to collect 🎉')}</Empty> : (
+                          : !fin.receivables.length ? <Empty>{tx(lang, 'Alınacak para yok', 'Nothing to collect')}</Empty> : (
                             <ul className="divide-y divide-[var(--line)] max-h-80 overflow-y-auto">
                               {fin.receivables.map(r => {
                                 const days = daysUntil(r.nextDue)

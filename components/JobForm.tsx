@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { DateInput } from '@/components/DateInput'
-import { X, Briefcase, Home, Wallet, UserSearch, CalendarDays, StickyNote } from 'lucide-react'
+import { X, Briefcase, Home, Wallet, UserSearch, CalendarDays, StickyNote, Bell } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { useLookups } from '@/lib/useLookups'
 import { showName, getLabels } from '@/lib/i18n'
@@ -399,10 +399,10 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
               <Field label={L.desiredStart}>
                 <DateInput value={form.desired_start} onValueChange={value => set('desired_start', value)} className={inp} style={inpStyle} />
               </Field>
-              <Field label={`🔔 ${L.alertDate}`}>
+              <Field label={<><Bell size={12} />{L.alertDate}</>}>
                 <DateInput value={form.alert_date} onValueChange={value => set('alert_date', value)} className={inp} style={inpStyle} />
               </Field>
-              <Field label={`🔔 ${en ? 'Time' : 'Saat'}`}>
+              <Field label={<><Bell size={12} />{en ? 'Time' : 'Saat'}</>}>
                 <input type="time" value={form.alert_time} onChange={e => set('alert_time', e.target.value)} className={inp} style={inpStyle} />
               </Field>
               <Field label={L.farewellDate}>
@@ -457,10 +457,10 @@ function Section({ icon, title, hint, children }: { icon: ReactNode; title: stri
   )
 }
 
-function Field({ label, wide, className, children }: { label: string; wide?: boolean; className?: string; children: ReactNode }) {
+function Field({ label, wide, className, children }: { label: ReactNode; wide?: boolean; className?: string; children: ReactNode }) {
   return (
     <div className={className ?? (wide ? 'col-span-full sm:col-span-2' : '')}>
-      <label className="block text-xs font-medium text-gray-500 mb-1">{label}</label>
+      <label className="flex items-center gap-1 text-xs font-medium text-gray-500 mb-1">{label}</label>
       {children}
     </div>
   )

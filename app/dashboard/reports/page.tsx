@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus, ChevronUp, ChevronDown, ChevronsUpDown, CigaretteOff, WineOff, ShieldCheck, Download, Share2, Send } from 'lucide-react'
+import { Users, Globe, Languages, BookOpen, Calendar, Home, PawPrint, BadgeInfo, ClipboardList, MapPin, BedDouble, UserPlus, ChevronUp, ChevronDown, ChevronsUpDown, CigaretteOff, WineOff, ShieldCheck, Download, Share2, Send, Loader2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
@@ -330,7 +330,7 @@ export default function ReportsPage() {
             <button onClick={async () => saveFiles(await makeFiles(sorted, picked))} disabled={!!bulk || picked.length === 0}
               title={tx(lang, 'Seçilenleri indir', 'Download selected')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold disabled:opacity-40" style={{ color: 'var(--brand)', border: '1px solid var(--brand)' }}>
-              {bulk && !ready ? '⏳ ' + bulk : <><Download size={15} />{tx(lang, 'İndir', 'Download')} ({picked.length})</>}
+              {bulk && !ready ? <><Loader2 size={15} className="animate-spin" />{bulk}</> : <><Download size={15} />{tx(lang, 'İndir', 'Download')} ({picked.length})</>}
             </button>
             {ready ? (
               <button onClick={sendReady} title={tx(lang, "WhatsApp'a gönder", 'Send to WhatsApp')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white animate-pulse" style={{ background: '#25D366' }}>
@@ -339,7 +339,7 @@ export default function ReportsPage() {
             ) : (
               <button onClick={async () => { const fs = await makeFiles(sorted, picked); if (fs.length) setReady(fs) }} disabled={!!bulk || picked.length === 0}
                 title={tx(lang, 'Seçilenleri paylaş', 'Share selected')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white disabled:opacity-40" style={{ background: '#25D366' }}>
-                {bulk && !ready ? '⏳' : <Share2 size={15} />}{tx(lang, 'Paylaş', 'Share')} ({picked.length})
+                {bulk && !ready ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} />}{tx(lang, 'Paylaş', 'Share')} ({picked.length})
               </button>
             )}
           </div>
@@ -438,6 +438,7 @@ export default function ReportsPage() {
 
         <button onClick={downloadImage}
           style={{
+            display: 'inline-flex', alignItems: 'center', gap: '6px',
             background: 'var(--card)',
             color: 'var(--brand)',
             border: '1px solid var(--brand)',
@@ -447,7 +448,7 @@ export default function ReportsPage() {
             fontWeight: '700',
             cursor: 'pointer',
           }}>
-          ⬇ JPG
+          <Download size={15} />JPG
         </button>
 
         {/* TR/EN Toggle */}

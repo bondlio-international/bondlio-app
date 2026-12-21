@@ -12,12 +12,17 @@ import type { EventInput } from '@fullcalendar/react'
 import '@fullcalendar/react/skeleton.css'
 import '@fullcalendar/react/themes/classic/theme.css'
 import '@fullcalendar/react/themes/classic/palette.css'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Phone, Bell, Rocket, PhoneCall, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { fetchCalendarRaw, buildEvents, CAL_TYPES, DONE_COLOR, type CalType, type CalEvent } from '@/lib/calendar'
 import { gcalSyncNow } from '@/lib/gcal-client'
 import { C, tx, Tip, daysUntil, fmtDate } from '@/components/ui'
+
+// Olay türü ikonları (başlıktaki emoji yerine; Google Takvim'e giden başlık değişmez)
+const TYPE_ICON: Record<string, LucideIcon> = { call: Phone, alert: Bell, start: Rocket, followup: PhoneCall, guarantee: ShieldCheck, installment: Wallet }
+const noEmoji = (s: string) => s.replace(/^[\p{Extended_Pictographic}\uFE0F]+\s*/u, '')
+function EvIcon({ type }: { type?: string }) { const I = type ? TYPE_ICON[type] : undefined; return I ? <I size={12} className="flex-shrink-0" /> : null }
 
 export default function CalendarPage() {
   const router = useRouter()
@@ -48,12 +53,12 @@ export default function CalendarPage() {
       const color = e.done ? DONE_COLOR : overdue ? '#dc8e8e' : def.color
       return {
         id: e.key,
-        title: e.title,
+        title: noEmoji(e.title),
         start: e.time ? `${e.date}T${e.time}` : e.date,
         allDay: !e.time,
         color,
         contrastColor: '#fff',
-        extendedProps: { employerId: e.employerId },
+        extendedProps: { employerId: e.employerId, type: e.type },
       }
     }), [all, types, canSeeMoney])
 
@@ -140,6 +145,13 @@ export default function CalendarPage() {
               aspectRatio={2.6}
               dayMaxEvents={3}
               events={events}
+              eventContent={arg => (
+                <span className="flex items-center gap-1 overflow-hidden px-0.5">
+                  <EvIcon type={arg.event.extendedProps.type} />
+                  {arg.timeText && <b className="flex-shrink-0">{arg.timeText}</b>}
+                  <span className="truncate">{arg.event.title}</span>
+                </span>
+              )}
               eventClick={info => { const id = info.event.extendedProps.employerId; if (id) router.push(`/dashboard/employers/${id}`) }}
             />
           )}
@@ -185,7 +197,7 @@ function PhoneAgenda({ events, lang, month, setMonth, onOpen }: {
               className="w-full flex items-start gap-2 px-2 py-2 text-left text-sm" style={{ borderBottom: `1px solid ${C.border}` }}>
               <span className="w-2.5 h-2.5 rounded-full mt-1 flex-shrink-0" style={{ background: String(e.color) }} />
               {!e.allDay && <span className="text-xs font-semibold mt-0.5 flex-shrink-0" style={{ color: C.text }}>{String(e.start).slice(11, 16)}</span>}
-              <span className="flex-1 min-w-0" style={{ color: C.text }}>{e.title}</span>
+              <span className="flex-1 min-w-0 flex items-start gap-1.5" style={{ color: C.text }}><span className="mt-1"><EvIcon type={(e.extendedProps as { type?: string })?.type} /></span>{e.title}</span>
             </button>
           ))}
         </div>

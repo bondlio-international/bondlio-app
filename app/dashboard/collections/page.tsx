@@ -256,7 +256,7 @@ export default function CollectionsPage() {
                   <th className={`${th} text-right`}>{tx(lang, 'Kalan', 'Remaining')}</th><th className={`${th} text-right`}>{tx(lang, 'Gecikmiş', 'Overdue')}</th>
                 </tr></thead>
                 <tbody>
-                  {employerRows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-xs" style={{ color: C.muted }}>{tx(lang, 'Kalan bakiye yok 🎉', 'Nothing to collect 🎉')}</td></tr>}
+                  {employerRows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-xs" style={{ color: C.muted }}>{tx(lang, 'Kalan bakiye yok', 'Nothing to collect')}</td></tr>}
                   {employerRows.map(r => (
                     <tr key={`${r.empId}|${r.cur}`} style={{ borderTop: '1px solid var(--line2)' }}>
                       <td className="px-3 py-2">{empLink(r.m)} {r.n > 1 && <span className="text-xs" style={{ color: C.muted }}>({r.n} {tx(lang, 'yerleşme', 'placements')})</span>}</td>
