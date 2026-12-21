@@ -442,7 +442,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
   )
 }
 
-export const HOME_TYPES = ['3+1', '4+1', '5+1', 'Villa (1 kat)', 'Villa (2 kat)', 'Villa (3 kat)', 'Villa (4 kat)']
+export const HOME_TYPES = ['2+1', '3+1', '4+1', '5+1', 'Villa (1 kat)', 'Villa (2 kat)', 'Villa (3 kat)', 'Villa (4 kat)']
 
 function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint?: string; children: ReactNode }) {
   return (
