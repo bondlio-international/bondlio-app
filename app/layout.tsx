@@ -9,7 +9,6 @@ const nunito = Nunito({
 })
 
 export const metadata: Metadata = {
-  title: 'Bondlio Management',
   description: 'Bondlio Management',
   icons: {
     icon: '/favicon.ico',

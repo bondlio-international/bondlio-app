@@ -649,3 +649,8 @@ tbody > * + * { border-top-color: transparent !important; }
 .bx-check:checked::after { content: ''; width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px,-1px); }
 html.light .bx-check { border-color: #cbd5e1; background: #fff; }
 html.light .bx-check:checked { background: #E8794A; border-color: #E8794A; }
+
+/* menus opened over the page (portal): solid, not glass */
+:root { --menu-bg: #20333a; }
+html.light { --menu-bg: #fff; }
+.fixed.bg-white { background-color: var(--menu-bg) !important; backdrop-filter: none; }

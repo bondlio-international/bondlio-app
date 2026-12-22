@@ -54,6 +54,8 @@ const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'w
   { key: 'Önerildi', tr: 'Önerildi', en: 'Suggested', color: '#94A3B8', group: 'wait' },
   { key: 'Sunuldu', tr: 'Sunuldu', en: 'Presented', color: '#0EA5E9', group: 'wait' },
   { key: 'Görüşme', tr: 'Görüşme', en: 'Interview', color: '#F59E0B', group: 'wait' },
+  { key: 'Görüşme - Olumlu', tr: 'Görüşme - Olumlu', en: 'Interview - Positive', color: '#4ADE80', group: 'good' },
+  { key: 'Görüşme - Olumsuz', tr: 'Görüşme - Olumsuz', en: 'Interview - Negative', color: '#F87171', group: 'bad' },
   { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: '#c5aefb', group: 'good' },
   { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: '#8bd1a5', group: 'good' },
   { key: 'Reddedildi', tr: 'Reddedildi', en: 'Rejected', color: '#f7a2a2', group: 'bad' },
@@ -200,7 +202,7 @@ export default function DashboardPage() {
   const newOrders = base?.orders.filter(o => inR(o.created_at)).length ?? 0
   const placements = base?.matches.filter(m => inR(m.start_date)).length ?? 0
   const newCands = base?.cands.filter(c => inR(c.apply_date ?? c.created_at)) ?? []
-  const waiting = base?.rcs.filter(r => ['Önerildi', 'Sunuldu', 'Görüşme'].includes(r.status)).length ?? 0
+  const waiting = base?.rcs.filter(r => ['Önerildi', 'Sunuldu', 'Görüşme', 'Görüşme - Olumlu'].includes(r.status)).length ?? 0
   const unsent = openOrders.filter(o => !o.request_candidates.some(c => c.status !== 'Önerildi')).length
   const replacements = base?.matches.filter(m => m.replacement_requested) ?? []
   const activePlacements = base?.matches.filter(m => m.is_active).length ?? 0

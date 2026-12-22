@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { usePageName } from '@/lib/page-title'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
@@ -44,6 +45,7 @@ export default function AgentCardPage() {
   const { lang, canSeeMoney } = useLang()
 
   const [agent, setAgent] = useState<Agent | null>(null)
+  usePageName(agent?.full_name)
   const [orders, setOrders] = useState<Order[]>([])
   const [placements, setPlacements] = useState<Placement[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])

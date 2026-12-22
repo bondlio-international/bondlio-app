@@ -46,23 +46,27 @@ export const FUNNEL = [
   { name: 'Önerildi', name_en: 'Suggested', color: '#94A3B8' },
   { name: 'Sunuldu', name_en: 'Sent', color: '#9dc1fb' },
   { name: 'Görüşme', name_en: 'Interview', color: '#F59E0B' },
+  { name: 'Görüşme - Olumlu', name_en: 'Interview - Positive', color: '#4ADE80' },
+  { name: 'Görüşme - Olumsuz', name_en: 'Interview - Negative', color: '#F87171' },
   { name: 'Seçildi', name_en: 'Selected', color: '#c5aefb' },
   { name: 'Yerleşti', name_en: 'Placed', color: '#8bd1a5' },
   { name: 'Reddedildi', name_en: 'Rejected', color: '#f7a2a2' },
   { name: 'Vazgeçti', name_en: 'Withdrew', color: 'var(--muted)' },
   { name: 'Müsait Değil', name_en: 'Unavailable', color: 'var(--muted2)' },
 ]
-export const FUNNEL_LOST = ['Reddedildi', 'Vazgeçti', 'Müsait Değil']
+export const FUNNEL_LOST = ['Görüşme - Olumsuz', 'Reddedildi', 'Vazgeçti', 'Müsait Değil']
 // Aday durumu → işin aşaması (ileri gider, geri gitmez) ve adayın genel durumu
-const JOB_STAGE_FOR: Record<string, string> = { 'Önerildi': 'Aday Aranıyor', 'Sunuldu': 'Adaylar Sunuldu', 'Görüşme': 'Görüşme Yapıldı', 'Seçildi': 'Aday Seçildi', 'Yerleşti': 'Yerleşti' }
+const JOB_STAGE_FOR: Record<string, string> = { 'Önerildi': 'Aday Aranıyor', 'Sunuldu': 'Adaylar Sunuldu', 'Görüşme': 'Görüşme Yapıldı', 'Görüşme - Olumlu': 'Görüşme Yapıldı', 'Görüşme - Olumsuz': 'Görüşme Yapıldı', 'Seçildi': 'Aday Seçildi', 'Yerleşti': 'Yerleşti' }
 // 'Müsait Değil' seçilirse aday her yerde müsait değil olur (veritabanı kuralı diğer taleplerdeki açık satırları da çevirir)
-const CAND_AVAIL_FOR: Record<string, string> = { 'Görüşme': 'Görüşme', 'Seçildi': 'Eşleşti', 'Yerleşti': 'Yerleşti', 'Müsait Değil': 'Müsait Değil' }
+const CAND_AVAIL_FOR: Record<string, string> = { 'Görüşme': 'Görüşme', 'Görüşme - Olumlu': 'Görüşme', 'Seçildi': 'Eşleşti', 'Yerleşti': 'Yerleşti', 'Müsait Değil': 'Müsait Değil' }
+// Renkli zemin üstünde yazı: rengin soluk hali zemin, koyu/açık temaya göre okunur hali yazı
+const tinted = (color: string) => ({ background: `color-mix(in srgb, ${color} 20%, transparent)`, color: `color-mix(in srgb, ${color} 55%, var(--tx))`, border: `1px solid color-mix(in srgb, ${color} 45%, transparent)` })
 const funnelColor = (s: string) => FUNNEL.find(f => f.name === s)?.color ?? C.muted
 // Çalışma şekli rozet renkleri (belirgin)
 const WORK_COLOR: Record<string, string> = { 'Yatılı': '#87bac8', 'Gündüzlü': '#92b1f5', 'Yatılı & Gündüzlü': '#be9df6' }
 // Aday satırı sütunları: aday · legal · uyum · not · durum · sil
 // Masaüstünde sütunlar (aday · legal · uyum · not · durum · sil); telefonda alt alta akar
-const FUNNEL_COLS = 'md:grid-cols-[minmax(150px,1.4fr)_minmax(100px,0.9fr)_52px_minmax(140px,2fr)_120px_24px] md:gap-3'
+const FUNNEL_COLS = 'md:grid-cols-[minmax(150px,1.4fr)_minmax(100px,0.9fr)_52px_minmax(140px,2fr)_150px_24px] md:gap-3'
 const FUNNEL_GRID = `flex flex-wrap items-center gap-2 md:grid ${FUNNEL_COLS}`
 const FUNNEL_HEAD = `hidden md:grid ${FUNNEL_COLS}`
 
@@ -269,8 +273,9 @@ export function JobCard({
               <span> · {service || '—'}</span>
             </p>
             {job.work_type && (
-              <span className="px-2 py-0.5 rounded-md text-xs font-bold text-white" style={{ background: workColor }}>
+              <span className="px-2 py-0.5 rounded-md text-xs font-bold" style={tinted(workColor)}>
                 {showName(job.work_type, lookups.workTypes, lang)}
+                {job.work_type.includes('Gündüzlü') && job.work_start && job.work_end && ` · ${job.work_start.slice(0, 5)}–${job.work_end.slice(0, 5)}`}
               </span>
             )}
             {job.max_salary ? (
@@ -321,26 +326,26 @@ export function JobCard({
               <span className="flex-1" />
               <CandidatePicker
                 options={[...candidates.values()].filter(c => !inFunnel.has(c.id) && !placedIds.has(c.id) && c.availability !== 'Yerleşti')}
-                countryName={code => showName(code, lookups.countries, lang)} lang={lang} disabled={busy}
+                countryName={code => showName(code, lookups.countries, lang)} cityName={name => showName(name, lookups.cities, lang)} lang={lang} disabled={busy}
                 onPick={id => addCandidate(id, 'Sunuldu')} />
               <button onClick={() => setShowSuggest(s => !s)}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold"
-                style={showSuggest ? { background: '#c5aefb', color: '#fff' } : { background: 'rgba(243,239,255,0.13)', color: '#be9df6' }}>
+                style={showSuggest ? { background: C.brand, color: '#fff' } : tinted('#be9df6')}>
                 <Sparkles size={12} /> {tx(lang, 'Öneriler', 'Suggestions')}
               </button>
             </div>
 
             {/* 🤖 Öneriler */}
             {showSuggest && (
-              <div className="mb-3 rounded-xl p-2" style={{ background: 'rgba(250,248,255,0.13)', border: '1px dashed #c4b5fd' }}>
+              <div className="mb-3 rounded-xl p-2" style={{ background: 'var(--menu-bg)', border: `1px solid ${C.border}` }}>
                 {suggestions.length === 0 ? (
                   <p className="text-xs p-2" style={{ color: C.muted }}>{tx(lang, 'Uygun aday bulunamadı.', 'No eligible applicants.')}</p>
                 ) : suggestions.map(({ c, score }) => (
-                  <div key={c.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white">
+                  <div key={c.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-orange-50">
                     <ScoreBadge percent={score.percent} />
                     <span className="text-sm font-medium min-w-[150px]" style={{ color: C.text }}>{c.full_name}</span>
-                    <span className="text-xs" style={{ color: C.muted }}>
-                      {[showName(c.origin_country ?? '', lookups.countries, lang), ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+                    <span className="text-xs" style={{ color: 'var(--muted2)' }}>
+                      {[showName(c.origin_country ?? '', lookups.countries, lang), showName(c.current_city ?? '', lookups.cities, lang), ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
                     </span>
                     <span className="flex-1" />
                     <ScoreLamps score={score} lang={lang} />
@@ -420,8 +425,8 @@ export function JobCard({
                       {/* durum */}
                       <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy}
                         className="w-auto md:w-full ml-auto md:ml-0 px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
-                        style={{ background: funnelColor(row.status), color: '#fff', border: 'none' }}>
-                        {FUNNEL.map(f => <option key={f.name} value={f.name} style={{ background: 'var(--card)', color: C.text }}>{lang === 'en' ? f.name_en : f.name}</option>)}
+                        style={tinted(funnelColor(row.status))}>
+                        {FUNNEL.map(f => <option key={f.name} value={f.name}>{lang === 'en' ? f.name_en : f.name}</option>)}
                       </select>
                       <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>
                     </div>
@@ -1066,8 +1071,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
 const fold = (v: string) => v.toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
 
 /** Yazdıkça arayan aday seçici: adın, ülkenin, telefonun ya da numaranın herhangi bir yerinde geçenleri getirir. */
-function CandidatePicker({ options, countryName, lang, disabled, onPick }: {
-  options: MatchCandidate[]; countryName: (code: string) => string; lang: string; disabled: boolean; onPick: (id: number) => void
+function CandidatePicker({ options, countryName, cityName, lang, disabled, onPick }: {
+  options: MatchCandidate[]; countryName: (code: string) => string; cityName: (name: string) => string; lang: string; disabled: boolean; onPick: (id: number) => void
 }) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
@@ -1081,7 +1086,7 @@ function CandidatePicker({ options, countryName, lang, disabled, onPick }: {
     const place = () => {
       const r = box.current?.getBoundingClientRect()
       if (!r) return
-      const width = Math.max(r.width, Math.min(320, window.innerWidth - 16))
+      const width = Math.max(r.width, Math.min(420, window.innerWidth - 16))
       const left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8))
       const up = window.innerHeight - r.bottom < 300 && r.top > window.innerHeight - r.bottom
       setPos({ top: up ? r.top - 4 : r.bottom + 4, left, width, up })
@@ -1142,10 +1147,12 @@ function CandidatePicker({ options, countryName, lang, disabled, onPick }: {
             <p className="px-3 py-2 text-xs" style={{ color: C.muted }}>{tx(lang, 'Eşleşen aday yok', 'No matching applicant')}</p>
           ) : list.map(({ c, country }, k) => (
             <button key={c.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(c.id)} onMouseEnter={() => setHi(k)}
-              className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? 'rgba(243,239,255,0.13)' : undefined, color: C.text }}>
+              className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? 'var(--color-orange-50)' : undefined, color: C.text }}>
               {c.blacklist && <span title={tx(lang, 'Kara listede', 'Blacklisted')}><TriangleAlert size={13} style={{ color: '#F87171' }} /></span>}
               <span className="font-medium truncate">{c.full_name}</span>
-              <span className="ml-auto shrink-0" style={{ color: C.muted }}>{country}{country ? ' · ' : ''}#{c.id}</span>
+              <span className="ml-auto shrink-0" style={{ color: 'var(--muted2)' }}>
+                {[country, c.current_city ? cityName(c.current_city) : '', ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : ''].filter(x => x && x !== '—').join(' · ')}
+              </span>
             </button>
           ))}
         </div>,

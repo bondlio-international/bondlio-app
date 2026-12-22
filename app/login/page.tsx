@@ -32,6 +32,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4"
       style={{ background: 'var(--bg2)' }}>
+      <title>Giriş · Bondlio Management</title>
       <div className="bg-white rounded-2xl shadow-sm w-full max-w-md p-8"
         style={{ border: '1px solid var(--line)' }}>
 

@@ -31,6 +31,7 @@ import { LookupsProvider } from '@/lib/useLookups'
 import { DialogHost } from '@/components/Dialogs'
 import { CommissionPayHost } from '@/components/CommissionPay'
 import { useLang } from '@/lib/LangContext'
+import { PageTitle } from '@/lib/page-title'
 
 
 type MenuItem = { href: string; labelTr: string; labelEn: string; icon: typeof LayoutDashboard; tint: string }
@@ -313,8 +314,11 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
     else if (hidden.some(h => pathname.startsWith(h))) router.replace(home)
   }, [roleReady, groups, pathname, router])
   const isActiveHref = (href: string) => href === '/dashboard' ? pathname === href : pathname.startsWith(href)
+  const page = menuGroups.flatMap(g => g.items).find(i => isActiveHref(i.href))
+  const section = page ? (lang === 'tr' ? page.labelTr : page.labelEn) : pathname.startsWith('/dashboard/profile') ? (lang === 'tr' ? 'Profilim' : 'My Profile') : undefined
   return (
     <>
+      <PageTitle section={section} />
       {groups.map((group, gi) => (
         <div key={group.tr} className="mb-2">
           {gi > 0 && <div className="mx-4 mb-2" style={{ borderTop: '1px solid var(--line)' }} />}

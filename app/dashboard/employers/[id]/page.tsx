@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { usePageName } from '@/lib/page-title'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
@@ -29,6 +30,7 @@ export default function EmployerCardPage() {
   const { lang, canSeeMoney, isAdmin } = useLang()
 
   const [emp, setEmp] = useState<Employer | null>(null)
+  usePageName(emp?.full_name)
   const [jobs, setJobs] = useState<JobRow[]>([])
   const [funnel, setFunnel] = useState<FunnelRow[]>([])
   const [placements, setPlacements] = useState<Placement[]>([])

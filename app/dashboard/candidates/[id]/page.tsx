@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { usePageName } from '@/lib/page-title'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
@@ -45,6 +46,7 @@ export default function CandidateCardPage() {
   const { lang } = useLang()
 
   const [cand, setCand] = useState<Candidate | null>(null)
+  usePageName(cand?.full_name)
   const [members, setMembers] = useState<Membership[]>([])
   const [placements, setPlacements] = useState<Placement[]>([])
   const [openJobs, setOpenJobs] = useState<JobWithEmp[]>([])
