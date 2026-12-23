@@ -77,6 +77,8 @@ export const LEGAL: Record<string, Txt & { program: string | null }> = {
   work_permit: { tr: 'Çalışma izni var', en: 'Has work permit', program: 'Çalışma İzni' },
   residence: { tr: 'Oturma izni var', en: 'Has residence permit', program: 'Oturma izni' },
   in_progress: { tr: 'İşlemleri devam ediyor', en: 'In progress', program: 'İşlemleri Devam' },
+  tourist_visa: { tr: 'Turist vizesi var', en: 'Has tourist visa', program: 'Turist Vizesi' },
+  amnesty: { tr: 'Legal olabilir (af)', en: 'Can become legal (amnesty)', program: "Af'tan faydalanabilir" },
   none: { tr: 'Henüz izni yok', en: 'No permit yet', program: null },
 }
 

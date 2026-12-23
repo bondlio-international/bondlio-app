@@ -193,7 +193,7 @@ export default function ApplicationsPage() {
             </p>
             <p className="text-xs" style={{ color: C.muted }}>{appLocation(r)}</p>
             {r.legal_status && (
-              <p className="text-xs" style={{ color: r.legal_status === 'none' ? C.red : r.legal_status === 'in_progress' ? '#daa984' : '#8bd1a5' }}>
+              <p className="text-xs" style={{ color: r.legal_status === 'none' ? C.red : ['in_progress', 'tourist_visa', 'amnesty'].includes(r.legal_status) ? '#daa984' : '#8bd1a5' }}>
                 {t(LEGAL[r.legal_status])}
               </p>
             )}
