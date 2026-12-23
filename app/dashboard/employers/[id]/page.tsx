@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
-  UserCheck, Wallet, StickyNote, Plus, Handshake, Trash2,
+  UserCheck, Wallet, StickyNote, Plus, Handshake, Trash2, Flag,
 } from 'lucide-react'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
@@ -17,7 +17,7 @@ import { showName } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
 import { formatChildAges } from '@/lib/child-ages'
 import { JobForm, type JobRow } from '@/components/JobForm'
-import { JobCard, Installments, placementMoney, type FunnelRow, type Placement, type Installment, type AgentLite } from '@/components/JobCard'
+import { JobCard, JobNote, Installments, placementMoney, type FunnelRow, type Placement, type Installment, type AgentLite } from '@/components/JobCard'
 import { gcalSyncSoon } from '@/lib/gcal-client'
 import { MATCH_CANDIDATE_COLUMNS, type MatchCandidate } from '@/lib/matching'
 import { C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, fmtMoney, ageFrom, isOpenRequest, YellowCardMark } from '@/components/ui'
@@ -150,6 +150,11 @@ export default function EmployerCardPage() {
               <span className="text-xs font-medium" style={{ color: C.muted }}>#{emp.id}</span>
               {emp.blacklist && <Pill color={C.red} solid>{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</Pill>}
               <Stars value={emp.rank} size={12} />
+              {emp.origin_country && emp.origin_country !== 'Türkiye' && (
+                <Tip label={tx(lang, 'Uyruk / Memleket', 'Country of origin')}>
+                  <Pill color="#87bac8"><Flag size={11} className="mr-1" /> {showName(emp.origin_country, lookups.countries, lang)}</Pill>
+                </Tip>
+              )}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs mt-0.5" style={{ color: C.text }}>
               {emp.phone && <a href={`tel:${emp.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={12} color="#9dc1fb" /> {emp.phone}</a>}
@@ -165,6 +170,8 @@ export default function EmployerCardPage() {
               <span className="inline-flex items-center gap-1" style={{ color: C.muted }}><Megaphone size={12} /> {showName(emp.source, lookups.sources, lang)}</span>
               {age != null && age >= 18 && <span style={{ color: C.muted }}>{age} {tx(lang, 'yaş', 'yo')}</span>}
             </div>
+            {/* Not bir talepte de aynen yazıyorsa iki kez gösterilmez */}
+            <JobNote text={jobs.some(j => j.notes?.trim() === emp.notes?.trim()) ? null : emp.notes} lang={lang} />
           </div>
           <button onClick={() => setEditing(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium bg-white hover:opacity-90"

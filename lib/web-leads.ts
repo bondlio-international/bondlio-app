@@ -85,6 +85,25 @@ export const BUDGET_CURRENCIES = ['USD', 'TRY', 'EUR']
 export const budgetText = (l: Pick<Lead, 'max_budget' | 'budget_currency'>) =>
   l.max_budget == null ? null : `${Number(l.max_budget).toLocaleString('tr-TR')} ${l.budget_currency ?? ''}`.trim()
 
+/** Formun gönderildiği bondlio.com sayfası; adres dışarıdan geldiği için yalnızca "/..." biçimi kabul edilir */
+export const leadPage = (page: string | null) => {
+  if (!page || !/^\/(?!\/)/.test(page)) return null
+  const home = page === '/' ? { tr: 'Ana sayfa', en: 'Home page' } : page === '/en/' ? { tr: 'Ana sayfa (İngilizce)', en: 'Home page (English)' } : null
+  return { url: `https://bondlio.com${page}`, label: home ?? { tr: page, en: page } }
+}
+
+/**
+ * Formdaki "ne zaman" cevabından tahmini istenen başlangıç (YYYY-AA-GG), formun gönderildiği güne göre:
+ * hemen → o gün, 1 ay içinde → 1 ay sonra, 1–3 ay → 2 ay sonra, araştırıyor / boş → tarih yok.
+ */
+export const startFromTiming = (l: Pick<Lead, 'timing' | 'created_at'>) => {
+  const months = l.timing === 'asap' ? 0 : l.timing === 'within_month' ? 1 : l.timing === 'one_three_months' ? 2 : null
+  if (months == null) return null
+  const [y, m, d] = new Date(l.created_at).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' }).split('-').map(Number)
+  const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10)
+}
+
 export const PROGRAM_HOME_TYPES = ['1+1', '2+1', '3+1', '4+1', '5+1']
 export const ANY = 'Fark etmez'
 

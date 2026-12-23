@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Pencil, Trash2, DoorClosed, Baby, ClipboardList, UserCheck, X } from 'lucide-react'
+  Pencil, Trash2, DoorClosed, Baby, ClipboardList, UserCheck, X, Flag } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
@@ -156,6 +156,11 @@ export default function EmployersPage() {
             </div>
             <div>
               <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
+              {r.origin_country && r.origin_country !== 'Türkiye' && (
+                <p className="my-0.5 flex items-center gap-1 text-xs font-medium" style={{ color: '#87bac8' }} title={tx(lang, 'Uyruk / Memleket', 'Country of origin')}>
+                  <Flag size={11} /> {showName(r.origin_country, lookups.countries, lang)}
+                </p>
+              )}
               <ContactLine phone={r.phone} whatsapp={r.whatsapp_phone} email={r.email} lang={lang} />
             </div>
           </div>

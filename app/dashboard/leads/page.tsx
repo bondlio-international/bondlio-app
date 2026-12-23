@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-table'
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Trash2, Pencil, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, X } from 'lucide-react'
+  Trash2, Pencil, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, X, Globe } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
@@ -17,13 +17,15 @@ import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCo
 import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
-import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES } from '@/lib/web-leads'
+import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming } from '@/lib/web-leads'
 
 /** Talebin işveren notuna yazılacak Türkçe özeti */
 function leadSummary(l: Lead) {
+  const page = leadPage(l.page)
   const o = (k: string | null) => (k ? OPTION[k]?.tr : null)
   return [
     `Web sitesi hızlı talep (#${l.id}, ${new Date(l.created_at).toLocaleDateString('tr-TR')})`,
+    page ? `Geldiği sayfa: ${page.label.tr === l.page ? '' : `${page.label.tr} · `}${page.url.replace('https://', '')}` : null,
     `Kim için: ${WHO[l.who].tr}`,
     [o(l.condition), o(l.arrangement), o(l.frequency), o(l.timing)].filter(Boolean).join(' · '),
     l.main_tasks?.length ? `Asıl görev: ${l.main_tasks.map(t => TASK[t]?.tr ?? t).join(', ')}` : null,
@@ -139,6 +141,7 @@ export default function LeadsPage() {
       work_type: workType,
       city,
       home_type: homeType,
+      desired_start: startFromTiming(lead),
       private_room: lead.private_room ?? false,
       max_salary: lead.max_budget,
       salary_currency: lead.max_budget != null ? lead.budget_currency ?? 'USD' : null,
@@ -172,10 +175,17 @@ export default function LeadsPage() {
       header: tx(lang, 'Ad Soyad', 'Full name'),
       cell: ({ row }) => {
         const r = row.original
+        const page = leadPage(r.page)
         return (
           <div className="min-w-[130px]">
             <p className="text-sm font-semibold" style={{ color: C.text }}>{r.name}</p>
             <div className="mt-0.5"><ContactLine phone={r.phone} email={null} lang={lang} /></div>
+            {page && (
+              <a href={page.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} title={tx(lang, 'Formu doldurduğu sayfa', 'Page the form was sent from')}
+                className="mt-1 inline-flex max-w-[190px] items-center gap-1 text-xs hover:underline" style={{ color: '#87bac8' }}>
+                <Globe size={12} className="shrink-0" /> <span className="truncate">{t(page.label)}</span>
+              </a>
+            )}
           </div>
         )
       },

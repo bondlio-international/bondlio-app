@@ -528,7 +528,7 @@ export function JobCard({
 type BoxKey = 'followup_1' | 'followup_2' | 'followup_3' | 'alert' | 'desired_start'
 
 /** Talep notu (formdaki Notlar alanı): uzunsa ilk 3 satır görünür, tıklayınca tamamı açılır. */
-function JobNote({ text, lang }: { text: string | null; lang: string }) {
+export function JobNote({ text, lang }: { text: string | null; lang: string }) {
   const [full, setFull] = useState(false)
   const note = text?.trim()
   if (!note) return null

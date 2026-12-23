@@ -19,6 +19,7 @@ export type Employer = {
   whatsapp_phone: string | null
   email: string
   country: string
+  origin_country?: string | null
   city: string
   district: string
   num_kids: number
@@ -52,6 +53,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
     whatsapp_phone: employer?.whatsapp_phone ?? '',
     email: employer?.email ?? '',
     country: employer?.country ?? 'Türkiye',
+    origin_country: employer?.origin_country || 'Türkiye',
     city: employer?.city ?? '',
     district: employer?.district ?? '',
     num_kids: employer?.num_kids ?? 1,
@@ -95,6 +97,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
         : '',
       whatsapp_phone: form.whatsapp_phone.trim() || null,
       birth_date: form.birth_date || null,
+      origin_country: form.origin_country || null,
       city: form.city || null,
       source: form.source || null,
       agent_id: form.agent_id || null,
@@ -124,12 +127,22 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-4">
-          <div className="grid grid-cols-2 items-end gap-3 rounded-xl p-3 bg-[rgba(80,200,200,0.07)] border border-[rgba(80,200,200,0.20)] sm:grid-cols-[2fr_1fr]">
-            <div className="min-w-0">
+          <div className="grid grid-cols-2 items-end gap-3 rounded-xl p-3 bg-[rgba(80,200,200,0.07)] border border-[rgba(80,200,200,0.20)] sm:grid-cols-[2fr_1fr_1fr]">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
               <label htmlFor="employer-full-name" className="block text-xs font-medium text-gray-500 mb-1">{L.fullName} *</label>
               <input id="employer-full-name" value={form.full_name} onChange={e => set('full_name', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-white text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="employer-origin-country" className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket'}</label>
+              <select id="employer-origin-country" value={form.origin_country} onChange={e => set('origin_country', e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-white text-sm outline-none"
+                style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
+                {lookups.countries.map(c => (
+                  <option key={c.id} value={c.name}>{showName(c.name, lookups.countries, lang)}</option>
+                ))}
+              </select>
             </div>
             <div className="min-w-0">
               <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
@@ -281,8 +294,8 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
             <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
-              rows={2}
-              className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
+              rows={3}
+              className="w-full min-h-[5rem] max-h-[24rem] px-3 py-2 rounded-lg text-sm outline-none resize-y [field-sizing:content]"
               style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
           </div>
         </div>
