@@ -232,9 +232,17 @@ export default function ReportsPage() {
   }
   // Paylaş iki adım: önce resimler hazırlanır, sonra "Gönder" ile paylaş menüsü açılır
   // (tarayıcı paylaşımı yalnızca tıklamanın hemen ardından izin veriyor; uzun hazırlıktan sonra reddediyordu)
+  // Mac: WhatsApp sistemin paylaş menüsünde çıkmayabiliyor; resimler iner, WhatsApp açma şeridi görünür
+  // (iPad de kendini Mac diye tanıtır, dokunmatik olmasından ayırıyoruz)
+  const [macFiles, setMacFiles] = useState<File[] | null>(null)
   const sendReady = async () => {
     if (!ready) return
     const files = ready
+    if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1) {
+      setReady(null); setMacFiles(files)
+      await saveFiles(files)
+      return
+    }
     if (navigator.canShare?.({ files })) {
       try { await navigator.share({ files }) } catch { /* kapatıldı */ }
     } else {
@@ -243,7 +251,7 @@ export default function ReportsPage() {
     }
     setReady(null)
   }
-  useEffect(() => { setReady(null) }, [picked, reportLang])
+  useEffect(() => { setReady(null); setMacFiles(null) }, [picked, reportLang])
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#1a1a1a' }}>
@@ -344,6 +352,19 @@ export default function ReportsPage() {
             )}
           </div>
         </div>
+        {macFiles && (
+          <div className="px-4 py-3 flex flex-wrap items-center gap-2 text-xs" style={{ borderBottom: `1px solid ${C.border}`, background: 'rgba(37,211,102,0.10)', color: C.text }}>
+            <span className="flex-1 min-w-[220px]">{tx(lang,
+              `${macFiles.length} resim İndirilenler klasörüne iniyor. WhatsApp'ı aç, resimleri birlikte seçip sohbete sürükle.`,
+              `${macFiles.length} image(s) are being saved to Downloads. Open WhatsApp, select the images together and drag them into the chat.`)}</span>
+            <a href="whatsapp://" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-white" style={{ background: '#25D366' }}><Send size={15} />{tx(lang, 'WhatsApp uygulaması', 'WhatsApp app')}</a>
+            <a href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold" style={{ border: `1px solid ${C.border}` }}><Globe size={15} />WhatsApp Web</a>
+            {navigator.canShare?.({ files: macFiles }) && (
+              <button onClick={() => { navigator.share({ files: macFiles }).catch(() => { /* kapatıldı */ }) }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold" style={{ border: `1px solid ${C.border}` }}><Share2 size={15} />{tx(lang, 'Diğer uygulamalar', 'Other apps')}</button>
+            )}
+            <button onClick={() => setMacFiles(null)} className="px-2 py-1.5 font-bold" style={{ color: C.muted }}>{tx(lang, 'Kapat', 'Close')}</button>
+          </div>
+        )}
         <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[640px]">
           <thead>
