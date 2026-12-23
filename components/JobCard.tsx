@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import {
   Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
   Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
-  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, Search, TriangleAlert
+  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, StickyNote, Search, TriangleAlert
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -296,6 +296,7 @@ export function JobCard({
               ))}
             </div>
           )}
+          <JobNote text={job.notes} lang={lang} />
         </div>
         <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
         <div className="flex items-center gap-1">
@@ -525,6 +526,29 @@ export function JobCard({
 /* ====================================================================== */
 
 type BoxKey = 'followup_1' | 'followup_2' | 'followup_3' | 'alert' | 'desired_start'
+
+/** Talep notu (formdaki Notlar alanı): uzunsa ilk 3 satır görünür, tıklayınca tamamı açılır. */
+function JobNote({ text, lang }: { text: string | null; lang: string }) {
+  const [full, setFull] = useState(false)
+  const note = text?.trim()
+  if (!note) return null
+  const long = note.length > 280 || note.split('\n').length > 3
+  return (
+    <div className="flex items-start gap-1.5 pt-0.5">
+      <StickyNote size={14} color={C.amber} className="flex-shrink-0 mt-0.5" />
+      <div className="min-w-0 text-[13px]" style={{ color: C.text }}>
+        <p className={`whitespace-pre-wrap break-words ${long && !full ? 'line-clamp-3' : ''}`}>
+          <span className="font-semibold">{tx(lang, 'Not', 'Note')}: </span>{note}
+        </p>
+        {long && (
+          <button type="button" onClick={() => setFull(v => !v)} className="mt-0.5 text-xs font-semibold hover:underline" style={{ color: C.brand }}>
+            {full ? tx(lang, 'Kısalt', 'Show less') : tx(lang, 'Devamını göster', 'Show more')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 /**
  * SMT'deki planlanan / onaylanan / tamamlanan tarih kutuları gibi: her işin üstünde satış takip aramaları,
