@@ -5,6 +5,7 @@ import { DateInput } from '@/components/DateInput'
 import { X, Briefcase, Home, Wallet, UserSearch, CalendarDays, StickyNote, Bell } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { useLookups } from '@/lib/useLookups'
+import { citiesFor } from '@/lib/useLookups'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
 
@@ -59,6 +60,9 @@ export type JobRow = {
 /** Gündüzlü işlerde (yalnız yatılı değilse) çalışma saati istenir */
 export const needsHours = (workType: string | null | undefined) => !!workType && workType.includes('Gündüzlü')
 
+/** Saat alanı hep görünür; sadece yatılıda (gündüzlü kısmı olmayan işte) pasiftir */
+const hoursOff = (workType: string) => !!workType && !needsHours(workType)
+
 /** Add / edit a job's criteria (opened from the employer card). */
 export function JobForm({ request, employerId, lookups, lang, onClose, onSave }: {
   request: JobRow | null
@@ -78,8 +82,8 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
     service: request?.service ?? '',
     city: request?.city ?? '',
     work_type: request?.work_type ?? '',
-    work_start: (request?.work_start ?? '09:00').slice(0, 5),
-    work_end: (request?.work_end ?? '17:00').slice(0, 5),
+    work_start: (request?.work_start ?? (request && !request.work_type ? '' : '09:00')).slice(0, 5),
+    work_end: (request?.work_end ?? (request && !request.work_type ? '' : '17:00')).slice(0, 5),
     salary_currency: request?.salary_currency ?? 'USD',
     max_salary: request?.max_salary ?? '',
     min_salary: request?.min_salary ?? '',
@@ -110,6 +114,17 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
     private_room: request?.private_room ?? true,
     responsibilities: request?.responsibilities ?? [],
   })
+  // Ülke sadece şehir listesini daraltır (talepte ayrı saklanmaz); kayıtlı şehrin ülkesiyle açılır, yoksa Türkiye
+  const [country, setCountry] = useState(() => {
+    const city = request?.city
+    if (!city || citiesFor(lookups, HOME_COUNTRY).some(c => c.name === city)) return HOME_COUNTRY
+    return lookups.countries.find(k => citiesFor(lookups, k.name).some(c => c.name === city))?.name ?? HOME_COUNTRY
+  })
+  const cityOptions = citiesFor(lookups, country)
+  const pickCountry = (value: string) => {
+    setCountry(value)
+    setForm(f => ({ ...f, city: citiesFor(lookups, value).some(c => c.name === f.city) ? f.city : '' }))
+  }
   const [saving, setSaving] = useState(false)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
 
@@ -133,8 +148,8 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
       notify(lang === 'en' ? 'Min salary cannot be higher than max salary.' : 'Min maaş, max maaştan büyük olamaz.')
       return
     }
-    const hasHours = needsHours(form.work_type)
-    if (hasHours && (!form.work_start || !form.work_end)) {
+    const hasHours = !hoursOff(form.work_type)
+    if (needsHours(form.work_type) && (!form.work_start || !form.work_end)) {
       notify(lang === 'en' ? 'Please enter working hours.' : 'Lütfen çalışma saatlerini girin.')
       return
     }
@@ -180,7 +195,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
   }, [onClose])
 
   const en = lang === 'en'
-  const hours = needsHours(form.work_type)
+  const noHours = hoursOff(form.work_type)
   const inp = 'w-full min-w-0 px-3 py-2 rounded-lg text-sm outline-none bg-white'
   const inpStyle = { border: '1px solid var(--line)', color: 'var(--tx)' }
   const chip = (on: boolean, color = 'var(--brand)') => ({
@@ -215,35 +230,39 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
           {/* 1 · İş */}
           <Section icon={<Briefcase size={15} color="var(--brand)" />} title={en ? 'Service to provide' : 'Verilecek Hizmet'}>
             <div className="grid grid-cols-2 lg:grid-cols-12 gap-3">
-              <Field className={hours ? 'lg:col-span-3' : 'lg:col-span-4'} label={`${L.service} ${en ? '(job title)' : '(iş başlığı)'}`}>
+              <Field className="lg:col-span-4" label={`${L.service} ${en ? '(job title)' : '(iş başlığı)'}`}>
                 <select value={form.service} onChange={e => setForm(f => ({ ...f, service: e.target.value, responsibilities: f.responsibilities.filter(v => v !== e.target.value) }))}
                   className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {lookups.services.map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.services, lang)}</option>)}
                 </select>
               </Field>
-              <Field className="lg:col-span-2" label={L.workType}>
+              <Field className="lg:col-span-3" label={L.workType}>
                 <select value={form.work_type} onChange={e => set('work_type', e.target.value)} className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {lookups.workTypes.map(w => <option key={w.id} value={w.name}>{showName(w.name, lookups.workTypes, lang)}</option>)}
                 </select>
               </Field>
-              {hours && (
-                <Field className="col-span-2 lg:col-span-3" label={en ? 'Working hours' : 'Çalışma saatleri'}>
-                  <div className="flex items-center gap-1.5">
-                    <input type="time" value={form.work_start} onChange={e => set('work_start', e.target.value)} className={inp} style={inpStyle} />
-                    <span className="text-xs" style={{ color: 'var(--muted)' }}>–</span>
-                    <input type="time" value={form.work_end} onChange={e => set('work_end', e.target.value)} className={inp} style={inpStyle} />
-                  </div>
-                </Field>
-              )}
-              <Field className={hours ? 'lg:col-span-2' : 'lg:col-span-3'} label={L.city}>
-                <select value={form.city} onChange={e => set('city', e.target.value)} className={inp} style={inpStyle}>
-                  <option value="">{L.select}</option>
-                  {lookups.cities?.map(c => <option key={c.id} value={c.name}>{en ? (c.name_en || c.name) : c.name}</option>)}
+              <Field className="col-span-2 lg:col-span-5" label={en ? 'Working hours' : 'Çalışma saatleri'}>
+                <div className={`flex items-center gap-1.5 ${noHours ? 'opacity-40' : ''}`}>
+                  <input type="time" disabled={noHours} value={noHours ? '' : form.work_start} onChange={e => set('work_start', e.target.value)} className={inp} style={inpStyle} />
+                  <span className="text-xs" style={{ color: 'var(--muted)' }}>–</span>
+                  <input type="time" disabled={noHours} value={noHours ? '' : form.work_end} onChange={e => set('work_end', e.target.value)} className={inp} style={inpStyle} />
+                </div>
+              </Field>
+              <Field className="lg:col-span-4" label={en ? 'Country' : 'Ülke'}>
+                <select value={country} onChange={e => pickCountry(e.target.value)} className={inp} style={inpStyle}>
+                  {lookups.countries.map(c => <option key={c.id} value={c.name}>{showName(c.name, lookups.countries, lang)}</option>)}
                 </select>
               </Field>
-              <Field className={hours ? 'lg:col-span-2' : 'lg:col-span-3'} label={L.stage}>
+              <Field className="lg:col-span-4" label={L.city}>
+                <select value={form.city} onChange={e => set('city', e.target.value)} className={inp} style={inpStyle}>
+                  <option value="">{L.select}</option>
+                  {form.city && !cityOptions.some(c => c.name === form.city) && <option value={form.city}>{form.city}</option>}
+                  {cityOptions.map(c => <option key={c.id} value={c.name}>{en ? (c.name_en || c.name) : c.name}</option>)}
+                </select>
+              </Field>
+              <Field className="col-span-2 lg:col-span-4" label={L.stage}>
                 <select value={form.stage} onChange={e => set('stage', e.target.value)} className={inp} style={inpStyle}>
                   {lookups.requestStages.map(s => <option key={s.id} value={s.name}>{en ? (s.name_en || s.name) : s.name}</option>)}
                 </select>
@@ -441,6 +460,8 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
     </div>
   )
 }
+
+const HOME_COUNTRY = 'Türkiye'
 
 export const HOME_TYPES = ['1+1', '2+1', '3+1', '4+1', '5+1', 'Villa (1 kat)', 'Villa (2 kat)', 'Villa (3 kat)', 'Villa (4 kat)']
 

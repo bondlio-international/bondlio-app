@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Circle, Wallet, Building2, CalendarRange, Handshake, ListChecks } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Circle, Wallet, Building2, CalendarRange, Handshake, Hourglass, ListChecks } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -103,6 +103,9 @@ export default function CollectionsPage() {
     const sum = (k: 'fee' | 'paid' | 'remaining' | 'late' | 'thisMonth') => totals.reduce((s, [c, g]) => s + conv(g[k], c), 0)
     return { fee: sum('fee'), paid: sum('paid'), remaining: sum('remaining'), late: sum('late'), thisMonth: sum('thisMonth'), missing: [...missing] }
   }, [totals, target, tryRate])
+
+  const paidPct = equiv.fee > 0 ? Math.round(equiv.paid / equiv.fee * 100) : 0
+  const leftPct = equiv.fee > 0 ? 100 - paidPct : 0   // ikisi hep 100'e tamamlanır
 
   async function togglePaid(i: I) {
     const { error } = await supabase.from('installments').update({ paid: !i.paid, paid_date: !i.paid ? new Date().toISOString().slice(0, 10) : null }).eq('id', i.id)
@@ -211,28 +214,42 @@ export default function CollectionsPage() {
         <h2 className="text-lg font-bold" style={{ color: C.text }}>{tx(lang, 'Tahsilat', 'Collections')}</h2>
         <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
         <span className="flex-1" />
+        {/* kartlardaki büyük rakamların para birimi */}
+        <label className="flex items-center gap-2 text-xs" style={{ color: C.muted }}>
+          <span className="text-right leading-tight">
+            {tx(lang, 'Toplamlar', 'Totals in')}
+            <span className="block text-[10px]">{bulletin ? tx(lang, `TCMB kuru · ${fmtDate(bulletin.date)}`, `CBRT rate · ${fmtDate(bulletin.date)}`) : tx(lang, 'Admin → Kurlar', 'Admin → Rates')}</span>
+          </span>
+          <select value={target} onChange={e => setTarget(e.target.value)} aria-label={tx(lang, 'Para birimi', 'Currency')}
+            className="px-2 py-1.5 rounded-lg text-sm font-semibold outline-none bg-white" style={selectSt}>
+            {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
       </div>
 
       {loading ? <p className="p-8 text-center text-sm" style={{ color: C.muted }}>{tx(lang, 'Yükleniyor...', 'Loading...')}</p> : (
         <>
-          {/* her para birimi kendi kartında; en sağda hepsinin seçilen para birimindeki toplamı */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
-            {totals.map(([c, g]) => (
-              <MoneyCard key={c} title={c} lang={lang} cur={c} v={g} />
-            ))}
-            {totals.length > 0 && (
-              <MoneyCard lang={lang} cur={target} v={equiv} highlight
-                title={tx(lang, 'Toplam', 'Total')}
-                sub={bulletin ? tx(lang, `TCMB kuru · ${fmtDate(bulletin.date)}`, `CBRT rate · ${fmtDate(bulletin.date)}`) : tx(lang, 'Admin → Kurlar', 'Admin → Rates')}
-                action={
-                  <select value={target} onChange={e => setTarget(e.target.value)} aria-label={tx(lang, 'Para birimi', 'Currency')}
-                    className="px-2 py-1 rounded-lg text-sm font-semibold outline-none bg-white" style={selectSt}>
-                    {currencyChoices.map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                }
-                note={equiv.missing.length ? tx(lang, `Kur bulunamadı, toplama katılmadı: ${equiv.missing.join(', ')}`, `No rate, left out: ${equiv.missing.join(', ')}`) : undefined} />
-            )}
-          </div>
+          {/* her kart tek soruya cevap verir: üstte toplam (seçilen para biriminde), altta para birimi bazında gerçek tutarlar */}
+          {totals.length > 0 && (
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+              {([
+                { k: 'fee', label: tx(lang, 'Toplam ücret', 'Total fees'), hint: tx(lang, 'Anlaşılan ücretler', 'Agreed fees'), color: C.text, icon: Wallet },
+                { k: 'paid', label: tx(lang, 'Tahsil edilen', 'Collected'), hint: tx(lang, `Alınan oran: %${paidPct}`, `${paidPct}% of fees received`), color: C.green, icon: CheckCircle2, bar: paidPct },
+                { k: 'remaining', label: tx(lang, 'Kalan', 'To collect'), hint: tx(lang, `Kalan oran: %${leftPct}`, `${leftPct}% of fees still due`), color: '#e1a086', icon: Hourglass, bar: leftPct },
+                { k: 'thisMonth', label: tx(lang, 'Bu ay vadeli', 'Due this month'), hint: tx(lang, 'Bu ay ödenmesi gereken', 'Should be paid this month'), color: C.amber, icon: CalendarRange },
+                { k: 'late', label: tx(lang, 'Gecikmiş', 'Overdue'), hint: tx(lang, 'Vadesi geçti, ödenmedi', 'Past due, not paid'), color: C.red, icon: AlertTriangle },
+              ] as const).map(x => (
+                <SumCard key={x.k} label={x.label} hint={x.hint} color={x.color} icon={x.icon} bar={'bar' in x ? x.bar : undefined}
+                  className={x.k === 'fee' ? 'col-span-2 lg:col-span-1' : ''} total={equiv[x.k]} cur={target}
+                  parts={totals.map(([c, g]) => [c, g[x.k]])} />
+              ))}
+            </div>
+          )}
+          {equiv.missing.length > 0 && (
+            <p className="inline-flex items-center gap-1 text-[11px]" style={{ color: C.amber }}>
+              <AlertTriangle size={12} /> {tx(lang, `Kur bulunamadı, toplama katılmadı: ${equiv.missing.join(', ')}`, `No rate, left out: ${equiv.missing.join(', ')}`)}
+            </p>
+          )}
 
           {/* sekmeler */}
           <div className="flex flex-wrap gap-1 bg-white rounded-2xl p-1.5" style={{ border: `1px solid ${C.border}` }}>
@@ -381,36 +398,30 @@ export default function CollectionsPage() {
   )
 }
 
-/** Bir para biriminin tahsilat özeti: ücret, tahsil edilen, kalan, gecikmiş, bu ay vadeli. */
-function MoneyCard({ title, sub, cur, v, lang, highlight, action, note }: {
-  title: string; sub?: string; cur: string; lang: string; highlight?: boolean; action?: React.ReactNode; note?: string
-  v: { fee: number; paid: number; remaining: number; late: number; thisMonth: number }
+/** Tek bir soruya cevap veren özet kartı: büyük rakam = toplam, altında her para biriminin kendi tutarı. */
+function SumCard({ label, hint, color, icon: Icon, total, cur, parts, bar, className }: {
+  label: string; hint: string; color: string; icon: typeof Wallet; total: number; cur: string
+  parts: [string, number][]; bar?: number; className?: string
 }) {
-  const rows: [string, number, string][] = [
-    [tx(lang, 'Ücret', 'Fees'), v.fee, C.text],
-    [tx(lang, 'Tahsil edilen', 'Collected'), v.paid, C.green],
-    [tx(lang, 'Kalan', 'To collect'), v.remaining, v.remaining > 0.5 ? '#e1a086' : C.text],
-    [tx(lang, 'Gecikmiş', 'Overdue'), v.late, v.late > 0.5 ? C.red : C.muted],
-    [tx(lang, 'Bu ay vadeli', 'Due this month'), v.thisMonth, '#D97706'],
-  ]
+  const some = parts.filter(([, n]) => Math.abs(n) > 0.004)
   return (
-    <div className="rounded-2xl p-4" style={{ border: `1px solid ${highlight ? 'rgba(187,247,208,0.13)' : C.border}`, background: highlight ? 'rgba(255,235,235,0.13)' : 'var(--card)' }}>
-      <div className="flex items-start gap-2 mb-2">
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold" style={{ color: C.text }}>{title}</p>
-          {sub && <p className="text-[10px]" style={{ color: C.muted }}>{sub}</p>}
+    <div className={`bg-white rounded-2xl p-3 min-w-0 ${className ?? ''}`} style={{ border: `1px solid ${C.border}` }}>
+      <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: C.text }}><Icon size={14} color={color} /> {label}</p>
+      <p className="mt-1.5 text-base xl:text-lg font-bold tabular-nums whitespace-nowrap" style={{ color: some.length ? color : C.muted }}>{fmtMoney(Math.round(total), cur)}</p>
+      <p className="text-[11px]" style={{ color: C.muted }}>{hint}</p>
+      {bar != null && (
+        <div className="mt-1.5 h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--line)' }}>
+          <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, bar))}%`, background: color }} />
         </div>
-        {action}
-      </div>
-      <div className="space-y-1">
-        {rows.map(([label, n, color]) => (
-          <p key={label} className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="text-xs" style={{ color: C.muted }}>{label}</span>
-            <b className="tabular-nums" style={{ color }}>{fmtMoney(highlight ? Math.round(n) : Math.round(n * 100) / 100, cur)}</b>
-          </p>
-        ))}
-      </div>
-      {note && <p className="mt-2 inline-flex items-center gap-1 text-[11px]" style={{ color: C.amber }}><AlertTriangle size={12} /> {note}</p>}
+      )}
+      {/* tek para birimi varsa ve toplam da aynı birimdeyse tekrar yazmaya gerek yok */}
+      {some.length > 0 && !(some.length === 1 && some[0][0] === cur) && (
+        <div className="mt-2 pt-2 space-y-0.5" style={{ borderTop: `1px solid ${C.border}` }}>
+          {some.map(([c, n]) => (
+            <p key={c} className="text-xs tabular-nums whitespace-nowrap" style={{ color: 'var(--muted2)' }}>{fmtMoney(Math.round(n * 100) / 100, c)}</p>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
