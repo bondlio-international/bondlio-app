@@ -43,7 +43,7 @@ export default function CollectionsPage() {
   const [to, setTo] = useState('')
   const [onlyOpen, setOnlyOpen] = useState(true)
   const [sort, setSort] = useState<Partial<Record<Tab, { key: string; dir: 1 | -1 }>>>({})   // her sekmenin kendi sıralaması
-  const [instFilter, setInstFilter] = useState<InstFilter>('late')
+  const [instFilter, setInstFilter] = useState<InstFilter>('open')
 
   const load = useCallback(async () => {
     const [{ data: m }, { data: i }, { data: a }] = await Promise.all([
@@ -322,9 +322,9 @@ export default function CollectionsPage() {
           {tab === 'installments' && (
             <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
               <div className="px-3 py-2 flex flex-wrap gap-1">
-                {([['late', tx(lang, 'Gecikmiş', 'Overdue'), C.red], ['week', tx(lang, '7 gün içinde', 'Next 7 days'), '#D97706'], ['open', tx(lang, 'Bekleyen', 'Open'), C.text], ['paid', tx(lang, 'Ödenen', 'Paid'), C.green], ['all', tx(lang, 'Tümü', 'All'), C.muted]] as const).map(([k, label, color]) => (
+                {([['open', tx(lang, 'Bekleyen', 'Open'), C.text], ['late', tx(lang, 'Gecikmiş', 'Overdue'), C.red], ['week', tx(lang, '7 gün içinde', 'Next 7 days'), '#D97706'], ['paid', tx(lang, 'Ödenen', 'Paid'), C.green], ['all', tx(lang, 'Tümü', 'All'), C.muted]] as const).map(([k, label, color]) => (
                   <button key={k} onClick={() => setInstFilter(k)} className="px-2.5 py-1 rounded-full text-xs font-semibold"
-                    style={instFilter === k ? { background: color, color: '#fff' } : { background: C.bg, color }}>{label}</button>
+                    style={instFilter === k ? { background: C.brand, color: '#fff' } : { background: C.bg, color }}>{label}</button>
                 ))}
               </div>
               <table className="w-full text-sm">
