@@ -6,6 +6,7 @@ import { useLookups, citiesFor } from '@/lib/useLookups'
 import { X, Star } from 'lucide-react'
 import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
+import { SearchSelect } from '@/components/SearchSelect'
 import { plainName } from '@/lib/plain-text'
 
 export type Agent = {
@@ -108,7 +109,7 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.nationality}</label>
-              <select value={form.nationality} onChange={e => set('nationality', e.target.value)}
+              <SearchSelect value={form.nationality} onChange={e => set('nationality', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
@@ -117,11 +118,11 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
                     {showName(n.name, lookups.nationalities, lang)}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.country}</label>
-              <select value={form.country} onChange={e => setCountry(e.target.value)}
+              <SearchSelect value={form.country} onChange={e => setCountry(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
@@ -130,18 +131,18 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
                     {showName(c.name, lookups.countries, lang)}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.city}</label>
-              <select value={form.city} onChange={e => set('city', e.target.value)}
+              <SearchSelect value={form.city} onChange={e => set('city', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{lang === 'en' ? 'Select' : 'Seçiniz'}</option>
                 {citiesFor(lookups, form.country).map(c => (
                   <option key={c.id} value={c.name}>{showName(c.name, lookups.cities, lang)}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
           </div>
 

@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { C } from '@/components/ui'
+import { SearchSelect } from '@/components/SearchSelect'
 
 export type EditField = {
   key: string
@@ -75,10 +76,10 @@ export function WebRecordEdit({ title, fields, initial, lang, onSave, onClose }:
                 <textarea rows={3} maxLength={f.max} value={values[f.key]} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
                   className={`${input} mt-1 resize-y`} style={style} />
               ) : f.type === 'select' ? (
-                <select value={values[f.key]} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} className={`${input} mt-1`} style={style}>
+                <div className="mt-1"><SearchSelect value={values[f.key]} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))} className={input} style={style}>
                   {!f.required && <option value="">—</option>}
                   {f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
+                </SearchSelect></div>
               ) : (
                 <input type={f.type ?? 'text'} maxLength={f.max} value={values[f.key]} onChange={e => setValues(v => ({ ...v, [f.key]: e.target.value }))}
                   className={`${input} mt-1`} style={style} />

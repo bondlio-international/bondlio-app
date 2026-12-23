@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { fmtDate } from '@/components/ui'
+import { SearchSelect } from '@/components/SearchSelect'
 import { DateInput } from '@/components/DateInput'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
@@ -439,7 +440,7 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.itemType}</label>
-              <select value={form.category} onChange={e => set('category', e.target.value)}
+              <SearchSelect value={form.category} onChange={e => set('category', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
@@ -448,27 +449,27 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
                     {lang === 'en' ? (c.name_en || c.name).split('/')[0].trim() : c.name.split('/')[0].trim()}
                   </option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.agent}</label>
-              <select value={form.agent_id} onChange={e => set('agent_id', e.target.value)}
+              <SearchSelect value={form.agent_id} onChange={e => set('agent_id', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.none}</option>
                 {agents.map(a => <option key={a.id} value={a.id}>{a.full_name}{a.active === false ? (lang === 'en' ? ' (inactive)' : ' (pasif)') : ''}</option>)}
-              </select>
+              </SearchSelect>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.currency}</label>
-              <select value={form.currency} onChange={e => set('currency', e.target.value)}
+              <SearchSelect value={form.currency} onChange={e => set('currency', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.amount}</label>
@@ -478,12 +479,12 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1">{L.account}</label>
-              <select value={form.account} onChange={e => set('account', e.target.value)}
+              <SearchSelect value={form.account} onChange={e => set('account', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {lookups.accounts.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
-              </select>
+              </SearchSelect>
             </div>
           </div>
 

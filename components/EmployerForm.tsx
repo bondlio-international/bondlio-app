@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { DateInput } from '@/components/DateInput'
+import { SearchSelect } from '@/components/SearchSelect'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
 import { Star, X, DoorClosed, AlertCircle, TriangleAlert } from 'lucide-react'
@@ -136,13 +137,13 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             </div>
             <div className="min-w-0">
               <label htmlFor="employer-origin-country" className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket'}</label>
-              <select id="employer-origin-country" value={form.origin_country} onChange={e => set('origin_country', e.target.value)}
+              <SearchSelect id="employer-origin-country" value={form.origin_country} onChange={e => set('origin_country', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg bg-white text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 {lookups.countries.map(c => (
                   <option key={c.id} value={c.name}>{showName(c.name, lookups.countries, lang)}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div className="min-w-0">
               <AgentSelect value={form.agent_id} onChange={v => set('agent_id', v)} lang={lang} />
@@ -184,25 +185,25 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
           <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.country} </label>
-              <select value={form.country} onChange={e => setCountry(e.target.value)}
+              <SearchSelect value={form.country} onChange={e => setCountry(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {lookups.countries.map(c => (
                   <option key={c.id} value={c.name}> {showName(c.name, lookups.countries, lang)}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.city} </label>
-              <select value={form.city} onChange={e => set('city', e.target.value)}
+              <SearchSelect value={form.city} onChange={e => set('city', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {citiesFor(lookups, form.country).map(c => (
                   <option key={c.id} value={c.name}> {showName(c.name, lookups.cities, lang)}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.district} </label>
@@ -212,14 +213,14 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 mb-1"> {L.source} </label>
-              <select value={form.source} onChange={e => set('source', e.target.value)}
+              <SearchSelect value={form.source} onChange={e => set('source', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                 <option value="">{L.select}</option>
                 {lookups.sources.map(s => (
                   <option key={s.id} value={s.name}> {showName(s.name, lookups.sources, lang)}</option>
                 ))}
-              </select>
+              </SearchSelect>
             </div>
           </div>
 

@@ -7,7 +7,7 @@ import { C } from '@/components/ui'
 export type ComboOption = { value: string; label: string; count?: number }
 
 /** Lowercase + strip Turkish accents so "istanbul" finds "İstanbul". */
-const norm = (s: string) => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i')
+export const norm = (s: string) => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i')
 
 /**
  * Small type-to-search filter: shows its label until something is chosen, then the

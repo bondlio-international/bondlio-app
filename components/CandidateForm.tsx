@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { DateInput } from '@/components/DateInput'
+import { SearchSelect } from '@/components/SearchSelect'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
 import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowRightFromLine, AlertCircle } from 'lucide-react'
@@ -247,31 +248,31 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket Ülkesi'}</label>
-                  <select value={form.origin_country} onChange={e => set('origin_country', e.target.value)}
+                  <SearchSelect value={form.origin_country} onChange={e => set('origin_country', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.countries.map(n => (
                       <option key={n.id} value={n.name}>{showName(n.name, lookups.countries, lang)}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
               </div>
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCountry}</label>
-                  <select value={form.current_country} onChange={e => setCountry(e.target.value)}
+                  <SearchSelect value={form.current_country} onChange={e => setCountry(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.countries.map(c => (
                       <option key={c.id} value={c.name}>{showName(c.name, lookups.countries, lang)}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCity}</label>
-                  <select value={form.current_city} onChange={e => setForm(f => ({ ...f, current_city: e.target.value, current_district: '' }))}
+                  <SearchSelect value={form.current_city} onChange={e => setForm(f => ({ ...f, current_city: e.target.value, current_district: '' }))}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{L.select}</option>
@@ -280,7 +281,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                         {lang === 'en' ? (c.name_en || c.name) : c.name}
                       </option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-current-district" className="block text-xs font-medium text-gray-500 mb-1">
@@ -318,27 +319,27 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.religion}</label>
-                  <select value={form.religion} onChange={e => set('religion', e.target.value)}
+                  <SearchSelect value={form.religion} onChange={e => set('religion', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.religions.map(r => (
                       <option key={r.id} value={r.name}>{showName(r.name, lookups.religions, lang)}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
               </div>
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(5rem,0.65fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.workType}</label>
-                  <select value={form.work_type} onChange={e => set('work_type', e.target.value)}
+                  <SearchSelect value={form.work_type} onChange={e => set('work_type', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.workTypes.map(w => (
                       <option key={w.id} value={w.name}>{showName(w.name, lookups.workTypes, lang)}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div className="min-w-0">
                   <label htmlFor="candidate-expected-salary" className="block text-xs font-medium text-gray-500 mb-1">{L.expectedSalary}</label>
@@ -351,22 +352,22 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   <label htmlFor="candidate-salary-currency" className="block text-xs font-medium text-gray-500 mb-1">
                     {lang === 'en' ? 'Currency' : 'Para Birimi'}
                   </label>
-                  <select id="candidate-salary-currency" value={form.salary_currency} onChange={e => set('salary_currency', e.target.value)}
+                  <SearchSelect id="candidate-salary-currency" value={form.salary_currency} onChange={e => set('salary_currency', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.legalStatus}</label>
-                  <select value={form.legal_status} onChange={e => set('legal_status', e.target.value)}
+                  <SearchSelect value={form.legal_status} onChange={e => set('legal_status', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.legalStatus.map(l => (
                       <option key={l.id} value={l.name}>{showName(l.name, lookups.legalStatus, lang)}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
               </div>
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,1fr)_auto]">
@@ -388,14 +389,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 </div>
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Stage' : 'Aşama'}</label>
-                  <select value={form.availability} onChange={e => set('availability', e.target.value)}
+                  <SearchSelect value={form.availability} onChange={e => set('availability', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
                     <option value="">{labels.select}</option>
                     {lookups.availability.map(a => (
                       <option key={a.id} value={a.name}>{showName(a.name, lookups.availability, lang)}</option>
                     ))}
-                  </select>
+                  </SearchSelect>
                 </div>
                 <div className="min-w-0">
                   <span className="block text-xs font-medium text-gray-500 mb-1">{L.rank}</span>

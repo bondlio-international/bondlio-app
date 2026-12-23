@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
-  UserCheck, Wallet, StickyNote, Plus, Handshake, Trash2, Flag,
+  UserCheck, Wallet, Plus, Handshake, Trash2, Flag,
 } from 'lucide-react'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
@@ -41,7 +41,7 @@ export default function EmployerCardPage() {
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(false)
   const [jobForm, setJobForm] = useState<JobRow | 'new' | null>(null)
-  const [tab, setTab] = useState<'jobs' | 'payments' | 'notes'>('jobs')
+  const [tab, setTab] = useState<'jobs' | 'payments'>('jobs')
 
   const load = useCallback(async () => {
     const empId = Number(id)
@@ -220,7 +220,6 @@ export default function EmployerCardPage() {
         {([
           { key: 'jobs', label: tx(lang, 'Talepler', 'Orders'), icon: ClipboardList, count: jobs.length },
           ...(canSeeMoney ? [{ key: 'payments', label: tx(lang, 'Ödemeler', 'Payments'), icon: Wallet, count: placements.filter(p => p.bondlio_fee || p.fee_waived_amount != null).length }] : []),
-          { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: emp.notes ? 1 : 0 },
         ] as const).map(t => (
           <button key={t.key} onClick={() => setTab(t.key as typeof tab)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors"
@@ -291,12 +290,6 @@ export default function EmployerCardPage() {
           />
         )
       })}
-
-      {/* ---------- Notlar ---------- */}
-      {tab === 'notes' && <Card title={tx(lang, 'Notlar', 'Notes')} icon={<StickyNote size={15} color={C.amber} />}
-        action={<button className="text-xs" style={{ color: C.brand }} onClick={() => setEditing(true)}>{tx(lang, 'Düzenle', 'Edit')}</button>}>
-        <p className="px-4 py-3 text-sm whitespace-pre-wrap" style={{ color: emp.notes ? C.text : C.muted }}>{emp.notes || tx(lang, 'Not yok.', 'No notes.')}</p>
-      </Card>}
 
       {editing && (
         <EmployerModal employer={emp} lookups={lookups} onClose={() => setEditing(false)} onSave={() => { setEditing(false); changed() }} />

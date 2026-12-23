@@ -168,24 +168,30 @@ export default function LeadsPage() {
     {
       accessorKey: 'created_at',
       header: tx(lang, 'Tarih', 'Date'),
-      cell: ({ row }) => <DateTimeCell at={row.original.created_at} />,
+      cell: ({ row }) => {
+        const page = leadPage(row.original.page)
+        return (
+          <div>
+            <DateTimeCell at={row.original.created_at} />
+            {page && (
+              <a href={page.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} title={tx(lang, 'Formu doldurduğu sayfa', 'Page the form was sent from')}
+                className="mt-1 inline-flex max-w-[110px] items-start gap-1 text-xs hover:underline" style={{ color: '#87bac8' }}>
+                <Globe size={12} className="mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{t(page.label)}</span>
+              </a>
+            )}
+          </div>
+        )
+      },
     },
     {
       accessorKey: 'name',
       header: tx(lang, 'Ad Soyad', 'Full name'),
       cell: ({ row }) => {
         const r = row.original
-        const page = leadPage(r.page)
         return (
           <div className="min-w-[130px]">
             <p className="text-sm font-semibold" style={{ color: C.text }}>{r.name}</p>
             <div className="mt-0.5"><ContactLine phone={r.phone} email={null} lang={lang} /></div>
-            {page && (
-              <a href={page.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} title={tx(lang, 'Formu doldurduğu sayfa', 'Page the form was sent from')}
-                className="mt-1 inline-flex max-w-[190px] items-center gap-1 text-xs hover:underline" style={{ color: '#87bac8' }}>
-                <Globe size={12} className="shrink-0" /> <span className="truncate">{t(page.label)}</span>
-              </a>
-            )}
           </div>
         )
       },

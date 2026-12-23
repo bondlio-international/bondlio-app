@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { DateInput } from '@/components/DateInput'
+import { SearchSelect } from '@/components/SearchSelect'
 import { X, Briefcase, Home, Wallet, UserSearch, CalendarDays, StickyNote, Bell } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { useLookups } from '@/lib/useLookups'
@@ -231,17 +232,17 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
           <Section icon={<Briefcase size={15} color="var(--brand)" />} title={en ? 'Service to provide' : 'Verilecek Hizmet'}>
             <div className="grid grid-cols-2 lg:grid-cols-12 gap-3">
               <Field className="lg:col-span-4" label={`${L.service} ${en ? '(job title)' : '(iş başlığı)'}`}>
-                <select value={form.service} onChange={e => setForm(f => ({ ...f, service: e.target.value, responsibilities: f.responsibilities.filter(v => v !== e.target.value) }))}
+                <SearchSelect value={form.service} onChange={e => setForm(f => ({ ...f, service: e.target.value, responsibilities: f.responsibilities.filter(v => v !== e.target.value) }))}
                   className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {lookups.services.map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.services, lang)}</option>)}
-                </select>
+                </SearchSelect>
               </Field>
               <Field className="lg:col-span-3" label={L.workType}>
-                <select value={form.work_type} onChange={e => set('work_type', e.target.value)} className={inp} style={inpStyle}>
+                <SearchSelect value={form.work_type} onChange={e => set('work_type', e.target.value)} className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {lookups.workTypes.map(w => <option key={w.id} value={w.name}>{showName(w.name, lookups.workTypes, lang)}</option>)}
-                </select>
+                </SearchSelect>
               </Field>
               <Field className="col-span-2 lg:col-span-5" label={en ? 'Working hours' : 'Çalışma saatleri'}>
                 <div className={`flex items-center gap-1.5 ${noHours ? 'opacity-40' : ''}`}>
@@ -251,21 +252,21 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
                 </div>
               </Field>
               <Field className="lg:col-span-4" label={en ? 'Country' : 'Ülke'}>
-                <select value={country} onChange={e => pickCountry(e.target.value)} className={inp} style={inpStyle}>
+                <SearchSelect value={country} onChange={e => pickCountry(e.target.value)} className={inp} style={inpStyle}>
                   {lookups.countries.map(c => <option key={c.id} value={c.name}>{showName(c.name, lookups.countries, lang)}</option>)}
-                </select>
+                </SearchSelect>
               </Field>
               <Field className="lg:col-span-4" label={L.city}>
-                <select value={form.city} onChange={e => set('city', e.target.value)} className={inp} style={inpStyle}>
+                <SearchSelect value={form.city} onChange={e => set('city', e.target.value)} className={inp} style={inpStyle}>
                   <option value="">{L.select}</option>
                   {form.city && !cityOptions.some(c => c.name === form.city) && <option value={form.city}>{form.city}</option>}
                   {cityOptions.map(c => <option key={c.id} value={c.name}>{en ? (c.name_en || c.name) : c.name}</option>)}
-                </select>
+                </SearchSelect>
               </Field>
               <Field className="col-span-2 lg:col-span-4" label={L.stage}>
-                <select value={form.stage} onChange={e => set('stage', e.target.value)} className={inp} style={inpStyle}>
+                <SearchSelect value={form.stage} onChange={e => set('stage', e.target.value)} className={inp} style={inpStyle}>
                   {lookups.requestStages.map(s => <option key={s.id} value={s.name}>{en ? (s.name_en || s.name) : s.name}</option>)}
-                </select>
+                </SearchSelect>
               </Field>
             </div>
           </Section>
@@ -347,10 +348,10 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
                 <Field label={L.minAge}><input type="number" value={form.min_age} onChange={e => set('min_age', e.target.value)} className={inp} style={inpStyle} /></Field>
                 <Field label={L.maxAge}><input type="number" value={form.max_age} onChange={e => set('max_age', e.target.value)} className={inp} style={inpStyle} /></Field>
                 <Field label={L.religionPref} wide>
-                  <select value={form.religion_pref} onChange={e => set('religion_pref', e.target.value)} className={inp} style={inpStyle}>
+                  <SearchSelect value={form.religion_pref} onChange={e => set('religion_pref', e.target.value)} className={inp} style={inpStyle}>
                     <option value="">{L.select}</option>
                     {lookups.religions.map(r => <option key={r.id} value={r.name}>{showName(r.name, lookups.religions, lang)}</option>)}
-                  </select>
+                  </SearchSelect>
                 </Field>
               </div>
               <Field label={L.nationalityPref}>
