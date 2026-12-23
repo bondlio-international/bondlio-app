@@ -1,6 +1,7 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { AlertCircle, Info, Star, TriangleAlert, UserRound } from 'lucide-react'
 
@@ -41,17 +42,42 @@ export const isOpenRequest = (r: { stage: string | null; is_active?: boolean | n
 /** Tiny bilingual helper for new screens: tx(lang, 'Türkçe', 'English'). */
 export const tx = (lang: string, tr: string, en: string) => (lang === 'en' ? en : tr)
 
-/** Dark hover tooltip (Bondlio pattern). */
+/**
+ * Dark hover tooltip (Bondlio pattern).
+ * Sayfanın en üstüne (body) çizilir: kartın kenarında kesilmez, üst satırın altında kalmaz.
+ */
 export function Tip({ label, children, side = 'top', wide, end }: { label: ReactNode; children: ReactNode; side?: 'top' | 'bottom'; wide?: boolean; end?: boolean }) {
+  const anchor = useRef<HTMLSpanElement>(null)
+  const tip = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState(false)
+  useLayoutEffect(() => {
+    if (!open || !anchor.current || !tip.current) return
+    const a = anchor.current.getBoundingClientRect()
+    const el = tip.current
+    const w = el.offsetWidth, h = el.offsetHeight, gap = 6, edge = 8
+    const left = end ? a.right - w : a.left + a.width / 2 - w / 2
+    const above = a.top - h - gap, below = a.bottom + gap
+    // İstenen tarafta yer yoksa öbür tarafa açılır
+    const top = side === 'top' ? (above >= edge ? above : below) : (below + h <= window.innerHeight - edge ? below : above)
+    el.style.left = `${Math.max(edge, Math.min(left, window.innerWidth - w - edge))}px`
+    el.style.top = `${top}px`
+    el.style.visibility = 'visible'
+  }, [open, label, side, end])
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    window.addEventListener('scroll', close, true)
+    return () => window.removeEventListener('scroll', close, true)
+  }, [open])
   return (
-    <span className="relative group inline-flex">
+    <span ref={anchor} className="relative group inline-flex" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       {children}
-      <span
-        className={`pointer-events-none absolute ${end ? 'right-0' : 'left-1/2 -translate-x-1/2'} z-30 px-2 py-1 rounded-lg shadow-lg text-xs hidden group-hover:block ${wide ? 'w-64 whitespace-pre-wrap' : 'whitespace-nowrap'} ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
-        style={{ background: C.tipBg, color: '#fff', lineHeight: 1.5 }}
-      >
-        {label}
-      </span>
+      {open && createPortal(
+        <span ref={tip} role="tooltip"
+          className={`pointer-events-none fixed z-[100] px-2 py-1 rounded-lg shadow-lg text-xs ${wide ? 'w-64 whitespace-pre-wrap' : 'whitespace-nowrap'}`}
+          style={{ background: C.tipBg, color: '#fff', lineHeight: 1.5, visibility: 'hidden', left: 0, top: 0 }}>
+          {label}
+        </span>, document.body)}
     </span>
   )
 }

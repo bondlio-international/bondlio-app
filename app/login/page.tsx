@@ -39,7 +39,8 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-8">
-            <img src="/bondlio-logo-login.png" alt="Bondlio" className="h-40 w-auto py-2" />
+            <img src="/bondlio-logo-login-light.png" alt="Bondlio" className="on-dark h-40 w-auto py-2" />
+            <img src="/bondlio-logo-login.png" alt="Bondlio" className="on-light h-40 w-auto py-2" />
           </div>
         </div>
 

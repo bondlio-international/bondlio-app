@@ -654,3 +654,11 @@ html.light .bx-check:checked { background: #E8794A; border-color: #E8794A; }
 :root { --menu-bg: #20333a; }
 html.light { --menu-bg: #fff; }
 .fixed.bg-white { background-color: var(--menu-bg) !important; backdrop-filter: none; }
+
+/* hover on icon buttons: a faint tint, so the icon stays readable */
+:root { --hover-soft: rgba(255,255,255,0.12); }
+html.light { --hover-soft: rgba(0,0,0,0.06); }
+:is([class~="hover:bg-white"], [class*="hover:bg-white/"]):hover { background-color: var(--hover-soft) !important; }
+
+/* login logo: light version on the dark theme, dark version on the light theme */
+html:not(.light) .on-light, html.light .on-dark { display: none; }
