@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, CheckCircle2, Circle, Wallet, Building2, CalendarRange, Handshake, Hourglass, ListChecks } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ChevronsUpDown, Circle, Wallet, Building2, CalendarRange, Handshake, Hourglass, ListChecks } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -42,6 +42,7 @@ export default function CollectionsPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [onlyOpen, setOnlyOpen] = useState(true)
+  const [sort, setSort] = useState<Partial<Record<Tab, { key: string; dir: 1 | -1 }>>>({})   // her sekmenin kendi sıralaması
   const [instFilter, setInstFilter] = useState<InstFilter>('late')
 
   const load = useCallback(async () => {
@@ -132,6 +133,33 @@ export default function CollectionsPage() {
     ? <Link href={`/dashboard/employers/${m.employer_id}`} className="font-medium hover:underline" style={{ color: C.text }}>{m.employers?.full_name ?? '—'}</Link>
     : '—'
   const selectSt = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
+
+  // ----- sıralama: başlığa tıkla; tutarlar farklı para birimlerinde olsa da kurla karşılaştırılır -----
+  const worth = (v: number, c: string) => v * (tryRate(c) ?? 1)
+  const sh = (key: string, label: string, right = false) => {
+    const s = sort[tab]?.key === key ? sort[tab] : undefined
+    const Icon = !s ? ChevronsUpDown : s.dir === 1 ? ChevronUp : ChevronDown
+    // İlk tıklama: metin A→Z, tutar büyükten küçüğe
+    const next = s ? (-s.dir as 1 | -1) : right ? -1 : 1
+    return (
+      <th className={`${th} ${right ? 'text-right' : ''}`} aria-sort={!s ? 'none' : s.dir === 1 ? 'ascending' : 'descending'}>
+        <button type="button" onClick={() => setSort(o => ({ ...o, [tab]: { key, dir: next } }))} className="inline-flex items-center gap-0.5 whitespace-nowrap hover:underline">
+          {label} <Icon size={12} style={{ opacity: s ? 1 : 0.5 }} />
+        </button>
+      </th>
+    )
+  }
+  const sortRows = <T,>(which: Tab, rows: T[], get: Record<string, (x: T) => string | number | null | undefined>) => {
+    const s = sort[which]
+    if (!s || !get[s.key]) return rows
+    const g = get[s.key]
+    return [...rows].sort((a, b) => {
+      const x = g(a), y = g(b)
+      const ex = x == null || x === '', ey = y == null || y === ''
+      if (ex || ey) return Number(ex) - Number(ey)   // boşlar hep en altta
+      return s.dir * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'tr'))
+    })
+  }
 
   // ----- tab contents -----
   const employerRows = useMemo(() => {
@@ -268,13 +296,15 @@ export default function CollectionsPage() {
               </label></div>
               <table className="w-full text-sm">
                 <thead><tr style={{ background: TINT.income, color: '#8bb29a' }}>
-                  <th className={th}>{tx(lang, 'İşveren', 'Employer')}</th><th className={th}>{tx(lang, 'Para b.', 'Cur.')}</th>
-                  <th className={`${th} text-right`}>{tx(lang, 'Ücret', 'Fee')}</th><th className={`${th} text-right`}>{tx(lang, 'Tahsil', 'Collected')}</th>
-                  <th className={`${th} text-right`}>{tx(lang, 'Kalan', 'Remaining')}</th><th className={`${th} text-right`}>{tx(lang, 'Gecikmiş', 'Overdue')}</th>
+                  {sh('name', tx(lang, 'İşveren', 'Employer'))}{sh('cur', tx(lang, 'Para b.', 'Cur.'))}
+                  {sh('fee', tx(lang, 'Ücret', 'Fee'), true)}{sh('paid', tx(lang, 'Tahsil', 'Collected'), true)}
+                  {sh('remaining', tx(lang, 'Kalan', 'Remaining'), true)}{sh('late', tx(lang, 'Gecikmiş', 'Overdue'), true)}
                 </tr></thead>
                 <tbody>
                   {employerRows.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-xs" style={{ color: C.muted }}>{tx(lang, 'Kalan bakiye yok', 'Nothing to collect')}</td></tr>}
-                  {employerRows.map(r => (
+                  {sortRows('employer', employerRows, {
+                    name: x => x.name, cur: x => x.cur, fee: x => worth(x.fee, x.cur), paid: x => worth(x.paid, x.cur), remaining: x => worth(x.remaining, x.cur), late: x => worth(x.late, x.cur),
+                  }).map(r => (
                     <tr key={`${r.empId}|${r.cur}`} style={{ borderTop: '1px solid var(--line2)' }}>
                       <td className="px-3 py-2">{empLink(r.m)} {r.n > 1 && <span className="text-xs" style={{ color: C.muted }}>({r.n} {tx(lang, 'yerleşme', 'placements')})</span>}</td>
                       <td className="px-3 py-2">{r.cur}</td>
@@ -299,13 +329,16 @@ export default function CollectionsPage() {
               </div>
               <table className="w-full text-sm">
                 <thead><tr style={{ background: TINT.income, color: '#8bb29a' }}>
-                  <th className={th} /><th className={th}>{tx(lang, 'Vade', 'Due')}</th><th className={th}>{tx(lang, 'İşveren', 'Employer')}</th>
-                  <th className={th}>{tx(lang, 'Aday', 'Applicant')}</th><th className={`${th} text-right`}>{tx(lang, 'Tutar', 'Amount')}</th>
-                  <th className={th}>{tx(lang, 'Durum', 'Status')}</th><th className={th}>{tx(lang, 'Hesap', 'Account')}</th>
+                  <th className={th} />{sh('due', tx(lang, 'Vade', 'Due'))}{sh('emp', tx(lang, 'İşveren', 'Employer'))}
+                  {sh('cand', tx(lang, 'Aday', 'Applicant'))}{sh('amount', tx(lang, 'Tutar', 'Amount'), true)}
+                  {sh('status', tx(lang, 'Durum', 'Status'))}{sh('account', tx(lang, 'Hesap', 'Account'))}
                 </tr></thead>
                 <tbody>
                   {instRows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-xs" style={{ color: C.muted }}>{tx(lang, 'Kayıt yok.', 'Nothing here.')}</td></tr>}
-                  {instRows.map(i => {
+                  {sortRows('installments', instRows, {
+                    due: x => x.due_date, emp: x => byMatch.get(x.match_id)?.employers?.full_name, cand: x => byMatch.get(x.match_id)?.candidates?.full_name,
+                    amount: x => worth(Number(x.amount), x.currency), status: x => (x.paid ? 1e6 : daysUntil(x.due_date)), account: x => x.account,
+                  }).map(i => {
                     const m = byMatch.get(i.match_id)
                     const d = daysUntil(i.due_date)
                     const late = !i.paid && d != null && d < 0
@@ -338,11 +371,13 @@ export default function CollectionsPage() {
             <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
               <table className="w-full text-sm">
                 <thead><tr style={{ background: TINT.income, color: '#8bb29a' }}>
-                  <th className={th}>{tx(lang, 'Ay', 'Month')}</th><th className={th}>{tx(lang, 'Para b.', 'Cur.')}</th>
-                  <th className={`${th} text-right`}>{tx(lang, 'Vadesi gelen', 'Scheduled')}</th><th className={`${th} text-right`}>{tx(lang, 'Tahsil edilen', 'Collected')}</th>
+                  {sh('m', tx(lang, 'Ay', 'Month'))}{sh('cur', tx(lang, 'Para b.', 'Cur.'))}
+                  {sh('due', tx(lang, 'Vadesi gelen', 'Scheduled'), true)}{sh('collected', tx(lang, 'Tahsil edilen', 'Collected'), true)}
                 </tr></thead>
                 <tbody>
-                  {monthly.map(r => (
+                  {sortRows('monthly', monthly, {
+                    m: x => x.m, cur: x => x.cur, due: x => worth(x.due, x.cur), collected: x => worth(x.collected, x.cur),
+                  }).map(r => (
                     <tr key={`${r.m}|${r.cur}`} style={{ borderTop: '1px solid var(--line2)' }}>
                       <td className="px-3 py-2 font-medium">{r.m}</td><td className="px-3 py-2">{r.cur}</td>
                       <td className={num}>{fmtMoney(r.due, r.cur)}</td>
@@ -367,12 +402,14 @@ export default function CollectionsPage() {
               <div className="bg-white rounded-2xl overflow-x-auto" style={{ border: `1px solid ${C.border}` }}>
                 <table className="w-full text-sm">
                   <thead><tr style={{ background: TINT.agents, color: '#ad90db' }}>
-                    <th className={th} /><th className={th}>{tx(lang, 'Aracı', 'Agent')}</th><th className={th}>{tx(lang, 'Taraf', 'Side')}</th>
-                    <th className={th}>{tx(lang, 'İşveren', 'Employer')}</th><th className={th}>{tx(lang, 'Aday', 'Applicant')}</th>
-                    <th className={`${th} text-right`}>{tx(lang, 'Oran', 'Rate')}</th><th className={`${th} text-right`}>{tx(lang, 'Komisyon', 'Commission')}</th>
+                    <th className={th} />{sh('agent', tx(lang, 'Aracı', 'Agent'))}{sh('side', tx(lang, 'Taraf', 'Side'))}
+                    {sh('emp', tx(lang, 'İşveren', 'Employer'))}{sh('cand', tx(lang, 'Aday', 'Applicant'))}
+                    {sh('rate', tx(lang, 'Oran', 'Rate'), true)}{sh('share', tx(lang, 'Komisyon', 'Commission'), true)}
                   </tr></thead>
                   <tbody>
-                    {agentRows.sort((a, b) => Number(a.paid) - Number(b.paid)).map(r => (
+                    {sortRows('agents', [...agentRows].sort((a, b) => Number(a.paid) - Number(b.paid)), {
+                      agent: x => x.agent, side: x => x.side, emp: x => x.m.employers?.full_name, cand: x => x.m.candidates?.full_name, rate: x => x.rate, share: x => worth(x.share, x.cur),
+                    }).map(r => (
                       <tr key={`${r.m.id}|${r.side}`} style={{ borderTop: '1px solid var(--line2)' }}>
                         <td className="px-3 py-2">
                           <Tip label={r.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: aracıya ödendi', 'Click: paid to agent')}>
@@ -398,6 +435,10 @@ export default function CollectionsPage() {
   )
 }
 
+// Her para biriminin kendi tonu; temanın yazı rengiyle karışır, iki temada da okunur
+const CUR_TONE: Record<string, string> = { USD: '#38BDF8', EUR: '#A78BFA', GBP: '#F472B6', AED: '#2DD4BF' }
+const curTone = (c: string) => (CUR_TONE[c] ? `color-mix(in srgb, ${CUR_TONE[c]} 75%, var(--tx))` : 'var(--muted2)')
+
 /** Tek bir soruya cevap veren özet kartı: büyük rakam = toplam, altında her para biriminin kendi tutarı. */
 function SumCard({ label, hint, color, icon: Icon, total, cur, parts, bar, className }: {
   label: string; hint: string; color: string; icon: typeof Wallet; total: number; cur: string
@@ -418,7 +459,7 @@ function SumCard({ label, hint, color, icon: Icon, total, cur, parts, bar, class
       {some.length > 0 && !(some.length === 1 && some[0][0] === cur) && (
         <div className="mt-2 pt-2 space-y-0.5" style={{ borderTop: `1px solid ${C.border}` }}>
           {some.map(([c, n]) => (
-            <p key={c} className="text-xs tabular-nums whitespace-nowrap" style={{ color: 'var(--muted2)' }}>{fmtMoney(Math.round(n * 100) / 100, c)}</p>
+            <p key={c} className="text-xs tabular-nums whitespace-nowrap font-medium" style={{ color: curTone(c) }}>{fmtMoney(Math.round(n * 100) / 100, c)}</p>
           ))}
         </div>
       )}
