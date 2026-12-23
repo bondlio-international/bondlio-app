@@ -185,10 +185,10 @@ export default function ReportsPage() {
     await document.fonts.ready
     try { return await domtoimage.toBlob(card, { scale: 2, bgcolor: '#142029' }) } finally { card.classList.remove('capturing') }
   }
-  const toJpg = async (card: HTMLElement) => {
+  const toJpg = async (card: HTMLElement, type = 'image/jpeg') => {
     const blob: Blob = await capture(card)
     return new Promise<Blob>(res => {
-      const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.fillStyle = '#142029'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); c.toBlob(b => res(b!), 'image/jpeg', 0.95) }; img.src = URL.createObjectURL(blob)
+      const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.fillStyle = '#142029'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); c.toBlob(b => res(b!), type, 0.95) }; img.src = URL.createObjectURL(blob)
     })
   }
   const downloadImage = async () => {
@@ -204,7 +204,7 @@ export default function ReportsPage() {
   // Seçili ilanların kartlarını tek tek çizip JPG yapar
   const [picked, setPicked] = useState<number[]>([])
   const [ready, setReady] = useState<File[] | null>(null)
-  const makeFiles = async (list: { id: number; service?: string | null }[], ids: number[]) => {
+  const makeFiles = async (list: { id: number; service?: string | null }[], ids: number[], type = 'image/jpeg') => {
     const start = current
     const files: File[] = []
     try {
@@ -216,8 +216,8 @@ export default function ReportsPage() {
         await new Promise(res => setTimeout(res, 450))
         const card = document.getElementById('story-card')
         if (!card) continue
-        const jpg = await toJpg(card)
-        files.push(new File([jpg], `bondlio-${q.service?.split('/')[0].trim() || 'ilan'}-${q.id}.jpg`, { type: 'image/jpeg' }))
+        const jpg = await toJpg(card, type)
+        files.push(new File([jpg], `bondlio-${q.service?.split('/')[0].trim() || 'ilan'}-${q.id}.${type === 'image/png' ? 'png' : 'jpg'}`, { type }))
       }
     } finally {
       setCurrent(start); setBulk(null)
@@ -232,17 +232,27 @@ export default function ReportsPage() {
   }
   // Paylaş iki adım: önce resimler hazırlanır, sonra "Gönder" ile paylaş menüsü açılır
   // (tarayıcı paylaşımı yalnızca tıklamanın hemen ardından izin veriyor; uzun hazırlıktan sonra reddediyordu)
-  // Mac: WhatsApp sistemin paylaş menüsünde çıkmayabiliyor; resimler iner, WhatsApp açma şeridi görünür
-  // (iPad de kendini Mac diye tanıtır, dokunmatik olmasından ayırıyoruz)
-  const [macFiles, setMacFiles] = useState<File[] | null>(null)
+  // Mac: WhatsApp sistemin paylaş menüsünde çıkmıyor; resim panoya kopyalanır, WhatsApp açılır, sohbete Cmd+V yapılır.
+  // Pano tek resim alıyor, birden çok ilan sırayla gider. (iPad de kendini Mac diye tanıtır, dokunmatik olmasından ayırıyoruz)
+  const isMac = typeof navigator !== 'undefined' && /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1
+  const [mac, setMac] = useState<{ done: number; file: File | null; error?: boolean }>({ done: 0, file: null })
+  const copyNext = async (list: { id: number; service?: string | null }[]) => {
+    const queue = list.filter(q => picked.includes(q.id))
+    const at = mac.done >= queue.length ? 0 : mac.done
+    let file: File | undefined
+    try {
+      // Safari panoya yazmaya yalnızca tıklama anında izin veriyor: resmi söz (promise) olarak veriyoruz
+      const png = makeFiles(list, [queue[at].id], 'image/png').then(f => { file = f[0]; if (!file) throw new Error('no image'); return file as Blob })
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
+      setMac({ done: at + 1, file: file ?? null })
+      window.location.href = 'whatsapp://'
+    } catch {
+      setMac({ done: at, file: null, error: true })
+    }
+  }
   const sendReady = async () => {
     if (!ready) return
     const files = ready
-    if (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints <= 1) {
-      setReady(null); setMacFiles(files)
-      await saveFiles(files)
-      return
-    }
     if (navigator.canShare?.({ files })) {
       try { await navigator.share({ files }) } catch { /* kapatıldı */ }
     } else {
@@ -251,7 +261,7 @@ export default function ReportsPage() {
     }
     setReady(null)
   }
-  useEffect(() => { setReady(null); setMacFiles(null) }, [picked, reportLang])
+  useEffect(() => { setReady(null); setMac({ done: 0, file: null }) }, [picked, reportLang])
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#1a1a1a' }}>
@@ -340,7 +350,13 @@ export default function ReportsPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold disabled:opacity-40" style={{ color: 'var(--brand)', border: '1px solid var(--brand)' }}>
               {bulk && !ready ? <><Loader2 size={15} className="animate-spin" />{bulk}</> : <><Download size={15} />{tx(lang, 'İndir', 'Download')} ({picked.length})</>}
             </button>
-            {ready ? (
+            {isMac ? (
+              <button onClick={() => copyNext(sorted)} disabled={!!bulk || picked.length === 0}
+                title={tx(lang, "Resmi kopyala ve WhatsApp'ı aç", 'Copy the image and open WhatsApp')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white disabled:opacity-40" style={{ background: '#25D366' }}>
+                {bulk ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+                {mac.done > 0 && mac.done < picked.length ? tx(lang, 'Sıradaki', 'Next') : 'WhatsApp'} ({picked.length > 1 ? `${mac.done >= picked.length ? 1 : mac.done + 1}/${picked.length}` : picked.length})
+              </button>
+            ) : ready ? (
               <button onClick={sendReady} title={tx(lang, "WhatsApp'a gönder", 'Send to WhatsApp')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white animate-pulse" style={{ background: '#25D366' }}>
                 <Send size={15} />{tx(lang, 'Gönder', 'Send')} ({ready.length})
               </button>
@@ -352,17 +368,15 @@ export default function ReportsPage() {
             )}
           </div>
         </div>
-        {macFiles && (
-          <div className="px-4 py-3 flex flex-wrap items-center gap-2 text-xs" style={{ borderBottom: `1px solid ${C.border}`, background: 'rgba(37,211,102,0.10)', color: C.text }}>
-            <span className="flex-1 min-w-[220px]">{tx(lang,
-              `${macFiles.length} resim İndirilenler klasörüne iniyor. WhatsApp'ı aç, resimleri birlikte seçip sohbete sürükle.`,
-              `${macFiles.length} image(s) are being saved to Downloads. Open WhatsApp, select the images together and drag them into the chat.`)}</span>
-            <a href="whatsapp://" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-white" style={{ background: '#25D366' }}><Send size={15} />{tx(lang, 'WhatsApp uygulaması', 'WhatsApp app')}</a>
-            <a href="https://web.whatsapp.com/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold" style={{ border: `1px solid ${C.border}` }}><Globe size={15} />WhatsApp Web</a>
-            {navigator.canShare?.({ files: macFiles }) && (
-              <button onClick={() => { navigator.share({ files: macFiles }).catch(() => { /* kapatıldı */ }) }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold" style={{ border: `1px solid ${C.border}` }}><Share2 size={15} />{tx(lang, 'Diğer uygulamalar', 'Other apps')}</button>
+        {isMac && (mac.done > 0 || mac.error) && (
+          <div className="px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ borderBottom: `1px solid ${C.border}`, background: mac.error ? 'rgba(248,113,113,0.12)' : 'rgba(37,211,102,0.10)', color: C.text }}>
+            <span className="flex-1 min-w-[220px]">{mac.error
+              ? tx(lang, 'Resim kopyalanamadı. Tekrar dene ya da İndir düğmesini kullan.', 'The image could not be copied. Try again or use Download.')
+              : <>{picked.length > 1 && <b>{mac.done}/{picked.length} · </b>}{tx(lang, 'Resim kopyalandı. Sohbeti aç, Cmd+V yap ve gönder.', 'Image copied. Open the chat, press Cmd+V and send.')}{mac.done < picked.length && ' ' + tx(lang, 'Sonra buraya dönüp Sıradaki düğmesine bas.', 'Then come back and press Next.')}</>}</span>
+            {!mac.error && <a href="https://web.whatsapp.com/" target="whatsapp-web" className="inline-flex items-center gap-1 font-bold hover:underline"><Globe size={14} />WhatsApp Web</a>}
+            {mac.file && navigator.canShare?.({ files: [mac.file] }) && (
+              <button onClick={() => { navigator.share({ files: [mac.file!] }).catch(() => { /* kapatıldı */ }) }} className="inline-flex items-center gap-1 font-bold hover:underline"><Share2 size={14} />{tx(lang, 'Diğer uygulamalar', 'Other apps')}</button>
             )}
-            <button onClick={() => setMacFiles(null)} className="px-2 py-1.5 font-bold" style={{ color: C.muted }}>{tx(lang, 'Kapat', 'Close')}</button>
           </div>
         )}
         <div className="overflow-x-auto">
