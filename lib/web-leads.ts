@@ -85,7 +85,7 @@ export const BUDGET_CURRENCIES = ['USD', 'TRY', 'EUR']
 export const budgetText = (l: Pick<Lead, 'max_budget' | 'budget_currency'>) =>
   l.max_budget == null ? null : `${Number(l.max_budget).toLocaleString('tr-TR')} ${l.budget_currency ?? ''}`.trim()
 
-export const PROGRAM_HOME_TYPES = ['2+1', '3+1', '4+1', '5+1']
+export const PROGRAM_HOME_TYPES = ['1+1', '2+1', '3+1', '4+1', '5+1']
 export const ANY = 'Fark etmez'
 
 export const waLink = (phone: string) => {
