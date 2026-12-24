@@ -8,27 +8,27 @@ import {
 } from '@tanstack/react-table'
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
-  Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Ban, X } from 'lucide-react'
+  Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Sparkles, Waves, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
-import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
+import { C, TINT, tx, fmtDate, IdCell, DateTimeCell, Lamp, Pill } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCombo'
 import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
-import { type Txt, STATUS } from '@/lib/web-leads'
+import { type Txt, STATUS, leadPage } from '@/lib/web-leads'
 import {
-  type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, AGE_GROUPS, appLocation, appRows, ageOf,
+  type Application, type AppStatus, LEGAL, WORK, EXPERIENCE, AVAILABILITY, AGE_GROUPS, availableFrom, appLocation, appRows, ageOf,
   APP_CITIES, SALARY_CURRENCIES,
 } from '@/lib/web-applications'
 
-/** Aday notuna yazılacak Türkçe özet */
+/** Aday notuna yazılacak Türkçe özet: ilk satır geldiği adres, ikinci satır virgülle ayrılmış bilgiler (işveren notuyla aynı düzen) */
 function appSummary(a: Application) {
-  return [
-    `Web sitesi iş başvurusu (#${a.id}, ${new Date(a.created_at).toLocaleDateString('tr-TR')})`,
-    ...appRows(a).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`),
-  ].join('\n')
+  const page = leadPage(a.page)
+  const ref = `web başvurusu #${a.id}, ${new Date(a.created_at).toLocaleDateString('tr-TR')}`
+  const details = appRows(a).filter(([, v]) => v).map(([k, v]) => `${k}: ${v!.replace(/\s+/g, ' ').trim()}`).join(', ')
+  return `${page ? `Geldiği sayfa: ${page.url.replace('https://', '')} (${ref})` : `Geldiği yer: ${ref}`}\n${details}`
 }
 
 export default function ApplicationsPage() {
@@ -59,6 +59,8 @@ export default function ApplicationsPage() {
     { key: 'current_district', label: tx(lang, 'Semt', 'District'), max: 60 },
     { key: 'current_country', label: tx(lang, 'Ülke (yurt dışı)', 'Country (abroad)'), max: 40 },
     { key: 'birth_date', label: tx(lang, 'Doğum tarihi', 'Birth date'), type: 'date' },
+    { key: 'married', label: tx(lang, 'Medeni hal', 'Marital status'), type: 'select', options: [['true', tx(lang, 'Evli', 'Married')], ['false', tx(lang, 'Bekar', 'Single')]] },
+    { key: 'can_swim', label: tx(lang, 'Yüzme biliyor', 'Can swim'), type: 'select', options: [['true', tx(lang, 'Evet', 'Yes')], ['false', tx(lang, 'Hayır', 'No')]] },
     { key: 'religion', label: tx(lang, 'Din', 'Religion'), max: 40 },
     { key: 'legal_status', label: tx(lang, 'Yasal durum', 'Legal status'), type: 'select', options: opts(LEGAL) },
     { key: 'work_type', label: tx(lang, 'Çalışma şekli', 'Work type'), type: 'select', options: opts(WORK) },
@@ -125,10 +127,13 @@ export default function ApplicationsPage() {
       smokes: a.smokes,
       drinks: a.drinks,
       tattoo: a.tattoo,
+      can_swim: a.can_swim,
+      married: a.married,
       current_district: a.in_turkey ? a.current_district : null,
       turkey_arrival_date: a.in_turkey && a.turkey_arrival ? `${a.turkey_arrival}-01` : null,
       birth_date: a.birth_date,
       religion: a.religion,
+      religion_consent_at: a.religion_consent_at,
       expected_salary: a.expected_salary,
       salary_currency: a.expected_salary ? a.salary_currency : null,
       num_children: a.num_children,
@@ -138,6 +143,7 @@ export default function ApplicationsPage() {
       reference_name: a.has_reference ? a.reference_name : null,
       reference_contact: a.has_reference ? a.reference_contact : null,
       availability: 'Havuzda',
+      available_from: availableFrom(a),
       source: 'Websitesi Formu',
       apply_date: a.created_at.slice(0, 10),
       notes: appSummary(a),
@@ -190,8 +196,14 @@ export default function ApplicationsPage() {
             <p className="text-sm font-medium" style={{ color: C.text }}>
               {r.nationality}
               {r.birth_date && <span className="font-normal" style={{ color: C.muted }}> · {ageOf(r.birth_date)} {tx(lang, 'yaş', 'yo')}</span>}
+              {r.married != null && <span className="font-normal" style={{ color: C.muted }}> · {r.married ? tx(lang, 'Evli', 'Married') : tx(lang, 'Bekar', 'Single')}</span>}
             </p>
             <p className="text-xs" style={{ color: C.muted }}>{appLocation(r)}</p>
+            {r.religion && (
+              <p className="text-xs" style={{ color: C.muted }}>
+                {r.religion}{r.religion_consent_at && ` · ${tx(lang, 'onay', 'consent')} ${fmtDate(r.religion_consent_at)}`}
+              </p>
+            )}
             {r.legal_status && (
               <p className="text-xs" style={{ color: r.legal_status === 'none' ? C.red : ['in_progress', 'tourist_visa', 'amnesty'].includes(r.legal_status) ? '#daa984' : '#8bd1a5' }}>
                 {t(LEGAL[r.legal_status])}
@@ -241,11 +253,12 @@ export default function ApplicationsPage() {
               </p>
             )}
             {r.availability && <p className="text-xs" style={{ color: r.availability === 'now' ? C.brand : C.muted }}>{t(AVAILABILITY[r.availability])}</p>}
-            {(r.smokes || r.drinks || r.tattoo) && (
+            {(r.smokes || r.drinks || r.tattoo || r.can_swim) && (
               <div className="flex items-center gap-2 mt-1">
                 {r.smokes && <Lamp icon={Cigarette} on color={C.red} label={tx(lang, 'Sigara içiyor', 'Smokes')} />}
                 {r.drinks && <Lamp icon={Wine} on color={C.red} label={tx(lang, 'Alkol kullanıyor', 'Drinks')} />}
-                {r.tattoo && <Tip label={tx(lang, 'Dövmesi var', 'Has tattoos')}><Ban size={14} color={C.red} /></Tip>}
+                {r.tattoo && <Lamp icon={Sparkles} on color="#f7a2a2" label={tx(lang, 'Dövmesi var', 'Has tattoo')} />}
+                {r.can_swim && <Lamp icon={Waves} on color="#9dc1fb" label={tx(lang, 'Yüzme biliyor', 'Can swim')} />}
               </div>
             )}
           </div>

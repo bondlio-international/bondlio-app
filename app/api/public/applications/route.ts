@@ -102,6 +102,8 @@ export async function POST(request: Request) {
     smokes: bool(body.smokes),
     drinks: bool(body.drinks),
     tattoo: bool(body.tattoo),
+    can_swim: bool(body.can_swim),
+    married: bool(body.married),
     message: text(body.message, 600) || null,
     employer_count: pick(body.employer_count, EMPLOYER_COUNTS),
     work_countries: fromList(body.work_countries, new Set(WORK_COUNTRIES)),
@@ -113,6 +115,8 @@ export async function POST(request: Request) {
     current_district: inTurkey ? text(body.current_district, 60) || null : null,
     birth_date: birthDate(body.birth_date),
     religion: pick(body.religion, [...list('religions')]),
+    // Onay anını sunucu yazar; formdan yalnızca kutunun işaretli olduğu gelir
+    religion_consent_at: body.religion && body.religion_consent === true ? new Date().toISOString() : null,
     expected_salary: intIn(body.expected_salary, 1, 999999),
     salary_currency: intIn(body.expected_salary, 1, 999999) ? pick(body.salary_currency, SALARY_CURRENCIES) : null,
     num_children: intIn(body.num_children, 0, 15),

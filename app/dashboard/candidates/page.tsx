@@ -18,11 +18,11 @@ import {
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
   ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
-  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, Info, PawPrint, ArrowRightFromLine, X } from 'lucide-react'
+  Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, PawPrint, ArrowRightFromLine, X } from 'lucide-react'
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell } from '@/components/ui'
+import { C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell, NotesTip } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
@@ -281,23 +281,7 @@ export default function CandidatesPage() {
         <div className="grid grid-cols-2 justify-items-center w-max ml-auto" onClick={e => e.stopPropagation()}>
 
           {/* Notlar */}
-          {row.original.notes ? (
-            <div className="relative group">
-              <button className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-                <Info size={15} color="var(--tx)" />
-              </button>
-              <div className="absolute right-0 bottom-8 z-10 w-64 p-3 rounded-xl shadow-lg text-xs invisible group-hover:visible"
-                style={{ background: '#1F2937', color: '#fff', lineHeight: '1.5' }}>
-                {row.original.notes}
-                <div className="absolute bottom-[-6px] right-3 w-3 h-3 rotate-45"
-                  style={{ background: '#1F2937' }} />
-              </div>
-            </div>
-          ) : (
-            <span className="p-1.5">
-              <Info size={15} color="var(--line)" />
-            </span>
-          )}
+          <NotesTip notes={row.original.notes} />
 
           {/* Belgeler */}
           {row.original.documents_url ? (

@@ -21,6 +21,7 @@ export type Candidate = {
   email: string
   nationality: string
   religion: string
+  religion_consent_at?: string | null
   languages: string[]
   legal_status: string
   availability: string

@@ -100,8 +100,12 @@ export const leadPage = (page: string | null) => {
  */
 export const startFromTiming = (l: Pick<Lead, 'timing' | 'created_at'>) => {
   const months = l.timing === 'asap' ? 0 : l.timing === 'within_month' ? 1 : l.timing === 'one_three_months' ? 2 : null
-  if (months == null) return null
-  const [y, m, d] = new Date(l.created_at).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' }).split('-').map(Number)
+  return months == null ? null : monthsAfter(l.created_at, months)
+}
+
+/** Verilen andan (Türkiye saatiyle) n ay sonrası, YYYY-AA-GG */
+export const monthsAfter = (at: string, months: number) => {
+  const [y, m, d] = new Date(at).toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' }).split('-').map(Number)
   const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10)
 }

@@ -16,7 +16,7 @@ import { showName } from '@/lib/i18n'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
 import type { JobRow } from '@/components/JobForm'
-import { FUNNEL, FUNNEL_LOST, ScoreBadge, ScoreLamps } from '@/components/JobCard'
+import { FUNNEL, FUNNEL_LOST, JobNote, ScoreBadge, ScoreLamps } from '@/components/JobCard'
 import { scoreCandidate, type MatchCandidate } from '@/lib/matching'
 import { notify } from '@/components/Dialogs'
 import {
@@ -183,9 +183,10 @@ export default function CandidateCardPage() {
           {cand.legal_status && (
             <span className="inline-flex items-center gap-1.5"><LegalDot color={legalCol} label={cand.legal_status} /> {showName(cand.legal_status, lookups.legalStatus, lang)}</span>
           )}
+          {cand.married && <span>{tx(lang, 'Evli', 'Married')}</span>}
           {cand.work_type && <span className="inline-flex items-center gap-1"><Briefcase size={12} color={C.muted} /> {showName(cand.work_type, lookups.workTypes, lang)}</span>}
           {!!cand.languages?.length && <span className="inline-flex items-center gap-1"><Languages size={12} color={C.muted} /> {cand.languages.map(l => showName(l, lookups.languages, lang)).join(', ')}</span>}
-          {cand.religion && <span className="inline-flex items-center gap-1"><BookOpen size={12} color={C.muted} /> {showName(cand.religion, lookups.religions, lang)}</span>}
+          {cand.religion && <span className="inline-flex items-center gap-1"><BookOpen size={12} color={C.muted} /> {showName(cand.religion, lookups.religions, lang)}{cand.religion_consent_at && <span style={{ color: C.muted }}>({tx(lang, 'din bilgisi onayı', 'religion consent')}: {fmtDate(cand.religion_consent_at)})</span>}</span>}
           {cand.expected_salary ? <span className="inline-flex items-center gap-1"><Wallet size={12} color={C.muted} /> {fmtMoney(cand.expected_salary, cand.salary_currency)}</span> : null}
           {cand.available_from && <span className="inline-flex items-center gap-1"><CalendarClock size={12} color={C.muted} /> {tx(lang, 'Müsait', 'Available')} {fmtDate(cand.available_from)}</span>}
           <span className="inline-flex items-center gap-2">{traits.map(t => <Lamp key={t.tr} icon={t.icon} on={!!t.on} color={t.color} label={lang === 'en' ? t.en : t.tr} />)}</span>
@@ -195,6 +196,7 @@ export default function CandidateCardPage() {
             </span>
           )}
         </div>
+        {cand.notes?.trim() && <div className="px-4 pb-3 pt-1"><JobNote text={cand.notes} lang={lang} boxed /></div>}
       </div>
 
       {/* ---------- Sekmeler ---------- */}

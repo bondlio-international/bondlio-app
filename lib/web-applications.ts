@@ -1,6 +1,6 @@
 // bondlio.com iş başvuru formu: tipler, izin verilen değerler ve etiketler.
 // API, Web Başvuruları sayfası ve bilgi e-postası aynı adları kullansın diye tek yerde.
-import type { Txt } from '@/lib/web-leads'
+import { type Txt, monthsAfter } from '@/lib/web-leads'
 
 export type AppStatus = 'new' | 'contacted' | 'converted' | 'spam'
 
@@ -35,6 +35,9 @@ export type Application = {
   current_district: string | null
   birth_date: string | null
   religion: string | null
+  religion_consent_at: string | null
+  married: boolean | null
+  can_swim: boolean | null
   expected_salary: number | null
   salary_currency: string | null
   num_children: number | null
@@ -101,6 +104,12 @@ export const AVAILABILITY: Record<string, Txt> = {
   later: { tr: 'Daha sonra', en: 'Later' },
 }
 
+/** "Ne zaman başlayabilirsiniz?" cevabından tahmini uygunluk tarihi: hemen → başvuru günü, 1 ay içinde → 1 ay sonra, daha sonra → 2 ay sonra */
+export const availableFrom = (a: Pick<Application, 'availability' | 'created_at'>) => {
+  const months = a.availability === 'now' ? 0 : a.availability === 'within_month' ? 1 : a.availability === 'later' ? 2 : null
+  return months == null ? null : monthsAfter(a.created_at, months)
+}
+
 export const LANG_LABEL: Record<string, string> = { tr: 'Türkçe', en: 'English', tl: 'Tagalog' }
 
 export const appLocation = (a: Application) =>
@@ -127,6 +136,7 @@ export function appRows(a: Application): [string, string | null][] {
     ['Şu an', appLocation(a)],
     ['Türkiye\'ye geliş', a.in_turkey ? monthYear(a.turkey_arrival) : null],
     ['Doğum tarihi', a.birth_date ? `${new Date(a.birth_date).toLocaleDateString('tr-TR')} (${ageOf(a.birth_date)} yaş)` : null],
+    ['Medeni hal', a.married == null ? null : a.married ? 'Evli' : 'Bekar'],
     ['Din', a.religion],
     ['Maaş beklentisi', a.expected_salary ? `${Number(a.expected_salary).toLocaleString('tr-TR')} ${a.salary_currency ?? ''}`.trim() : null],
     ['Çocukları', a.num_children == null ? null : a.num_children === 0 ? 'Yok' : [`${a.num_children} çocuk`, a.children_ages].filter(Boolean).join(', yaşları: ')],
@@ -147,6 +157,7 @@ export function appRows(a: Application): [string, string | null][] {
     ['Sigara', yesNo(a.smokes)],
     ['Alkol', yesNo(a.drinks)],
     ['Dövme', yesNo(a.tattoo)],
+    ['Yüzme', a.can_swim == null ? null : a.can_swim ? 'Biliyor' : 'Bilmiyor'],
     ['E-posta', a.email],
     ['Not', a.message],
   ]
