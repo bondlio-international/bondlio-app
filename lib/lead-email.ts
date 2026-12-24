@@ -66,6 +66,7 @@ export function leadEmail(l: Lead) {
     ['Sıklık', o(l.frequency)],
     ['Ne zaman', o(l.timing)],
     ['Maks. bütçe (aylık)', budgetText(l)],
+    ['E-posta', l.email],
     ['Bakıcı geçmişi', l.caregiver_history ? CAREGIVER_HISTORY[l.caregiver_history]?.tr ?? null : null],
     ['Evde başka bakıcı', l.other_caregiver == null ? null : l.other_caregiver ? 'Var' : 'Yok'],
     ['Asıl görev', l.main_tasks?.length ? l.main_tasks.map(t => TASK[t]?.tr ?? t).join(', ') : null],

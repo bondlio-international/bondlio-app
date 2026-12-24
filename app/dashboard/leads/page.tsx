@@ -78,7 +78,8 @@ export default function LeadsPage() {
   const pick = (keys: string[]): [string, string][] => keys.map(k => [k, t(OPTION[k])])
   const editFields: EditField[] = [
     { key: 'name', label: tx(lang, 'Ad', 'Name'), required: true, max: 80 },
-    { key: 'phone', label: tx(lang, 'Telefon', 'Phone'), required: true, max: 20 },
+    { key: 'phone', label: tx(lang, 'Telefon', 'Phone'), required: true, max: 24 },
+    { key: 'email', label: 'E-posta', max: 120 },
     { key: 'city', label: tx(lang, 'Şehir', 'City'), required: true, max: 40 },
     { key: 'district', label: tx(lang, 'İlçe', 'District'), max: 60 },
     { key: 'arrangement', label: tx(lang, 'Çalışma düzeni', 'Arrangement'), type: 'select', options: pick(['live_in', 'daytime', 'undecided']) },
@@ -115,6 +116,7 @@ export default function LeadsPage() {
       full_name: lead.name,
       phone: lead.phone,
       whatsapp_phone: lead.phone,
+      email: lead.email,
       country: 'Türkiye',
       city,
       district: lead.district,
@@ -196,7 +198,7 @@ export default function LeadsPage() {
         return (
           <div className="min-w-[130px]">
             <p className="text-sm font-semibold" style={{ color: C.text }}>{r.name}</p>
-            <div className="mt-0.5"><ContactLine phone={r.phone} email={null} lang={lang} /></div>
+            <div className="mt-0.5"><ContactLine phone={r.phone} email={r.email} lang={lang} /></div>
           </div>
         )
       },
@@ -382,7 +384,7 @@ export default function LeadsPage() {
     globalFilterFn: (row, _id, value: string) => {
       const r = row.original
       const q = value.toLocaleLowerCase('tr')
-      return [r.name, r.phone, r.city, r.district, r.message].some(v => v?.toLocaleLowerCase('tr').includes(q))
+      return [r.name, r.phone, r.email, r.city, r.district, r.message].some(v => v?.toLocaleLowerCase('tr').includes(q))
     },
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),

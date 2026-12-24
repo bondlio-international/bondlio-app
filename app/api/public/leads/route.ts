@@ -52,7 +52,9 @@ export async function POST(request: Request) {
   const name = text(body.name, 80)
   const phone = text(body.phone, 20)
   const digits = phone.replace(/\D/g, '')
-  if (!who || !city || name.length < 2 || digits.length < 10 || digits.length > 13) {
+  const email = text(body.email, 120)
+  if (!who || !city || name.length < 2 || digits.length < 10 || digits.length > 15
+    || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
     return reply(origin, 400, { error: 'invalid' })
   }
 
@@ -102,6 +104,7 @@ export async function POST(request: Request) {
     city,
     name,
     phone,
+    email: email || null,
     page: text(body.page, 200) || null,
     district: text(body.district, 60) || null,
     message: text(body.message, 600) || null,

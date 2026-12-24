@@ -15,6 +15,7 @@ export type Lead = {
   district: string | null
   name: string
   phone: string
+  email: string | null
   message: string | null
   main_tasks: string[] | null
   extra_services: string[] | null
