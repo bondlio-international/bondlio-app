@@ -29,6 +29,7 @@ export type Lead = {
   home_rooms: string | null
   max_budget: number | null
   budget_currency: string | null
+  caregiver_history: string | null
   page: string | null
   status: Status
   employer_id: number | null
@@ -103,6 +104,19 @@ export const startFromTiming = (l: Pick<Lead, 'timing' | 'created_at'>) => {
   const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10)
 }
+
+// İşverenin bakıcı geçmişi: hiç olmadı ya da olduysa kaç bakıcı değiştirdi (web_leads ve employers aynı değerleri kullanır)
+export const CAREGIVER_HISTORY: Record<string, Txt> = {
+  never: { tr: 'Daha önce bakıcısı olmadı', en: 'No caregiver before' },
+  '0': { tr: 'Bakıcısı oldu, hiç değiştirmedi', en: 'Had a caregiver, never changed' },
+  '1': { tr: '1 bakıcı değiştirdi', en: 'Changed 1 caregiver' },
+  '2': { tr: '2 bakıcı değiştirdi', en: 'Changed 2 caregivers' },
+  '3': { tr: '3 bakıcı değiştirdi', en: 'Changed 3 caregivers' },
+  '4': { tr: '4 bakıcı değiştirdi', en: 'Changed 4 caregivers' },
+  '5+': { tr: '5 veya daha fazla bakıcı değiştirdi', en: 'Changed 5 or more caregivers' },
+}
+/** Sayı anahtarları JS'te öne geçtiği için sıra burada sabit */
+export const CAREGIVER_HISTORY_KEYS = ['never', '0', '1', '2', '3', '4', '5+']
 
 export const PROGRAM_HOME_TYPES = ['1+1', '2+1', '3+1', '4+1', '5+1']
 export const ANY = 'Fark etmez'

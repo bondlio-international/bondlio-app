@@ -19,6 +19,7 @@ import { formatChildAges } from '@/lib/child-ages'
 import { JobForm, type JobRow } from '@/components/JobForm'
 import { JobCard, JobNote, Installments, placementMoney, type FunnelRow, type Placement, type Installment, type AgentLite } from '@/components/JobCard'
 import { gcalSyncSoon } from '@/lib/gcal-client'
+import { CAREGIVER_HISTORY } from '@/lib/web-leads'
 import { MATCH_CANDIDATE_COLUMNS, type MatchCandidate } from '@/lib/matching'
 import { C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, fmtMoney, ageFrom, isOpenRequest, YellowCardMark } from '@/components/ui'
 
@@ -167,6 +168,9 @@ export default function EmployerCardPage() {
               <Tip label={emp.private_room ? tx(lang, 'Özel oda var', 'Private room') : tx(lang, 'Özel oda yok', 'No private room')}>
                 <DoorClosed size={12} color={emp.private_room ? '#0EA5E9' : C.faint} />
               </Tip>
+              {emp.caregiver_history && CAREGIVER_HISTORY[emp.caregiver_history] && (
+                <span className="inline-flex items-center gap-1"><UserCheck size={12} color={C.brand} /> {tx(lang, CAREGIVER_HISTORY[emp.caregiver_history].tr, CAREGIVER_HISTORY[emp.caregiver_history].en)}</span>
+              )}
               <span className="inline-flex items-center gap-1" style={{ color: C.muted }}><Megaphone size={12} /> {showName(emp.source, lookups.sources, lang)}</span>
               {age != null && age >= 18 && <span style={{ color: C.muted }}>{age} {tx(lang, 'yaş', 'yo')}</span>}
             </div>

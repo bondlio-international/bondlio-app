@@ -17,7 +17,7 @@ import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCo
 import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
-import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming } from '@/lib/web-leads'
+import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming, CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS } from '@/lib/web-leads'
 
 /** Talebin işveren notuna yazılacak Türkçe özeti */
 function leadSummary(l: Lead) {
@@ -87,6 +87,7 @@ export default function LeadsPage() {
     { key: 'timing', label: tx(lang, 'Ne zaman', 'Timing'), type: 'select', options: pick(['asap', 'within_month', 'one_three_months', 'researching']) },
     { key: 'max_budget', label: tx(lang, 'Maks. bütçe (aylık)', 'Max budget (monthly)'), type: 'number' },
     { key: 'budget_currency', label: tx(lang, 'Para birimi', 'Currency'), type: 'select', options: BUDGET_CURRENCIES.map(c => [c, c] as [string, string]) },
+    { key: 'caregiver_history', label: tx(lang, 'Bakıcı geçmişi', 'Caregiver history'), type: 'select', wide: true, options: CAREGIVER_HISTORY_KEYS.map(k => [k, t(CAREGIVER_HISTORY[k])] as [string, string]) },
     { key: 'red_lines_other', label: tx(lang, 'Diğer kırmızı çizgi', 'Other deal-breaker'), max: 200, wide: true },
     { key: 'message', label: tx(lang, 'Not', 'Note'), type: 'textarea', max: 600 },
   ]
@@ -118,6 +119,7 @@ export default function LeadsPage() {
       district: lead.district,
       source: 'Websitesi Formu',
       private_room: lead.private_room ?? false,
+      caregiver_history: lead.caregiver_history,
       notes: summary,
     }).select('id').single()
     if (error || !emp) {
@@ -229,6 +231,9 @@ export default function LeadsPage() {
               <p className="text-xs font-semibold" style={{ color: '#8bd1a5' }}>{tx(lang, 'Bütçe', 'Budget')}: {budgetText(r)}</p>
             )}
             {r.timing && <p className="text-xs" style={{ color: r.timing === 'asap' ? C.brand : C.muted }}>{t(OPTION[r.timing])}</p>}
+            {r.caregiver_history && CAREGIVER_HISTORY[r.caregiver_history] && (
+              <p className="text-xs" style={{ color: C.text }}>{t(CAREGIVER_HISTORY[r.caregiver_history])}</p>
+            )}
             {r.extra_services?.length ? <p className="text-xs" style={{ color: C.muted }}>+ {r.extra_services.join(', ')}</p> : null}
           </div>
         )

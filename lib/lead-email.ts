@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer'
-import { type Lead, WHO, OPTION, TASK, waLink, redLines, budgetText } from '@/lib/web-leads'
+import { type Lead, WHO, OPTION, TASK, waLink, redLines, budgetText, CAREGIVER_HISTORY } from '@/lib/web-leads'
 import { type Application, appRows, LANG_LABEL } from '@/lib/web-applications'
 
 /**
@@ -66,6 +66,7 @@ export function leadEmail(l: Lead) {
     ['Sıklık', o(l.frequency)],
     ['Ne zaman', o(l.timing)],
     ['Maks. bütçe (aylık)', budgetText(l)],
+    ['Bakıcı geçmişi', l.caregiver_history ? CAREGIVER_HISTORY[l.caregiver_history]?.tr ?? null : null],
     ['Asıl görev', l.main_tasks?.length ? l.main_tasks.map(t => TASK[t]?.tr ?? t).join(', ') : null],
     ['Ek işler', l.extra_services?.length ? l.extra_services.join(', ') : null],
     ['Özel oda', l.private_room == null ? null : l.private_room ? 'Var' : 'Yok'],

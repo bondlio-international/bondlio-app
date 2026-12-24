@@ -11,6 +11,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { notify } from '@/components/Dialogs'
 import { AgentSelect } from '@/components/AgentSelect'
 import { formatChildAges, isChildBirthDate, splitChildAges, todayForChildAges } from '@/lib/child-ages'
+import { CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS } from '@/lib/web-leads'
 import { plainName } from '@/lib/plain-text'
 
 export type Employer = {
@@ -33,6 +34,7 @@ export type Employer = {
   created_at: string
   birth_date: string
   private_room?: boolean
+  caregiver_history?: string | null
   agent_id?: number | null
 }
 
@@ -62,6 +64,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
     blacklist: employer?.blacklist ?? false,
     yellow_card: employer?.yellow_card ?? false,
     private_room: employer ? (employer.private_room ?? false) : true,
+    caregiver_history: employer?.caregiver_history ?? '',
     rank: employer?.rank ?? 3,
     notes: employer?.notes ?? '',
     birth_date: employer?.birth_date ?? '',
@@ -101,6 +104,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
       origin_country: form.origin_country || null,
       city: form.city || null,
       source: form.source || null,
+      caregiver_history: form.caregiver_history || null,
       agent_id: form.agent_id || null,
       full_name: plainName(form.full_name),
     }
@@ -267,6 +271,19 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                 ))}
               </div>
             </div>
+          </div>
+
+          {/* Bakıcı geçmişi */}
+          <div>
+            <label htmlFor="employer-caregiver-history" className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Caregiver history' : 'Bakıcı Geçmişi'}</label>
+            <SearchSelect id="employer-caregiver-history" value={form.caregiver_history} onChange={e => set('caregiver_history', e.target.value)}
+              className="w-full px-3 py-2 rounded-lg text-sm outline-none"
+              style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
+              <option value="">{L.select}</option>
+              {CAREGIVER_HISTORY_KEYS.map(k => (
+                <option key={k} value={k}>{lang === 'en' ? CAREGIVER_HISTORY[k].en : CAREGIVER_HISTORY[k].tr}</option>
+              ))}
+            </SearchSelect>
           </div>
 
           {/* Özellikler */}

@@ -1,7 +1,7 @@
 import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendLeadEmail } from '@/lib/lead-email'
-import type { Lead } from '@/lib/web-leads'
+import { type Lead, CAREGIVER_HISTORY_KEYS } from '@/lib/web-leads'
 import { reply, preflight, isAllowedOrigin, pick, text, bool, fromList, clientIp, ipHashOf, verifyTurnstile } from '@/lib/public-api'
 
 /**
@@ -118,6 +118,7 @@ export async function POST(request: Request) {
     home_rooms: pick(body.home_rooms, HOME_ROOMS),
     max_budget: maxBudget,
     budget_currency: maxBudget === null ? null : budgetCurrency,
+    caregiver_history: pick(body.caregiver_history, CAREGIVER_HISTORY_KEYS),
     ip_hash: ipHash,
   }).select('*').single()
   if (error || !lead) return reply(origin, 500, { error: 'unavailable' })
