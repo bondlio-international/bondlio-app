@@ -17,7 +17,7 @@ import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCo
 import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
-import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming, CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS } from '@/lib/web-leads'
+import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming, CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS, otherCaregiverText } from '@/lib/web-leads'
 
 /** Talebin işveren notuna yazılacak Türkçe özeti */
 function leadSummary(l: Lead) {
@@ -88,6 +88,7 @@ export default function LeadsPage() {
     { key: 'max_budget', label: tx(lang, 'Maks. bütçe (aylık)', 'Max budget (monthly)'), type: 'number' },
     { key: 'budget_currency', label: tx(lang, 'Para birimi', 'Currency'), type: 'select', options: BUDGET_CURRENCIES.map(c => [c, c] as [string, string]) },
     { key: 'caregiver_history', label: tx(lang, 'Bakıcı geçmişi', 'Caregiver history'), type: 'select', wide: true, options: CAREGIVER_HISTORY_KEYS.map(k => [k, t(CAREGIVER_HISTORY[k])] as [string, string]) },
+    { key: 'other_caregiver', label: tx(lang, 'Evde başka bakıcı', 'Another caregiver at home'), type: 'select', wide: true, options: [['true', tx(lang, 'Var', 'Yes')], ['false', tx(lang, 'Yok', 'No')]] },
     { key: 'red_lines_other', label: tx(lang, 'Diğer kırmızı çizgi', 'Other deal-breaker'), max: 200, wide: true },
     { key: 'message', label: tx(lang, 'Not', 'Note'), type: 'textarea', max: 600 },
   ]
@@ -120,6 +121,7 @@ export default function LeadsPage() {
       source: 'Websitesi Formu',
       private_room: lead.private_room ?? false,
       caregiver_history: lead.caregiver_history,
+      other_caregiver: lead.other_caregiver,
       notes: summary,
     }).select('id').single()
     if (error || !emp) {
@@ -234,6 +236,7 @@ export default function LeadsPage() {
             {r.caregiver_history && CAREGIVER_HISTORY[r.caregiver_history] && (
               <p className="text-xs" style={{ color: C.text }}>{t(CAREGIVER_HISTORY[r.caregiver_history])}</p>
             )}
+            {r.other_caregiver && <p className="text-xs" style={{ color: C.text }}>{t(otherCaregiverText(true)!)}</p>}
             {r.extra_services?.length ? <p className="text-xs" style={{ color: C.muted }}>+ {r.extra_services.join(', ')}</p> : null}
           </div>
         )

@@ -119,6 +119,7 @@ export async function POST(request: Request) {
     max_budget: maxBudget,
     budget_currency: maxBudget === null ? null : budgetCurrency,
     caregiver_history: pick(body.caregiver_history, CAREGIVER_HISTORY_KEYS),
+    other_caregiver: bool(body.other_caregiver),
     ip_hash: ipHash,
   }).select('*').single()
   if (error || !lead) return reply(origin, 500, { error: 'unavailable' })

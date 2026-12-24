@@ -30,6 +30,7 @@ export type Lead = {
   max_budget: number | null
   budget_currency: string | null
   caregiver_history: string | null
+  other_caregiver: boolean | null
   page: string | null
   status: Status
   employer_id: number | null
@@ -117,6 +118,10 @@ export const CAREGIVER_HISTORY: Record<string, Txt> = {
 }
 /** Sayı anahtarları JS'te öne geçtiği için sıra burada sabit */
 export const CAREGIVER_HISTORY_KEYS = ['never', '0', '1', '2', '3', '4', '5+']
+
+/** Evde şu an başka bakıcı var mı; sorulmadıysa null */
+export const otherCaregiverText = (v: boolean | null | undefined): Txt | null =>
+  v == null ? null : v ? { tr: 'Evde başka bakıcı var', en: 'Another caregiver at home' } : { tr: 'Evde başka bakıcı yok', en: 'No other caregiver at home' }
 
 export const PROGRAM_HOME_TYPES = ['1+1', '2+1', '3+1', '4+1', '5+1']
 export const ANY = 'Fark etmez'
