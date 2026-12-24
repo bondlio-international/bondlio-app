@@ -19,21 +19,21 @@ import { MobileCards } from '@/components/MobileCards'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
 import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming, CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS, otherCaregiverText } from '@/lib/web-leads'
 
-/** Talebin işveren notuna yazılacak Türkçe özeti */
+/** Talebin işveren notuna yazılacak Türkçe özeti: ilk satır geldiği adres, ikinci satır virgülle ayrılmış bilgiler */
 function leadSummary(l: Lead) {
   const page = leadPage(l.page)
   const o = (k: string | null) => (k ? OPTION[k]?.tr : null)
-  return [
-    `Web sitesi hızlı talep (#${l.id}, ${new Date(l.created_at).toLocaleDateString('tr-TR')})`,
-    page ? `Geldiği sayfa: ${page.label.tr === l.page ? '' : `${page.label.tr} · `}${page.url.replace('https://', '')}` : null,
+  const ref = `web talebi #${l.id}, ${new Date(l.created_at).toLocaleDateString('tr-TR')}`
+  const details = [
     `Kim için: ${WHO[l.who].tr}`,
-    [o(l.condition), o(l.arrangement), o(l.frequency), o(l.timing)].filter(Boolean).join(' · '),
+    o(l.condition), o(l.arrangement), o(l.frequency), o(l.timing),
     l.main_tasks?.length ? `Asıl görev: ${l.main_tasks.map(t => TASK[t]?.tr ?? t).join(', ')}` : null,
     l.extra_services?.length ? `Ek işler: ${l.extra_services.join(', ')}` : null,
     l.home_type ? `Konut: ${[l.home_type, l.home_rooms].filter(Boolean).join(' ')}` : null,
     redLines(l).length ? `Kırmızı çizgiler: ${redLines(l).join(', ')}` : null,
-    l.message ? `Müşteri notu: ${l.message}` : null,
-  ].filter(Boolean).join('\n')
+    l.message ? `Müşteri notu: ${l.message.replace(/\s+/g, ' ').trim()}` : null,
+  ].filter(Boolean).join(', ')
+  return `${page ? `Geldiği sayfa: ${page.url.replace('https://', '')} (${ref})` : `Geldiği yer: ${ref}`}\n${details}`
 }
 
 export default function LeadsPage() {
@@ -145,6 +145,7 @@ export default function LeadsPage() {
       work_type: workType,
       city,
       home_type: homeType,
+      other_help: lead.other_caregiver,
       desired_start: startFromTiming(lead),
       private_room: lead.private_room ?? false,
       max_salary: lead.max_budget,
