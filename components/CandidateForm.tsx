@@ -553,8 +553,8 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 <div>
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
                   <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
-                    rows={2}
-                    className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
+                    rows={6}
+                    className="w-full min-h-[9rem] max-h-[30rem] px-3 py-2 rounded-lg text-sm outline-none resize-y [field-sizing:content]"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
