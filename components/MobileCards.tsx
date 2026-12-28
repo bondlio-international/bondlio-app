@@ -19,7 +19,7 @@ export function MobileCards<T>({ table, onRowClick, mainId = 'full_name', rowBac
   const rows = table.getRowModel().rows
   if (!rows.length) return <p className="md:hidden p-8 text-center text-sm" style={{ color: C.muted }}>{empty ?? '—'}</p>
   return (
-    <div className={`md:hidden ${boxed ? 'space-y-1' : ''}`}>
+    <div className={`md:hidden ${boxed ? 'space-y-1.5' : ''}`}>
       {rows.map(row => {
         const cells = row.getVisibleCells()
         const idCell = cells.find(c => c.column.id === 'id')

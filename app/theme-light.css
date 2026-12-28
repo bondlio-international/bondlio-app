@@ -665,7 +665,7 @@ html:not(.light) .on-light, html.light .on-dark { display: none; }
 /* tables whose rows are separate rounded boxes (same look as SMT patients) */
 :root { --row-card: rgba(205,255,238,0.075); }
 html.light { --row-card: #fff; }
-table.row-cards { border-collapse: separate; border-spacing: 0 0.25rem; }
+table.row-cards { border-collapse: separate; border-spacing: 0 0.4rem; }
 table.row-cards thead tr, html.light table.row-cards thead tr { background: transparent !important; }
 table.row-cards thead th { background: rgba(80,200,200,0.12); }
 html.light table.row-cards thead th { background: #DFF4F3; }
