@@ -662,3 +662,18 @@ html.light { --hover-soft: rgba(0,0,0,0.06); }
 
 /* login logo: light version on the dark theme, dark version on the light theme */
 html:not(.light) .on-light, html.light .on-dark { display: none; }
+/* tables whose rows are separate rounded boxes (same look as SMT patients) */
+:root { --row-card: rgba(205,255,238,0.075); }
+html.light { --row-card: #fff; }
+table.row-cards { border-collapse: separate; border-spacing: 0 0.25rem; }
+table.row-cards thead tr, html.light table.row-cards thead tr { background: transparent !important; }
+table.row-cards thead th { background: rgba(80,200,200,0.12); }
+html.light table.row-cards thead th { background: #DFF4F3; }
+table.row-cards tbody tr, table.row-cards tbody tr:hover, html.light table.row-cards tbody tr:hover { background: transparent !important; }
+table.row-cards tbody td { background: var(--row-card); border-top: 1px solid var(--line) !important; border-bottom: 1px solid var(--line) !important; }
+table.row-cards :is(thead th, tbody td):first-child { border-top-left-radius: 1.25rem; border-bottom-left-radius: 1.25rem; padding-left: 0.75rem; }
+table.row-cards :is(thead th, tbody td):last-child { border-top-right-radius: 1.25rem; border-bottom-right-radius: 1.25rem; padding-right: 0.75rem; }
+table.row-cards tbody td:first-child { border-left: 1px solid var(--line); }
+table.row-cards tbody td:last-child { border-right: 1px solid var(--line); }
+table.row-cards tbody tr.row-blacklist td { background: rgba(248,113,113,0.12); }
+table.row-cards tbody tr:hover td { background: var(--color-orange-50); border-color: var(--brand) !important; }

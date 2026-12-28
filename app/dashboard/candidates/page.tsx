@@ -433,13 +433,13 @@ export default function CandidatesPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid var(--line)' }}>
-        <div className="overflow-x-auto">
+      <div>
+        <div className="overflow-x-auto overflow-y-hidden">
           {loading ? (
             <div className="p-12 text-center text-gray-400">{labels.loading}</div>
           ) : (
             <>
-              <table className="w-full hidden md:table">
+              <table className="row-cards w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: 'rgba(215,245,238,0.13)', borderBottom: '1px solid var(--line)' }}>
@@ -473,11 +473,8 @@ export default function CandidatesPage() {
                   ) : (
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
-                        className="cursor-pointer"
-                        onClick={() => router.push(`/dashboard/candidates/${row.original.id}`)}
-                        style={{ borderBottom: '1px solid var(--line2)', background: row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined }}
-                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,250,248,0.13)'}
-                        onMouseLeave={e => e.currentTarget.style.background = row.original.blacklist ? 'rgba(255,245,245,0.13)' : 'transparent'}>
+                        className={`cursor-pointer ${row.original.blacklist ? 'row-blacklist' : ''}`}
+                        onClick={() => router.push(`/dashboard/candidates/${row.original.id}`)}>
                         {row.getVisibleCells().map(cell => (
                           <td key={cell.id} className="px-2 py-3">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -489,9 +486,9 @@ export default function CandidatesPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined} empty={L.notFound} />
+              <MobileCards boxed table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined} empty={L.notFound} />
 
-              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid var(--line)' }}>
+              <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-500">{labels.pageSize}:</span>
                   <select

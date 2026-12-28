@@ -6,18 +6,20 @@
 import { flexRender, type Table, type Row } from '@tanstack/react-table'
 import { C } from '@/components/ui'
 
-export function MobileCards<T>({ table, onRowClick, mainId = 'full_name', rowBackground, empty }: {
+export function MobileCards<T>({ table, onRowClick, mainId = 'full_name', rowBackground, empty, boxed }: {
   table: Table<T>
   onRowClick?: (row: Row<T>) => void
   /** column id shown as the card title */
   mainId?: string
   rowBackground?: (row: Row<T>) => string | undefined
   empty?: string
+  /** her kayıt ayrı, köşeleri yuvarlak bir kutu olur */
+  boxed?: boolean
 }) {
   const rows = table.getRowModel().rows
   if (!rows.length) return <p className="md:hidden p-8 text-center text-sm" style={{ color: C.muted }}>{empty ?? '—'}</p>
   return (
-    <div className="md:hidden">
+    <div className={`md:hidden ${boxed ? 'space-y-1' : ''}`}>
       {rows.map(row => {
         const cells = row.getVisibleCells()
         const idCell = cells.find(c => c.column.id === 'id')
@@ -26,8 +28,10 @@ export function MobileCards<T>({ table, onRowClick, mainId = 'full_name', rowBac
         const rest = cells.filter(c => c !== idCell && c !== actions && c !== main)
         return (
           <div key={row.id} onClick={() => onRowClick?.(row)}
-            className={`px-3 py-3 ${onRowClick ? 'cursor-pointer active:bg-orange-50' : ''}`}
-            style={{ borderTop: `1px solid ${C.border}`, background: rowBackground?.(row) }}>
+            className={`px-3 py-3 ${boxed ? 'rounded-[1.25rem]' : ''} ${onRowClick ? 'cursor-pointer active:bg-orange-50' : ''}`}
+            style={boxed
+              ? { border: `1px solid ${C.border}`, background: rowBackground?.(row) ?? 'var(--row-card)' }
+              : { borderTop: `1px solid ${C.border}`, background: rowBackground?.(row) }}>
             <div className="flex items-start gap-2">
               <div className="flex-1 min-w-0">{main && flexRender(main.column.columnDef.cell, main.getContext())}</div>
               {idCell && <div className="flex-shrink-0">{flexRender(idCell.column.columnDef.cell, idCell.getContext())}</div>}
