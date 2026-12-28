@@ -89,7 +89,8 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
     max_salary: request?.max_salary ?? '',
     min_salary: request?.min_salary ?? '',
     home_type: request?.home_type ?? '',
-    other_help: (request?.other_help ?? null) as boolean | null,
+    // Yeni talepte Hayır seçili gelir; cevabı boş kalmış eski talepte yine sorulur
+    other_help: (request ? request.other_help ?? null : false) as boolean | null,
     allowance: request?.allowance ?? '',
     allowance_currency: request?.allowance_currency ?? 'TRY',
     legal_required: request?.legal_required ?? true,
