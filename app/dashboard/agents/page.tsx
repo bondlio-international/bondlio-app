@@ -209,13 +209,13 @@ export default function AgentsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: '1px solid var(--line)' }}>
-        <div className="overflow-x-auto">
+      <div>
+        <div className="overflow-x-auto overflow-y-hidden">
           {loading ? (
             <div className="p-12 text-center text-gray-400">{L.loading}</div>
           ) : (
             <>
-              <table className="w-full hidden md:table">
+              <table className="row-cards w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: 'rgba(217,211,241,0.13)', borderBottom: '1px solid var(--line)' }}>
@@ -250,10 +250,7 @@ export default function AgentsPage() {
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
                         className="cursor-pointer"
-                        onClick={() => router.push(`/dashboard/agents/${row.original.id}`)}
-                        style={{ borderBottom: '1px solid var(--line2)' }}
-                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,250,248,0.13)'}
-                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                        onClick={() => router.push(`/dashboard/agents/${row.original.id}`)}>
                         {row.getVisibleCells().map(cell => (
                           <td key={cell.id} className="px-4 py-3">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -265,9 +262,9 @@ export default function AgentsPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/agents/${row.original.id}`)} />
+              <MobileCards boxed table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/agents/${row.original.id}`)} />
 
-              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: '1px solid var(--line)' }}>
+              <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-500">{L.pageSize}:</span>
                   <select

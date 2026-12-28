@@ -380,8 +380,9 @@ export default function ApplicationsPage() {
 
   const newCount = rows.filter(r => r.status === 'new').length
   const inputStyle = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
-  const rowBg = (r: Application, hovered = false) =>
-    r.status === 'new' ? (hovered ? 'rgba(255,241,234,0.13)' : 'rgba(255,250,247,0.13)') : r.status === 'spam' ? 'rgba(250,250,250,0.13)' : hovered ? 'rgba(255,250,248,0.13)' : undefined
+  // Yeni gelenler hafif turuncu kutu; üzerine gelince rengi .row-cards verir
+  const rowBg = (r: Application) =>
+    r.status === 'new' ? 'var(--row-new)' : r.status === 'spam' ? 'rgba(250,250,250,0.13)' : undefined
 
   return (
     <div>
@@ -433,13 +434,13 @@ export default function ApplicationsPage() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
-        <div className="overflow-x-auto">
+      <div>
+        <div className="overflow-x-auto overflow-y-hidden">
           {loading ? (
             <div className="p-12 text-center text-gray-400">{tx(lang, 'Yükleniyor…', 'Loading…')}</div>
           ) : (
             <>
-              <table className="w-full hidden md:table">
+              <table className="row-cards w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: TINT.applications, borderBottom: `1px solid ${C.border}` }}>
@@ -469,9 +470,7 @@ export default function ApplicationsPage() {
                   ) : (
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
-                        style={{ borderBottom: '1px solid var(--line2)', background: rowBg(row.original) }}
-                        onMouseEnter={e => e.currentTarget.style.background = rowBg(row.original, true) ?? ''}
-                        onMouseLeave={e => e.currentTarget.style.background = rowBg(row.original) ?? ''}>
+                        style={{ '--row-card': rowBg(row.original) } as React.CSSProperties}>
                         {row.getVisibleCells().map(cell => (
                           <td key={cell.id} className="px-2.5 py-3 align-top">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -483,9 +482,9 @@ export default function ApplicationsPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards table={table} mainId="full_name" rowBackground={row => rowBg(row.original)} empty={tx(lang, 'Henüz başvuru yok.', 'No applications yet.')} />
+              <MobileCards boxed table={table} mainId="full_name" rowBackground={row => rowBg(row.original)} empty={tx(lang, 'Henüz başvuru yok.', 'No applications yet.')} />
 
-              <div className="flex items-center justify-between px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
+              <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-gray-500">{tx(lang, 'Sayfa başına', 'Per page')}:</span>
                   <select value={table.getState().pagination.pageSize} onChange={e => table.setPageSize(Number(e.target.value))}
