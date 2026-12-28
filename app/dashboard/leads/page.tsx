@@ -395,7 +395,7 @@ export default function LeadsPage() {
 
   const newCount = rows.filter(r => r.status === 'new').length
   const inputStyle = { background: C.bg, border: `1px solid ${C.border}`, color: C.text }
-  // Yeni gelenler hafif turuncu kutu; üzerine gelince rengi .row-cards verir
+  // Yeni gelenler bir tık açık kutu; üzerine gelince rengi .row-cards verir
   const rowBg = (r: Lead) =>
     r.status === 'new' ? 'var(--row-new)' : r.status === 'spam' ? 'rgba(250,250,250,0.13)' : undefined
 
