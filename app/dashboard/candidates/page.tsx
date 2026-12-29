@@ -117,7 +117,7 @@ export default function CandidatesPage() {
       cell: ({ row }) => (
         <div className="flex items-center gap-2">
           {row.original.blacklist && <AlertCircle size={13} color="#f7a2a2" />}
-          <div className="min-w-0 max-w-40">
+          <div className="min-w-0 md:max-w-40">
             <p className="text-sm font-medium leading-tight break-words" style={{ color: 'var(--tx)' }}>{row.original.full_name}</p>
             <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} email={row.original.email} lang={lang} />
           </div>
@@ -170,7 +170,7 @@ export default function CandidatesPage() {
         const workType = showName(r.work_type, lookups.workTypes, lang)
         const religion = showName(r.religion, lookups.religions, lang)
         return (
-          <div className="max-w-20">
+          <div className="md:max-w-20">
             {workType && (
               <p className="text-xs font-medium" style={{ color: 'var(--tx)' }}>{workType}</p>
             )}
@@ -192,7 +192,7 @@ export default function CandidatesPage() {
         const skills = (getValue() as string[]) ?? []
         if (!skills.length) return <span style={{ color: C.faint }}>—</span>
         const names = [...new Set(skills)].map(skill => showName(skill, lookups.services, lang))
-        return <p className="min-w-[64px] max-w-64 text-xs leading-snug" style={{ color: C.text }}>{names.join(', ')}</p>
+        return <p className="min-w-[110px] max-w-64 text-xs leading-snug md:line-clamp-4" style={{ color: C.text }} title={names.join(', ')}>{names.join(', ')}</p>
       },
     },
     {
@@ -444,7 +444,7 @@ export default function CandidatesPage() {
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: 'rgba(215,245,238,0.13)', borderBottom: '1px solid var(--line)' }}>
                       {hg.headers.map(header => (
-                        <th key={header.id} className="text-left px-2 py-3">
+                        <th key={header.id} className="text-left px-1.5 py-3">
                           {header.isPlaceholder ? null : (
                             <div
                               className={`flex items-center gap-1 text-xs font-semibold tracking-wide select-none ${header.column.getCanSort() ? 'cursor-pointer' : ''}`}
@@ -476,7 +476,7 @@ export default function CandidatesPage() {
                         className={`cursor-pointer ${row.original.blacklist ? 'row-blacklist' : ''}`}
                         onClick={() => router.push(`/dashboard/candidates/${row.original.id}`)}>
                         {row.getVisibleCells().map(cell => (
-                          <td key={cell.id} className="px-2 py-3">
+                          <td key={cell.id} className="px-1.5 py-3">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </td>
                         ))}
@@ -486,7 +486,7 @@ export default function CandidatesPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards boxed table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined} empty={L.notFound} />
+              <MobileCards boxed summary={['nationality', 'location', 'details', 'availability']} table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined} empty={L.notFound} />
 
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">

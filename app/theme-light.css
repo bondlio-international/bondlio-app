@@ -665,15 +665,26 @@ html:not(.light) .on-light, html.light .on-dark { display: none; }
 /* tables whose rows are separate rounded boxes (same look as SMT patients) */
 :root { --row-card: rgba(205,255,238,0.075); --row-new: rgba(255,250,247,0.15); }
 html.light { --row-card: #fff; --row-new: #FFF6F0; }
-table.row-cards { border-collapse: separate; border-spacing: 0 0.4rem; }
+table.row-cards { border-collapse: separate; border-spacing: 0 0.25rem; }
 table.row-cards thead tr, html.light table.row-cards thead tr { background: transparent !important; }
-table.row-cards thead th { background: rgba(80,200,200,0.12); }
-html.light table.row-cards thead th { background: #DFF4F3; }
+table.row-cards thead tr { position: relative; z-index: 0; }
+table.row-cards thead th, html.light table.row-cards thead th { background: transparent; }
+table.row-cards thead th:first-child::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 1.25rem; background: rgba(80,200,200,0.12); pointer-events: none; }
+html.light table.row-cards thead th:first-child::before { background: #DFF4F3; }
 table.row-cards tbody tr, table.row-cards tbody tr:hover, html.light table.row-cards tbody tr:hover { background: transparent !important; }
-table.row-cards tbody td { background: var(--row-card); border-top: 1px solid var(--line) !important; border-bottom: 1px solid var(--line) !important; }
+/* Kutu satırın tamamına tek parça çizilir; hücre hücre boyanınca birleşim yerlerinde ince çizgi görünüyordu */
+table.row-cards tbody tr { position: relative; z-index: 0; }
+table.row-cards tbody tr:hover { z-index: 1; }
+table.row-cards tbody td { background: transparent; border: 0 !important; }
+table.row-cards tbody td:first-child::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 1.25rem; background: var(--row-card); border: 1px solid var(--line); pointer-events: none; }
 table.row-cards :is(thead th, tbody td):first-child { border-top-left-radius: 1.25rem; border-bottom-left-radius: 1.25rem; padding-left: 0.75rem; }
 table.row-cards :is(thead th, tbody td):last-child { border-top-right-radius: 1.25rem; border-bottom-right-radius: 1.25rem; padding-right: 0.75rem; }
-table.row-cards tbody td:first-child { border-left: 1px solid var(--line); }
-table.row-cards tbody td:last-child { border-right: 1px solid var(--line); }
-table.row-cards tbody tr.row-blacklist td { background: rgba(248,113,113,0.12); }
-table.row-cards tbody tr:hover td { background: var(--color-orange-50); border-color: var(--brand) !important; }
+table.row-cards tbody tr.row-blacklist td:first-child::before { background: rgba(248,113,113,0.12); }
+table.row-cards tbody tr:hover td:first-child::before { background: var(--color-orange-50); border-color: var(--brand); }
+
+/* Satırlar sıkı: hücre boşluğu ve satır aralığı az */
+table.row-cards tbody td { padding-top: 0.4rem; padding-bottom: 0.4rem; line-height: 1.3; }
+table.row-cards tbody td :is(p, a, .text-xs, .text-sm) { line-height: 1.3; }
+.mobile-actions .grid { grid-template-columns: repeat(4, auto); }
+.detail-toggle { color: #F8B796; }
+html.light .detail-toggle { color: #C2592B; }

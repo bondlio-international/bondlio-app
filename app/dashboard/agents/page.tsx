@@ -262,7 +262,7 @@ export default function AgentsPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards boxed table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/agents/${row.original.id}`)} />
+              <MobileCards boxed summary={['nationality', 'country', 'default_rate', 'active']} table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/agents/${row.original.id}`)} />
 
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">

@@ -151,7 +151,7 @@ export default function EmployersPage() {
         const r = row.original
         return (
           <div className="flex items-start gap-2 min-w-[170px]">
-            <div className="w-3.5 shrink-0 pt-0.5">
+            <div className="w-3.5 shrink-0 pt-0.5 max-md:empty:hidden">
               {r.blacklist ? <BlacklistMark on lang={lang} /> : r.yellow_card && <YellowCardMark lang={lang} />}
             </div>
             <div>
@@ -431,7 +431,7 @@ export default function EmployersPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards boxed table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/employers/${row.original.id}`)} rowBackground={row => employerRowBackground(row.original)} empty={L.notFound} />
+              <MobileCards boxed summary={['city', 'num_kids', 'requests']} hide={['source']} table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/employers/${row.original.id}`)} rowBackground={row => employerRowBackground(row.original)} empty={L.notFound} />
 
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">

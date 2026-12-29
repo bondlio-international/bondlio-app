@@ -11,6 +11,7 @@ import {
   Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Sparkles, Waves, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
+import { useSearchHandoff } from '@/lib/search-handoff'
 import { C, TINT, tx, fmtDate, IdCell, DateTimeCell, Lamp, Pill } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCombo'
@@ -47,6 +48,8 @@ export default function ApplicationsPage() {
   const [f, setF] = useState(EMPTY)
   const setFilter = (k: keyof typeof EMPTY, v: string) => setF(x => ({ ...x, [k]: v }))
   const anyFilter = !!status || Object.values(f).some(Boolean)
+  // Üst bardaki genel aramadan gelen kayıt: diğer süzgeçler temizlenir, ad arama kutusuna yazılır
+  useSearchHandoff('applications', text => { setStatus2(''); setF(EMPTY); setGlobalFilter(text) })
   const [editing, setEditing] = useState<Application | null>(null)
 
   const opts = (o: Record<string, Txt>): [string, string][] => Object.entries(o).map(([k, v]) => [k, t(v)])
@@ -274,7 +277,7 @@ export default function ApplicationsPage() {
         return (
           <div className="min-w-[130px] max-w-[200px] space-y-1">
             {r.message && (
-              <p className="text-xs leading-snug whitespace-pre-wrap" style={{ color: C.text }}>
+              <p className="text-xs leading-snug whitespace-pre-wrap md:line-clamp-4" style={{ color: C.text }} title={r.message}>
                 {r.message}
               </p>
             )}
@@ -310,7 +313,7 @@ export default function ApplicationsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="flex flex-col gap-1 items-end" onClick={e => e.stopPropagation()}>
+          <div className="flex flex-row-reverse items-center gap-1 md:flex-col md:items-end" onClick={e => e.stopPropagation()}>
             {r.candidate_id ? (
               <button onClick={() => router.push(`/dashboard/candidates/${r.candidate_id}`)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-gray-100 whitespace-nowrap"
@@ -482,7 +485,7 @@ export default function ApplicationsPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards boxed table={table} mainId="full_name" rowBackground={row => rowBg(row.original)} empty={tx(lang, 'Henüz başvuru yok.', 'No applications yet.')} />
+              <MobileCards boxed summary={['nationality', 'experience']} table={table} mainId="full_name" rowBackground={row => rowBg(row.original)} empty={tx(lang, 'Henüz başvuru yok.', 'No applications yet.')} />
 
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">

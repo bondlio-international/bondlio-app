@@ -31,6 +31,7 @@ import { LookupsProvider } from '@/lib/useLookups'
 import { DialogHost } from '@/components/Dialogs'
 import { CommissionPayHost } from '@/components/CommissionPay'
 import { useLang } from '@/lib/LangContext'
+import { GlobalSearch } from '@/components/GlobalSearch'
 import { PageTitle } from '@/lib/page-title'
 
 
@@ -220,7 +221,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
             {isMobile && sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
 
-          <div className="flex-1" />
+          <GlobalSearch />
 
           <div className="flex items-center gap-1 p-1 rounded-lg flex-shrink-0"
             style={{ background: 'var(--bg2)', border: '1px solid var(--line)' }}>

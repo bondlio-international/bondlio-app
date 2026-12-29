@@ -11,6 +11,7 @@ import {
   Trash2, Pencil, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, X, Globe } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
+import { useSearchHandoff } from '@/lib/search-handoff'
 import { C, TINT, tx, IdCell, DateTimeCell, Lamp, Pill, Tip } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCombo'
@@ -52,6 +53,8 @@ export default function LeadsPage() {
   const [f, setF] = useState(EMPTY)
   const setFilter = (k: keyof typeof EMPTY, v: string) => setF(x => ({ ...x, [k]: v }))
   const anyFilter = !!status || Object.values(f).some(Boolean)
+  // Üst bardaki genel aramadan gelen kayıt: diğer süzgeçler temizlenir, ad arama kutusuna yazılır
+  useSearchHandoff('leads', text => { setStatus2(''); setF(EMPTY); setGlobalFilter(text) })
 
   useEffect(() => {
     let alive = true
@@ -295,7 +298,7 @@ export default function LeadsPage() {
         return (
           <div className="min-w-[100px] max-w-[200px] space-y-1">
             {r.message && (
-              <p className="text-xs leading-snug whitespace-pre-wrap" style={{ color: C.text }}>
+              <p className="text-xs leading-snug whitespace-pre-wrap md:line-clamp-4" style={{ color: C.text }} title={r.message}>
                 {r.message}
               </p>
             )}
@@ -326,7 +329,7 @@ export default function LeadsPage() {
       cell: ({ row }) => {
         const r = row.original
         return (
-          <div className="flex flex-col gap-1 items-end" onClick={e => e.stopPropagation()}>
+          <div className="flex flex-row-reverse items-center gap-1 md:flex-col md:items-end" onClick={e => e.stopPropagation()}>
             {r.employer_id ? (
               <button onClick={() => router.push(`/dashboard/employers/${r.employer_id}`)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-gray-100 whitespace-nowrap"
@@ -492,7 +495,7 @@ export default function LeadsPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards boxed table={table} mainId="name" rowBackground={row => rowBg(row.original)} empty={tx(lang, 'Henüz talep yok.', 'No leads yet.')} />
+              <MobileCards boxed summary={['who', 'details', 'location']} table={table} mainId="name" rowBackground={row => rowBg(row.original)} empty={tx(lang, 'Henüz talep yok.', 'No leads yet.')} />
 
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">
