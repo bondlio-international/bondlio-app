@@ -12,17 +12,23 @@ import type { EventInput } from '@fullcalendar/react'
 import '@fullcalendar/react/skeleton.css'
 import '@fullcalendar/react/themes/classic/theme.css'
 import '@fullcalendar/react/themes/classic/palette.css'
-import { RefreshCw, Phone, Bell, Rocket, PhoneCall, ShieldCheck, Wallet, type LucideIcon } from 'lucide-react'
+import { RefreshCw, Bell, Rocket, ShieldCheck, Wallet, AlertCircle, type LucideIcon } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
-import { fetchCalendarRaw, buildEvents, CAL_TYPES, DONE_COLOR, type CalType, type CalEvent } from '@/lib/calendar'
+import { fetchCalendarRaw, buildEvents, inCalendar, CALENDAR_TYPES as CAL_TYPES, type CalType, type CalEvent } from '@/lib/calendar'
 import { gcalSyncNow } from '@/lib/gcal-client'
 import { C, tx, Tip, daysUntil, fmtDate } from '@/components/ui'
 
 // Olay türü ikonları (başlıktaki emoji yerine; Google Takvim'e giden başlık değişmez)
-const TYPE_ICON: Record<string, LucideIcon> = { call: Phone, alert: Bell, start: Rocket, followup: PhoneCall, guarantee: ShieldCheck, installment: Wallet }
+const TYPE_ICON: Record<string, LucideIcon> = { alert: Bell, start: Rocket, guarantee: ShieldCheck, installment: Wallet }
 const noEmoji = (s: string) => s.replace(/^[\p{Extended_Pictographic}\uFE0F]+\s*/u, '')
-function EvIcon({ type }: { type?: string }) { const I = type ? TYPE_ICON[type] : undefined; return I ? <I size={12} className="flex-shrink-0" /> : null }
+// Pastel renk temaya göre okunur tona çekilir (koyuda açık, açık temada koyu yazı)
+const readable = (color: string) => `color-mix(in srgb, ${color} 55%, var(--tx))`
+function EvIcon({ type }: { type?: string }) {
+  const I = type ? TYPE_ICON[type] : undefined
+  const color = CAL_TYPES.find(c => c.type === type)?.color
+  return I ? <I size={12} className="flex-shrink-0" color={color && readable(color)} /> : null
+}
 
 export default function CalendarPage() {
   const router = useRouter()
@@ -42,30 +48,29 @@ export default function CalendarPage() {
     return () => { alive = false; window.removeEventListener('resize', fit) }
   }, [])
 
-  const all = useMemo<CalEvent[]>(() => (raw ? buildEvents(raw, lang) : []), [raw, lang])
+  const all = useMemo<CalEvent[]>(() => (raw ? buildEvents(raw, lang).filter(inCalendar) : []), [raw, lang])
   const visibleTypes = CAL_TYPES.filter(c => !c.money || canSeeMoney)
 
   const events = useMemo<EventInput[]>(() => all
     .filter(e => types.includes(e.type) && (!e.money || canSeeMoney))
     .map(e => {
       const def = CAL_TYPES.find(c => c.type === e.type)!
-      const overdue = !e.done && (e.type === 'call' || e.type === 'alert' || e.type === 'installment' || e.type === 'followup') && (daysUntil(e.date) ?? 0) < 0
-      const color = e.done ? DONE_COLOR : overdue ? '#dc8e8e' : def.color
+      const overdue = (e.type === 'alert' || e.type === 'installment') && (daysUntil(e.date) ?? 0) < 0
       return {
         id: e.key,
         title: noEmoji(e.title),
         start: e.time ? `${e.date}T${e.time}` : e.date,
         allDay: !e.time,
-        color,
-        contrastColor: '#fff',
-        extendedProps: { employerId: e.employerId, type: e.type },
+        color: `color-mix(in srgb, ${def.color} 26%, var(--menu-bg))`,
+        contrastColor: 'var(--tx)',
+        extendedProps: { employerId: e.employerId, type: e.type, overdue, dot: def.color },
       }
     }), [all, types, canSeeMoney])
 
   const counts = useMemo(() => {
     const mine = all.filter(e => !e.money || canSeeMoney)
     return {
-      overdue: mine.filter(e => !e.done && (daysUntil(e.date) ?? 0) < 0 && e.type !== 'start' && e.type !== 'guarantee').length,
+      overdue: mine.filter(e => (daysUntil(e.date) ?? 0) < 0 && e.type !== 'start' && e.type !== 'guarantee').length,
       today: mine.filter(e => daysUntil(e.date) === 0).length,
       week: mine.filter(e => { const d = daysUntil(e.date) ?? -1; return d >= 0 && d <= 7 }).length,
     }
@@ -113,15 +118,14 @@ export default function CalendarPage() {
           return (
             <button key={c.type} onClick={() => toggle(c.type)}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border"
-              style={on ? { background: `color-mix(in srgb, ${c.color} 8%, transparent)`, color: c.color, borderColor: c.color } : { background: 'var(--card)', color: C.muted, borderColor: C.border }}>
+              style={on ? { background: `color-mix(in srgb, ${c.color} 16%, transparent)`, color: readable(c.color), borderColor: `color-mix(in srgb, ${c.color} 60%, transparent)` } : { background: 'var(--card)', color: C.muted, borderColor: C.border }}>
               <span className="w-2 h-2 rounded-full" style={{ background: on ? c.color : 'rgba(255,255,255,0.22)' }} />
               {lang === 'en' ? c.en : c.tr}
             </button>
           )
         })}
         <span className="inline-flex items-center gap-1.5 px-2 text-xs" style={{ color: C.muted }}>
-          <span className="w-2 h-2 rounded-full" style={{ background: DONE_COLOR }} /> {tx(lang, 'yapıldı', 'done')}
-          <span className="w-2 h-2 rounded-full ml-2" style={{ background: '#dc8e8e' }} /> {tx(lang, 'geçti', 'overdue')}
+          <AlertCircle size={12} color={C.red} /> {tx(lang, 'günü geçti', 'overdue')}
         </span>
       </div>
 
@@ -148,6 +152,7 @@ export default function CalendarPage() {
               eventContent={arg => (
                 <span className="flex items-center gap-1 overflow-hidden px-0.5">
                   <EvIcon type={arg.event.extendedProps.type} />
+                  {arg.event.extendedProps.overdue && <AlertCircle size={12} color={C.red} className="flex-shrink-0" />}
                   {arg.timeText && <b className="flex-shrink-0">{arg.timeText}</b>}
                   <span className="truncate">{arg.event.title}</span>
                 </span>
@@ -157,8 +162,8 @@ export default function CalendarPage() {
           )}
       </div>
       <p className="text-xs" style={{ color: C.muted }}>
-        {tx(lang, 'Olaya tıklayınca işveren kartı açılır. Tarihler talep ve yerleşme kartlarından değişir; takvim kendiliğinden güncellenir.',
-          'Click an event to open the employer card. Dates are edited in order and placement cards; the calendar follows.')}
+        {tx(lang, 'Yapılacak aramalar İş Planı sayfasındadır. Olaya tıklayınca işveren kartı açılır. Tarihler talep ve yerleşme kartlarından değişir; takvim kendiliğinden güncellenir.',
+          'Calls to make are on the Work Plan page. Click an event to open the employer card. Dates are edited in order and placement cards; the calendar follows.')}
       </p>
     </div>
   )
@@ -195,9 +200,9 @@ function PhoneAgenda({ events, lang, month, setMonth, onOpen }: {
           {inMonth.filter(e => String(e.start).startsWith(d)).map(e => (
             <button key={String(e.id)} onClick={() => { const id = (e.extendedProps as { employerId?: number })?.employerId; if (id) onOpen(id) }}
               className="w-full flex items-start gap-2 px-2 py-2 text-left text-sm" style={{ borderBottom: `1px solid ${C.border}` }}>
-              <span className="w-2.5 h-2.5 rounded-full mt-1 flex-shrink-0" style={{ background: String(e.color) }} />
+              <span className="w-2.5 h-2.5 rounded-full mt-1 flex-shrink-0" style={{ background: (e.extendedProps as { dot?: string })?.dot }} />
               {!e.allDay && <span className="text-xs font-semibold mt-0.5 flex-shrink-0" style={{ color: C.text }}>{String(e.start).slice(11, 16)}</span>}
-              <span className="flex-1 min-w-0 flex items-start gap-1.5" style={{ color: C.text }}><span className="mt-1"><EvIcon type={(e.extendedProps as { type?: string })?.type} /></span>{e.title}</span>
+              <span className="flex-1 min-w-0 flex items-start gap-1.5" style={{ color: C.text }}><span className="mt-1"><EvIcon type={(e.extendedProps as { type?: string })?.type} /></span>{e.title}{(e.extendedProps as { overdue?: boolean })?.overdue && <AlertCircle size={13} color={C.red} className="mt-1 flex-shrink-0" />}</span>
             </button>
           ))}
         </div>

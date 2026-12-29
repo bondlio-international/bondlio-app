@@ -22,6 +22,7 @@ import {
   Menu,
   Settings,
   ShieldCheck,
+  ListChecks,
   X,
   Sun,
   Moon,
@@ -42,6 +43,7 @@ const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
   {
     tr: 'Çalışma', en: 'Work', items: [
       { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: 'rgba(253,231,220,0.13)' },
+      { href: '/dashboard/plan', labelTr: 'İş Planı', labelEn: 'Work Plan', icon: ListChecks, tint: 'rgba(253,241,199,0.13)' },
       { href: '/dashboard/calendar', labelTr: 'Takvim', labelEn: 'Calendar', icon: CalendarDays, tint: 'rgba(232,240,254,0.13)' },
       { href: '/dashboard/leads', labelTr: 'Web · İşveren', labelEn: 'Web · Employer', icon: Globe, tint: 'rgba(253,231,220,0.13)' },
       { href: '/dashboard/applications', labelTr: 'Web · Aday', labelEn: 'Web · Applicant', icon: Inbox, tint: 'rgba(215,245,238,0.13)' },

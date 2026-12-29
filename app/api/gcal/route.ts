@@ -1,6 +1,6 @@
 import { deleteEvent, gcalConfigured, listEvents, upsertEvent, type GEvent } from '@/lib/google-calendar'
 import { supabaseServer } from '@/lib/supabase/server'
-import { buildEvents, fetchCalendarRaw, CAL_TYPES, type CalEvent } from '@/lib/calendar'
+import { buildEvents, fetchCalendarRaw, CAL_TYPES, inCalendar, type CalEvent } from '@/lib/calendar'
 
 /**
  * Google Calendar senkronu — panel asıl kaynak, ortak "Bondlio" Google takvimi onun aynası.
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     const to = addDays(iso(new Date()), WINDOW_FUTURE_DAYS)
     const lang = payload.lang === 'en' ? 'en' : 'tr'
 
-    const wanted = buildEvents(await fetchCalendarRaw(sb), lang).filter(e => e.date >= from && e.date <= to)
+    const wanted = buildEvents(await fetchCalendarRaw(sb), lang).filter(e => inCalendar(e) && e.date >= from && e.date <= to)
     const existing = await listEvents(`${from}T00:00:00Z`, `${to}T23:59:59Z`, 'bondlio=1')
     const byKey = new Map(existing.map(g => [g.extendedProperties?.private?.bondlioKey ?? '', g]))
 
