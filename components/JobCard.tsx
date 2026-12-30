@@ -370,7 +370,7 @@ export function JobCard({
                   <span>{tx(lang, 'Aday', 'Applicant')}</span>
                   <span>{tx(lang, 'Legal', 'Legal')}</span>
                   <span>{tx(lang, 'Uyum', 'Fit')}</span>
-                  <span>{tx(lang, 'Not', 'Note')}</span>
+                  <span>{tx(lang, 'Notlar', 'Notes')}</span>
                   <span>{tx(lang, 'Durum', 'Status')}</span>
                   <span />
                 </div>
@@ -416,13 +416,13 @@ export function JobCard({
                           <input autoFocus value={noteText} onChange={e => setNoteText(e.target.value)}
                             onKeyDown={e => { if (e.key === 'Enter') saveNote(row); if (e.key === 'Escape') setEditingNote(null) }}
                             className="flex-1 min-w-0 px-2 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.brand}` }}
-                            placeholder={tx(lang, 'Not (ör. işveren reddetti: Türkçe bilmiyor)', 'Note')} />
+                            placeholder={tx(lang, 'Notlar (ör. işveren reddetti: Türkçe bilmiyor)', 'Notes')} />
                           <button onClick={() => saveNote(row)}><CheckCircle2 size={15} color={C.green} /></button>
                         </span>
                       ) : (
                         <button onClick={() => { setEditingNote(row.id); setNoteText(row.note ?? '') }}
                           className="text-left text-xs inline-flex items-start gap-1 min-w-0 w-full md:w-auto order-last md:order-none" style={{ color: row.note ? C.text : C.muted }}>
-                          <MessageSquare size={12} className="flex-shrink-0 mt-0.5" /> <span className="line-clamp-2">{row.note || tx(lang, 'not ekle', 'add note')}</span>
+                          <MessageSquare size={12} className="flex-shrink-0 mt-0.5" /> <span className="line-clamp-2">{row.note || tx(lang, 'notlar ekle', 'add notes')}</span>
                         </button>
                       )}
                       {/* durum */}
@@ -545,7 +545,7 @@ export function JobNote({ text, lang, boxed }: { text: string | null; lang: stri
       <StickyNote size={boxed ? 16 : 14} color={boxed ? '#F59E0B' : C.amber} className="flex-shrink-0 mt-0.5" />
       <div className="min-w-0 text-[13px]" style={{ color: C.text }}>
         <p className={`whitespace-pre-wrap break-words ${long && !full ? 'line-clamp-3' : ''}`}>
-          <span className={boxed ? 'font-bold' : 'font-semibold'} style={boxed ? { color: 'color-mix(in srgb, #F59E0B 65%, var(--tx))' } : undefined}>{tx(lang, 'Not', 'Note')}: </span>{note}
+          <span className={boxed ? 'font-bold' : 'font-semibold'} style={boxed ? { color: 'color-mix(in srgb, #F59E0B 65%, var(--tx))' } : undefined}>{tx(lang, 'Notlar', 'Notes')}: </span>{note}
         </p>
         {long && (
           <button type="button" onClick={() => setFull(v => !v)} className="mt-0.5 text-xs font-semibold hover:underline" style={{ color: C.brand }}>
@@ -779,7 +779,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         <option value="">{tx(lang, 'Hesap', 'Account')}</option>
         {accounts.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
       </select>
-      <input value={form.note} onChange={e => set('note', e.target.value)} placeholder={tx(lang, 'Not', 'Note')}
+      <input value={form.note} onChange={e => set('note', e.target.value)} placeholder={tx(lang, 'Notlar', 'Notes')}
         className="flex-1 min-w-[100px] px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
       <button onClick={save} disabled={busy} className="px-3 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.green }}>{tx(lang, 'Kaydet', 'Save')}</button>
       <button onClick={() => setEditing(null)} title={tx(lang, 'Vazgeç', 'Cancel')}><X size={14} color={C.muted} /></button>
@@ -1051,7 +1051,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
             </div>
           )}
 
-          <div><label className={lbl}>{tx(lang, 'Not', 'Notes')}</label>
+          <div><label className={lbl}>{tx(lang, 'Notlar', 'Notes')}</label>
             <textarea rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} className={`${input} resize-none`} style={st} />
           </div>
         </div>

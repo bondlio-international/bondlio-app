@@ -159,6 +159,6 @@ export function appRows(a: Application): [string, string | null][] {
     ['Dövme', yesNo(a.tattoo)],
     ['Yüzme', a.can_swim == null ? null : a.can_swim ? 'Biliyor' : 'Bilmiyor'],
     ['E-posta', a.email],
-    ['Not', a.message],
+    ['Notlar', a.message],
   ]
 }

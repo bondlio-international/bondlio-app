@@ -138,7 +138,7 @@ export function CashCount({ account, accountLabel, systemBalance, lang, isAdmin 
 
           <div className="flex flex-wrap gap-2 items-center">
             <DateInput value={date} onValueChange={setDate} className="px-2 py-1.5 rounded-lg text-sm w-36" style={inputSt} />
-            <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx(lang, 'Not', 'Note')}
+            <input value={notes} onChange={e => setNotes(e.target.value)} placeholder={tx(lang, 'Notlar', 'Notes')}
               className="flex-1 min-w-32 px-2 py-1.5 rounded-lg text-sm outline-none" style={inputSt} />
             <button type="button" onClick={save} disabled={saving || total === 0}
               className="px-4 py-1.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ background: C.brand }}>

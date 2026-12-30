@@ -695,16 +695,23 @@ html.light .detail-toggle { color: #C2592B; }
 :root { --soft-base: #1C272C; --debt-bg: #5A423B; --ink-owe: #FFC9B3; --ink-ok: #A6E3BC; --ink-wait: #F2D596; --ink-late: #F5A9A9; }
 html.light { --soft-base: #FFF7F2; --debt-bg: #FBE4DA; --ink-owe: #AD4620; --ink-ok: #27693F; --ink-wait: #76540C; --ink-late: #B4433F; }
 
-/* Yazdırılan kartlar (/rapor): koyu tema kâğıda taşmaz */
-html:has(.sheet), html:has(.sheet) body { background: #F4F3F1 !important; }
+/* Bilgi kartı (/rapor): ekranda temaya uyar, kâğıtta ve JPG'de (.paper) hep açık */
+.rapor, .rapor .paper { --r-page: #F4F3F1; --r-paper: #fff; --r-ink: #3A3F44; --r-soft: #7A828A; --r-line: #E9E4DD; --r-orange: #D9703F; --r-orange-bg: #C65F30; --r-on-orange: #fff; --r-green: #2F7A4B; --r-amber: #8A6410; --r-due: #FFF1E9; --r-clear: #EAF6EE; --r-head: #DFF4F3; --r-head-ink: #1F7A78; }
+html:not(.light) .rapor { --r-page: #111E23; --r-paper: #1C2A2F; --r-ink: #E6E8EC; --r-soft: #B3BAC4; --r-line: rgba(255,255,255,0.13); --r-orange: #F4B08F; --r-orange-bg: #2F6A6B; --r-on-orange: #DDF7F5; --r-green: #A6E3BC; --r-amber: #F2D596; --r-due: #5A423B; --r-clear: #24413A; --r-head: #1D3B40; --r-head-ink: #8ED8D6; }
+html:not(.light) .rapor .paper { --r-page: #F4F3F1; --r-paper: #fff; --r-ink: #3A3F44; --r-soft: #7A828A; --r-line: #E9E4DD; --r-orange: #D9703F; --r-orange-bg: #C65F30; --r-on-orange: #fff; --r-green: #2F7A4B; --r-amber: #8A6410; --r-due: #FFF1E9; --r-clear: #EAF6EE; --r-head: #DFF4F3; --r-head-ink: #1F7A78; }
+.r-logo-dark, html:not(.light) .r-logo-paper, html:not(.light) .rapor .paper .r-logo-dark { display: none; }
+html:not(.light) .r-logo-dark, html:not(.light) .rapor .paper .r-logo-paper { display: block; }
+.sheet thead tr, html.light .sheet thead tr { background: var(--r-head) !important; border: 0 !important; }
+.sheet thead tr th, html.light .sheet thead tr th { color: var(--r-head-ink) !important; }
+.sheet tbody tr:hover, html.light .sheet tbody tr:hover { background: transparent !important; }
 @media print {
   @page { margin: 12mm; }
+  html .rapor, html:not(.light) .rapor { --r-page: #F4F3F1; --r-paper: #fff; --r-ink: #3A3F44; --r-soft: #7A828A; --r-line: #E9E4DD; --r-orange: #D9703F; --r-orange-bg: #C65F30; --r-on-orange: #fff; --r-green: #2F7A4B; --r-amber: #8A6410; --r-due: #FFF1E9; --r-clear: #EAF6EE; --r-head: #DFF4F3; --r-head-ink: #1F7A78; --r-page: #fff; }
+  html:not(.light) .rapor .r-logo-dark { display: none; }
+  html:not(.light) .rapor .r-logo-paper { display: block; }
   html:has(.sheet), html:has(.sheet) body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sheet tr { break-inside: avoid; }
 }
-.sheet thead tr { background: #DFF4F3 !important; border: 0 !important; }
-.sheet thead tr th { color: #1F7A78 !important; }
-.sheet tbody tr:hover { background: transparent !important; }
 
 /* Pastel turuncu düğme / seçili sekme: beyaz yazı yerine kendi tonunda yazı */
 .brand-soft { background: color-mix(in srgb, var(--brand) 22%, var(--soft-base)); color: var(--ink-owe); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent); }

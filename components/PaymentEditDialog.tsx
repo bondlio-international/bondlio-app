@@ -64,7 +64,7 @@ export function PaymentEditDialog({ payment: p, title, feeCur, lang, onClose, on
           </SearchSelect>
         </Field>
       </div>
-      <Field label={tx(lang, 'Not', 'Note')}><input value={f.note} onChange={e => set({ note: e.target.value })} className={fieldCls} style={fieldSt} /></Field>
+      <Field label={tx(lang, 'Notlar', 'Notes')}><input value={f.note} onChange={e => set({ note: e.target.value })} className={fieldCls} style={fieldSt} /></Field>
       {error && <p role="alert" className="text-sm font-medium" style={{ color: C.red }}>{error}</p>}
     </Modal>
   )

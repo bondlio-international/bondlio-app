@@ -143,7 +143,7 @@ export default function CollectionsPage() {
             { key: 'agent', label: tx(lang, 'Aracı', 'Agent'), wide: true, sort: i => agentNames(byMatch.get(i.match_id)), cell: i => agentCell(byMatch.get(i.match_id)) },
             { key: 'date', label: tx(lang, 'Ödeme tarihi', 'Paid on'), wide: true, sort: i => i.paid_date, cell: i => fmtDate(i.paid_date) || '—' },
             { key: 'account', label: tx(lang, 'Hesap', 'Account'), wide: true, sort: i => i.account, cell: i => <span className="text-xs">{i.account ?? '—'}</span> },
-            { key: 'note', label: tx(lang, 'Not', 'Note'), wide: true, cell: i => <span className="text-xs" style={{ color: C.muted }}>{i.note}</span> },
+            { key: 'note', label: tx(lang, 'Notlar', 'Notes'), wide: true, cell: i => <span className="text-xs" style={{ color: C.muted }}>{i.note}</span> },
             { key: 'amount', label: tx(lang, 'Tutar', 'Amount'), right: true, sort: i => worth(Number(i.amount), i.currency), cell: i => {
               const cur = byMatch.get(i.match_id)?.fee_currency ?? 'USD'
               return <div className="flex items-center justify-end gap-2"><div className="whitespace-nowrap"><b style={{ color: C.green }}>{fmtMoney(i.amount, i.currency)}</b>

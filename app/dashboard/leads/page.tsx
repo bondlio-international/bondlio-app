@@ -94,7 +94,7 @@ export default function LeadsPage() {
     { key: 'caregiver_history', label: tx(lang, 'Bakıcı geçmişi', 'Caregiver history'), type: 'select', wide: true, options: CAREGIVER_HISTORY_KEYS.map(k => [k, t(CAREGIVER_HISTORY[k])] as [string, string]) },
     { key: 'other_caregiver', label: tx(lang, 'Evde başka bakıcı', 'Another caregiver at home'), type: 'select', wide: true, options: [['true', tx(lang, 'Var', 'Yes')], ['false', tx(lang, 'Yok', 'No')]] },
     { key: 'red_lines_other', label: tx(lang, 'Diğer kırmızı çizgi', 'Other deal-breaker'), max: 200, wide: true },
-    { key: 'message', label: tx(lang, 'Not', 'Note'), type: 'textarea', max: 600 },
+    { key: 'message', label: tx(lang, 'Notlar', 'Notes'), type: 'textarea', max: 600 },
   ]
 
   const remove = async (lead: Lead) => {

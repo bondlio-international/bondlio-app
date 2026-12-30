@@ -252,7 +252,7 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
           </Field>
         )}
         {!debt?.salary && (
-          <Field label={tx(lang, 'Not', 'Note')} className={!income && debt?.payableId ? '' : 'sm:col-span-2'}>
+          <Field label={tx(lang, 'Notlar', 'Notes')} className={!income && debt?.payableId ? '' : 'sm:col-span-2'}>
             <input value={note} onChange={e => setNote(e.target.value)} placeholder={tx(lang, 'ör. dekont no', 'e.g. receipt no')} className={fieldCls} style={fieldSt} />
           </Field>
         )}

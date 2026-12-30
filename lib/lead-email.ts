@@ -77,7 +77,7 @@ export function leadEmail(l: Lead) {
     ['Kırmızı çizgiler', redLines(l).length ? redLines(l).join(', ') : null],
     ['Konut', l.home_type ? [l.home_type, l.home_rooms].filter(Boolean).join(' ') : null],
     ['Konum', place],
-    ['Not', l.message],
+    ['Notlar', l.message],
   ]
 
   const html = card({ kicker: `bondlio.com · Hızlı Talep #${l.id}`, title: l.name, phone: l.phone, rows, url: LEADS_URL, footer: `Gönderilen sayfa: ${l.page ?? '-'} · ${trTime(l.created_at)}` })

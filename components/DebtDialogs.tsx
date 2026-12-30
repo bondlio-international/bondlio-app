@@ -50,7 +50,7 @@ export function DebtDialog({ debt, lang, onClose, onSaved }: { debt: Payable; la
           <SearchSelect disabled={!!debt} value={f.currency} onChange={e => set({ currency: e.target.value })} className={fieldCls} style={fieldSt}>{lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</SearchSelect>
         </Field>
         <Field label={tx(lang, 'Vade', 'Due date')}><DateInput value={f.due} onValueChange={v => set({ due: v })} className={fieldCls} style={fieldSt} /></Field>
-        <Field label={tx(lang, 'Not', 'Note')}><input value={f.note} onChange={e => set({ note: e.target.value })} className={fieldCls} style={fieldSt} /></Field>
+        <Field label={tx(lang, 'Notlar', 'Notes')}><input value={f.note} onChange={e => set({ note: e.target.value })} className={fieldCls} style={fieldSt} /></Field>
       </div>
       {error && <p role="alert" className="text-sm font-medium" style={{ color: C.red }}>{error}</p>}
     </Modal>

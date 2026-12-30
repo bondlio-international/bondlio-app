@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { ArrowLeft, Download, Printer } from 'lucide-react'
+import { ArrowLeft, Download, Moon, Printer, Sun } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { useLookups } from '@/lib/useLookups'
@@ -18,7 +18,8 @@ import { sumParts, type Parts } from '@/components/MoneyTable'
 import { partsText, placementSpan } from '@/components/DebtBox'
 import { fmtDate, fmtMoney, tx } from '@/components/ui'
 
-const INK = '#3A3F44', SOFT = '#7A828A', LINE = '#E9E4DD', ORANGE = '#D9703F', GREEN = '#2F7A4B', AMBER = '#8A6410'
+// Renkler theme-light.css'te: ekranda temaya uyar, kâğıtta ve JPG'de hep açık
+const INK = 'var(--r-ink)', SOFT = 'var(--r-soft)', LINE = 'var(--r-line)', ORANGE = 'var(--r-orange)', GREEN = 'var(--r-green)', AMBER = 'var(--r-amber)'
 
 type Person = { full_name: string; phone: string | null; email: string | null; city: string | null; country: string | null; created_at: string }
 type Match = {
@@ -60,6 +61,11 @@ export default function StatementPage() {
   const [failed, setFailed] = useState('')
   const [saving, setSaving] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
+  // Tema programla ortak: aynı kayıttan okunur, aynı kayda yazılır
+  const [dark, setDark] = useState(true)
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { const d = localStorage.getItem('bondlio-theme') !== 'light'; setDark(d); document.documentElement.classList.toggle('light', !d) }, [])
+  const switchTheme = () => { setDark(!dark); document.documentElement.classList.toggle('light', dark); localStorage.setItem('bondlio-theme', dark ? 'light' : 'dark') }
 
   useEffect(() => {
     if (!canSeeMoney) return
@@ -96,7 +102,9 @@ export default function StatementPage() {
     setSaving(true)
     try {
       await document.fonts.ready
+      sheet.current.classList.add('paper')
       const blob: Blob = await domtoimage.toBlob(sheet.current, { scale: 2, bgcolor: '#ffffff' })
+      sheet.current?.classList.remove('paper')
       const img = new Image(), src = URL.createObjectURL(blob)
       await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = src })
       const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
@@ -107,7 +115,7 @@ export default function StatementPage() {
       const a = document.createElement('a'), url = URL.createObjectURL(out)
       a.href = url; a.download = `${title} - ${name.replace(/[<>:"/\\|?*]/g, '-').trim()} - ${today}.jpg`; a.click()
       setTimeout(() => URL.revokeObjectURL(url), 30_000)
-    } catch { notify(tx(lang, 'JPG hazırlanamadı, tekrar deneyin.', 'Could not create the JPG, please try again.')) }
+    } catch { sheet.current?.classList.remove('paper'); notify(tx(lang, 'JPG hazırlanamadı, tekrar deneyin.', 'Could not create the JPG, please try again.')) }
     setSaving(false)
   }
 
@@ -115,23 +123,24 @@ export default function StatementPage() {
   const btn = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold disabled:opacity-50'
 
   return (
-    <div className="min-h-screen" style={{ background: '#F4F3F1', color: INK }}>
+    <div className="rapor min-h-screen" style={{ background: 'var(--r-page)', color: INK }}>
       <DialogHost lang={lang} />
       <title>{[title, name, today].filter(Boolean).join(' · ')}</title>
-      <div className="print:hidden sticky top-0 z-10" style={{ background: '#fff', borderBottom: `1px solid ${LINE}` }}>
+      <div className="print:hidden sticky top-0 z-10" style={{ background: 'var(--r-paper)', borderBottom: `1px solid ${LINE}` }}>
         <div className="max-w-[960px] mx-auto px-4 py-2.5 flex flex-wrap items-center gap-2">
-          <Link href={`/dashboard/${isAgent ? 'agents' : 'employers'}/${id}`} className={btn} style={{ color: INK }}><ArrowLeft size={15} /> {tx(lang, 'Karta dön', 'Back to card')}</Link>
+          <Link href={`/dashboard/${isAgent ? 'agents' : 'employers'}/${id}`} className={btn} style={{ color: INK }}><ArrowLeft size={15} /> {isAgent ? tx(lang, 'Aracı kartına dön', 'Back to agent card') : tx(lang, 'Müşteri kartına dön', 'Back to customer card')}</Link>
           <span className="flex-1" />
-          <div className="flex gap-1 p-1 rounded-xl" style={{ background: '#F4F3F1' }}>
-            {(['tr', 'en'] as const).map(l => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setPick(l)} className="px-2.5 py-1 rounded-lg text-xs font-semibold" style={lang === l ? { background: ORANGE, color: '#fff' } : { color: SOFT }}>{l.toUpperCase()}</button>)}
+          <div className="flex gap-1 p-1 rounded-xl" style={{ background: 'var(--r-page)' }}>
+            {(['tr', 'en'] as const).map(l => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setPick(l)} className="px-2.5 py-1 rounded-lg text-xs font-semibold" style={lang === l ? { background: 'var(--r-orange-bg)', color: 'var(--r-on-orange)' } : { color: SOFT }}>{l.toUpperCase()}</button>)}
           </div>
+          <button type="button" onClick={switchTheme} className={btn} style={{ border: `1px solid ${LINE}`, color: INK }}>{dark ? <Sun size={15} /> : <Moon size={15} />} {dark ? tx(lang, 'Açık tema', 'Light') : tx(lang, 'Koyu tema', 'Dark')}</button>
           <button type="button" onClick={jpg} disabled={!data || saving} className={btn} style={{ border: `1px solid ${LINE}`, color: INK }}><Download size={15} /> {saving ? tx(lang, 'Hazırlanıyor...', 'Preparing...') : tx(lang, 'JPG İndir', 'Download JPG')}</button>
-          <button type="button" onClick={() => window.print()} disabled={!data} className={btn} style={{ background: ORANGE, color: '#fff' }}><Printer size={15} /> {tx(lang, 'Yazdır / PDF', 'Print / PDF')}</button>
+          <button type="button" onClick={() => window.print()} disabled={!data} className={btn} style={{ background: 'var(--r-orange-bg)', color: 'var(--r-on-orange)' }}><Printer size={15} /> {tx(lang, 'Yazdır / PDF', 'Print / PDF')}</button>
         </div>
       </div>
       {!data || message ? <p className="p-10 text-center text-sm" style={{ color: SOFT }}>{message}</p> : (
         <div className="overflow-x-auto print:overflow-visible py-5 px-3 print:p-0">
-          <div ref={sheet} className="sheet w-[960px] print:w-full mx-auto rounded-2xl print:rounded-none px-10 py-9 print:p-0" style={{ background: '#fff', color: INK }}>
+          <div ref={sheet} className="sheet w-[960px] print:w-full mx-auto rounded-2xl print:rounded-none px-10 py-9 print:p-0" style={{ background: 'var(--r-paper)', color: INK }}>
             <Body {...{ data, isAgent, id: Number(id), lang, title, today, lookups }} />
           </div>
         </div>
@@ -177,8 +186,12 @@ function Body({ data, isAgent, id, lang, title, today, lookups }: { data: Data; 
           <h1 className="text-3xl font-bold leading-tight" style={{ color: ORANGE }}>{title}</h1>
           <p className="text-xs mt-1" style={{ color: SOFT }}>{tx(lang, 'Rapor tarihi', 'Report date')}: {today}</p>
         </div>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/bondlio-logo.png" alt="Bondlio" width={200} height={50} />
+        <div className="shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/bondlio-logo.png" alt="Bondlio" width={200} height={50} className="r-logo-paper" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/bondlio-logo-light.png" alt="" width={200} height={50} className="r-logo-dark" />
+        </div>
       </div>
 
       <div className="flex items-start justify-between gap-8 mt-6">
@@ -186,7 +199,7 @@ function Body({ data, isAgent, id, lang, title, today, lookups }: { data: Data; 
           <p className="text-xl font-bold">{p.full_name}</p>
           <p className="text-xs mt-1" style={{ color: SOFT }}>{[p.phone, p.email, place].filter(Boolean).join('  ·  ')}</p>
         </div>
-        <div className="rounded-2xl px-5 py-3 text-right shrink-0" style={{ background: due.length ? '#FFF1E9' : '#EAF6EE' }}>
+        <div className="rounded-2xl px-5 py-3 text-right shrink-0" style={{ background: due.length ? 'var(--r-due)' : 'var(--r-clear)' }}>
           <p className="text-xs font-semibold">{isAgent ? tx(lang, 'Ödenecek komisyon', 'Commission due') : tx(lang, 'Kalan borç', 'Balance due')}</p>
           <p className="text-2xl font-bold tabular-nums" style={{ color: due.length ? ORANGE : GREEN }}>{due.length ? partsText(due) : tx(lang, 'Borç yok', 'Nothing due')}</p>
         </div>
