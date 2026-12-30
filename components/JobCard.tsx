@@ -19,7 +19,9 @@ import {
   C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom, ReferringAgentBadge,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
-import { payCommission } from '@/components/CommissionPay'
+import { openMoney, payCommission } from '@/components/MoneyDialog'
+import { PlanDialog } from '@/components/PlanDialog'
+import { equivOf, hasCommissionPayment, undoCollection } from '@/lib/money'
 
 type Lookups = ReturnType<typeof useLookups>['lookups']
 
@@ -487,7 +489,7 @@ export function JobCard({
 
               {/* ---------- Ücret ve taksitler ---------- */}
               {canSeeMoney && (
-                <Installments placement={placement} installments={installments} fee={fee} feeCur={feeCur}
+                <Installments title={candidates.get(placement.candidate_id ?? -1)?.full_name ?? '—'} placement={placement} installments={installments} fee={fee} feeCur={feeCur}
                   remaining={remaining} planned={planned} lang={lang} accounts={lookups.accounts} currencies={lookups.currencies}
                   onEditFee={() => setEditPlacement(true)} onChanged={onChanged} />
               )}
@@ -657,16 +659,16 @@ export function placementMoney(p: Placement, inst: Installment[]) {
 
 type InstForm = { amount: string; currency: string; fee_equiv: string; due_date: string; paid: boolean; paid_date: string; account: string; note: string }
 
-export function Installments({ placement, installments, fee, feeCur, remaining, planned, lang, accounts, currencies, onEditFee, onChanged }: {
-  placement: Placement; installments: Installment[]; fee: number; feeCur: string; remaining: number; planned: number; lang: string
+export function Installments({ placement, installments, fee, feeCur, remaining, planned, lang, accounts, currencies, onEditFee, onChanged, title }: {
+  title: string; placement: Placement; installments: Installment[]; fee: number; feeCur: string; remaining: number; planned: number; lang: string
   accounts: { id: number; name: string }[]; currencies: { id: number; code: string }[]; onEditFee: () => void; onChanged: () => void
 }) {
   const supabase = createClient()
   const blank = (): InstForm => ({ amount: '', currency: feeCur, fee_equiv: '', due_date: today(), paid: false, paid_date: '', account: '', note: '' })
-  const [editing, setEditing] = useState<number | 'new' | null>(null)
+  const [editing, setEditing] = useState<number | null>(null)
   const [form, setForm] = useState<InstForm>(blank())
   const [busy, setBusy] = useState(false)
-  const [closing, setClosing] = useState(false)   // bu ödeme kalan borcu kapatır
+  const [planning, setPlanning] = useState(false)
   const set = (k: keyof InstForm, v: string | boolean) => setForm(f => ({ ...f, [k]: v }))
   const waived = placement.fee_waived_amount
 
@@ -682,10 +684,13 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
     onChanged()
   }
 
-  /** Müşteri farklı bir tutar / para birimiyle ödeyip borcu kapattıysa: alınan ödemeyi gir, kalanın tamamı kapanır. */
-  function startClose() {
-    setClosing(true); setEditing('new')
-    setForm({ ...blank(), amount: String(remaining), paid: true, paid_date: today() })
+  /** Tahsilat penceresi: tek taksit seçiliyse önce o kapanır. */
+  async function collect(i?: Installment, close?: boolean) {
+    const r = await openMoney({
+      dir: 'in', pick: 'm', close, debts: [{ key: 'm', label: title, remaining, currency: feeCur, matchId: placement.id }],
+      ...(i ? { amount: Math.min(equivOf(i, feeCur), remaining), first: i.id } : {}),
+    })
+    if (r) onChanged()
   }
 
   async function waiveBalance() {
@@ -709,38 +714,33 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
       due_date: i.due_date ?? '', paid: i.paid, paid_date: i.paid_date ?? '', account: i.account ?? '', note: i.note ?? '',
     })
   }
-  function startNew() { setClosing(false); setEditing('new'); setForm(blank()) }
 
   async function save() {
     const amount = Number(form.amount)
     if (!amount) return notify(tx(lang, 'Tutar girin.', 'Enter an amount.'))
     const sameCur = form.currency === feeCur
+    const old = installments.find(i => i.id === editing)
+    // Tutar değişmediyse borçtan düşen karşılık korunur (borcu kapatan ödemelerde tutardan farklı olabilir)
+    const same = old && Number(old.amount) === amount && old.currency === form.currency
     const row = {
       amount, currency: form.currency,
-      fee_equiv: closing ? remaining : sameCur ? amount : (form.fee_equiv ? Number(form.fee_equiv) : null),
+      fee_equiv: sameCur ? (same && old.fee_equiv != null ? old.fee_equiv : amount) : (form.fee_equiv ? Number(form.fee_equiv) : null),
       due_date: form.due_date || null,
       paid: form.paid, paid_date: form.paid ? (form.paid_date || today()) : null,
       account: form.account || null, note: form.note || null,
     }
-    if (closing && !form.paid) return notify(tx(lang, 'Borcu kapatan ödeme "Ödendi" olmalı.', 'The closing payment must be marked paid.'))
     setBusy(true)
-    const unpaid = installments.filter(i => !i.paid)
-    if (closing && unpaid.length) {
-      const del = await supabase.from('installments').delete().in('id', unpaid.map(i => i.id))
-      if (del.error) { setBusy(false); return notify(del.error.message) }
-    }
-    const paidCount = installments.length - (closing ? unpaid.length : 0)
-    const { error } = editing === 'new'
-      ? await supabase.from('installments').insert({ ...row, match_id: placement.id, seq: paidCount + 1 })
-      : await supabase.from('installments').update(row).eq('id', editing as number)
+    const { error } = await supabase.from('installments').update(row).eq('id', editing as number)
     setBusy(false)
     if (error) return notify(error.message)
-    setEditing(null); setClosing(false); onChanged()
+    setEditing(null); onChanged()
   }
 
   async function togglePaid(i: Installment) {
-    const { error } = await supabase.from('installments').update({ paid: !i.paid, paid_date: !i.paid ? today() : null }).eq('id', i.id)
-    if (error) notify(error.message)
+    if (!i.paid) return collect(i)
+    if (!await askConfirm(tx(lang, `${fmtMoney(i.amount, i.currency)} tahsilat geri alınsın mı? Hesaptan düşer ve yeniden bekleyen taksit olur.`, `Undo the ${fmtMoney(i.amount, i.currency)} payment? It leaves the account and becomes an open instalment again.`))) return
+    const error = await undoCollection(i, feeCur)
+    if (error) notify(error)
     onChanged()
   }
   async function remove(i: Installment) {
@@ -750,27 +750,6 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
     if (editing === i.id) setEditing(null)
     onChanged()
   }
-  /** Ödenmemiş kalanı n eşit aylık taksite böl (ödenmemiş eski planın yerine geçer). */
-  async function split(n: number) {
-    if (!n || remaining <= 0) return
-    const unpaid = installments.filter(i => !i.paid)
-    const msg = unpaid.length
-      ? tx(lang, `Ödenmemiş ${unpaid.length} taksit silinip kalan ${fmtMoney(remaining, feeCur)} ${n} eşit aylık taksite bölünecek. Devam?`, `Replace ${unpaid.length} unpaid instalments with ${n} equal monthly ones?`)
-      : tx(lang, `Kalan ${fmtMoney(remaining, feeCur)} ${n} eşit aylık taksite bölünecek. Devam?`, `Split remaining into ${n} monthly instalments?`)
-    if (!await askConfirm(msg)) return
-    if (unpaid.length) await supabase.from('installments').delete().in('id', unpaid.map(i => i.id))
-    const base = Math.floor((remaining / n) * 100) / 100
-    const start = placement.start_date && placement.start_date > today() ? placement.start_date : today()
-    const paidCount = installments.length - unpaid.length
-    const rows = Array.from({ length: n }, (_, k) => {
-      const amt = k === n - 1 ? Math.round((remaining - base * (n - 1)) * 100) / 100 : base
-      return { match_id: placement.id, seq: paidCount + k + 1, amount: amt, currency: feeCur, fee_equiv: amt, due_date: addMonths(start, k) }
-    })
-    const { error } = await supabase.from('installments').insert(rows)
-    if (error) notify(error.message)
-    onChanged()
-  }
-
   const inputStyle = { background: 'var(--card)', border: `1px solid ${C.border}`, color: C.text }
   const editor = (
     <div className="flex flex-wrap items-center gap-2 p-2 rounded-lg" style={{ background: 'rgba(240,253,244,0.13)', border: '1px solid rgba(187,247,208,0.13)' }}>
@@ -779,13 +758,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
       <select value={form.currency} onChange={e => set('currency', e.target.value)} className="px-2 py-1 rounded text-xs outline-none" style={inputStyle}>
         {currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
       </select>
-      {closing && (
-        <span className="w-full text-[11px] font-semibold" style={{ color: C.green }}>
-          {tx(lang, `Müşterinin gerçekte ödediği tutarı ve para birimini girin. Kaydedince kalan ${fmtMoney(remaining, feeCur)} borç kapanır${installments.some(i => !i.paid) ? ', ödenmemiş taksitler silinir' : ''}.`,
-            `Enter what the client actually paid. Saving closes the remaining ${fmtMoney(remaining, feeCur)}${installments.some(i => !i.paid) ? ' and deletes unpaid instalments' : ''}.`)}
-        </span>
-      )}
-      {!closing && form.currency !== feeCur && (
+      {form.currency !== feeCur && (
         <Tip label={tx(lang, `Ücret para birimindeki karşılığı (${feeCur}) — kalan bununla hesaplanır`, `Equivalent in ${feeCur}`)}>
           <input type="number" value={form.fee_equiv} onChange={e => set('fee_equiv', e.target.value)}
             placeholder={`≈ ${feeCur}`} className="w-20 px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
@@ -809,7 +782,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
       <input value={form.note} onChange={e => set('note', e.target.value)} placeholder={tx(lang, 'Not', 'Note')}
         className="flex-1 min-w-[100px] px-2 py-1 rounded text-xs outline-none" style={inputStyle} />
       <button onClick={save} disabled={busy} className="px-3 py-1 rounded-lg text-xs font-semibold text-white" style={{ background: C.green }}>{tx(lang, 'Kaydet', 'Save')}</button>
-      <button onClick={() => { setEditing(null); setClosing(false) }} title={tx(lang, 'Vazgeç', 'Cancel')}><X size={14} color={C.muted} /></button>
+      <button onClick={() => setEditing(null)} title={tx(lang, 'Vazgeç', 'Cancel')}><X size={14} color={C.muted} /></button>
     </div>
   )
 
@@ -843,7 +816,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         <span className="flex-1" />
         {waived == null && fee > 0 && remaining > 0 && (
           <Tip label={tx(lang, 'Müşteri farklı tutar / para birimiyle ödeyip borcu kapattıysa', 'Client paid a different amount or currency and the balance is settled')}>
-            <button type="button" onClick={startClose} disabled={busy} className="rounded-md px-2 py-0.5 text-xs font-semibold disabled:opacity-50" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
+            <button type="button" onClick={() => collect(undefined, true)} disabled={busy} className="rounded-md px-2 py-0.5 text-xs font-semibold disabled:opacity-50" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
               {tx(lang, 'Borcu kapat', 'Close balance')}
             </button>
           </Tip>
@@ -854,17 +827,12 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
           </button>
         )}
         {waived == null && fee > 0 && remaining > 0 && (
-          <select value="" onChange={e => split(Number(e.target.value))}
-            className="px-2 py-0.5 rounded-md text-xs font-semibold outline-none cursor-pointer" style={{ background: C.bg, color: C.text, border: 'none' }}
-            title={tx(lang, 'Kalanı eşit aylık taksitlere böl', 'Split remaining into monthly instalments')}>
-            <option value="">{tx(lang, '⇄ Kalanı taksitlere böl…', '⇄ Split remaining…')}</option>
-            {[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => (
-              <option key={n} value={n}>{n === 1 ? tx(lang, 'Tek ödeme', 'Single payment') : tx(lang, `${n} taksit (ayda ${fmtMoney(Math.round(remaining / n), feeCur)})`, `${n} instalments`)}</option>
-            ))}
-          </select>
+          <button type="button" onClick={() => setPlanning(true)} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold" style={{ background: C.bg, color: C.text }}>
+            <CalendarCheck size={12} /> {tx(lang, 'Tahsilat planı', 'Payment plan')}
+          </button>
         )}
-        {waived == null && <button onClick={startNew} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
-          <Plus size={12} /> {tx(lang, 'Taksit / ödeme ekle', 'Add instalment')}
+        {waived == null && remaining > 0 && <button type="button" onClick={() => collect()} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold brand-btn">
+          <Plus size={12} /> {tx(lang, 'Tahsilat Ekle', 'Add payment')}
         </button>}
       </div>
 
@@ -878,7 +846,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
             return (
               <div key={i.id} className="flex flex-wrap items-center gap-2 px-2 py-1 rounded-lg text-xs"
                 style={{ background: i.paid ? 'rgba(236,253,245,0.13)' : late ? 'rgba(254,242,242,0.13)' : soon ? 'rgba(255,251,235,0.13)' : C.bg, color }}>
-                {waived != null ? <CheckCircle2 size={14} /> : <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: ödendi', 'Click: paid')}>
+                {waived != null ? <CheckCircle2 size={14} /> : <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: tahsilat ekle', 'Click: add payment')}>
                   <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={14} /> : <Circle size={14} />}</button>
                 </Tip>}
                 <b className="w-5">{i.seq}.</b>
@@ -902,7 +870,8 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         </div>
       )}
 
-      {waived == null && editing === 'new' && <div className="mt-2">{editor}</div>}
+      {planning && <PlanDialog matchId={placement.id} title={title} remaining={remaining} currency={feeCur} startDate={placement.start_date} lang={lang}
+        current={installments.filter(i => !i.paid).map(i => ({ due: i.due_date, amount: equivOf(i, feeCur) }))} onClose={() => setPlanning(false)} onSaved={() => { setPlanning(false); onChanged() }} />}
     </div>
   )
 }
@@ -1054,6 +1023,10 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                         <button type="button" className="ml-auto rounded-md border border-gray-200 px-2 py-1 font-medium hover:bg-gray-50"
                           onClick={async () => {
                             if (paid) {
+                              if (placement && await hasCommissionPayment(placement.id, side)) {
+                                notify(tx(lang, 'Bu komisyonun ödeme kaydı var. Geri almak için Giderler sayfasından ödemeyi silin.', 'This commission has a recorded payment. To undo it, delete the payment on the Expenses page.'))
+                                return
+                              }
                               if (await askConfirm(tx(lang, 'Ödeme işareti kaldırılsın mı? Giderlere yazılmış ödeme kaydı silinmez; gerekirse Giderler sayfasından silin.', 'Mark as unpaid? The expense already recorded is kept; delete it on the Expenses page if needed.'))) set(`${side}_agent_paid`, false)
                               return
                             }
@@ -1062,12 +1035,11 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                               notify(tx(lang, 'Önce yerleşmeyi bu aracıyla kaydedin, sonra ödemeyi girin.', 'Save the placement with this agent first, then record the payment.'))
                               return
                             }
-                            const ok = await payCommission({
-                              matchId: placement.id, side, agentId: Number(agentId),
-                              agentName: agents.find(a => a.id === Number(agentId))?.full_name ?? `#${agentId}`,
-                              amount: commission, currency: feeCurrency, about: candidate?.full_name,
+                            const r = await payCommission({
+                              matchId: placement.id, side, agentName: agents.find(a => a.id === Number(agentId))?.full_name ?? `#${agentId}`,
+                              currency: placement.fee_currency ?? 'USD', about: candidate?.full_name, lang,
                             })
-                            if (ok) set(`${side}_agent_paid`, true)
+                            if (r && r.left <= 0.05) set(`${side}_agent_paid`, true)
                           }}>
                           {paid ? tx(lang, 'Ödeme işaretini kaldır', 'Mark as unpaid') : tx(lang, 'Ödendi olarak işaretle', 'Mark as paid')}
                         </button>

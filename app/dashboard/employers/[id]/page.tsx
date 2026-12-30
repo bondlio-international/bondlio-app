@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
-  UserCheck, Wallet, Plus, Handshake, Trash2, Flag,
+  UserCheck, Wallet, Plus, Handshake, Trash2, Flag, Printer, CalendarCheck2, Users,
 } from 'lucide-react'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
@@ -21,7 +21,11 @@ import { JobCard, JobNote, Installments, placementMoney, type FunnelRow, type Pl
 import { gcalSyncSoon } from '@/lib/gcal-client'
 import { CAREGIVER_HISTORY, otherCaregiverText } from '@/lib/web-leads'
 import { MATCH_CANDIDATE_COLUMNS, type MatchCandidate } from '@/lib/matching'
-import { C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, fmtMoney, ageFrom, isOpenRequest, YellowCardMark } from '@/components/ui'
+import { DebtBox, InfoTiles, partsText, placementSpan } from '@/components/DebtBox'
+import { sumParts, type Parts } from '@/components/MoneyTable'
+import { openMoney } from '@/components/MoneyDialog'
+import { cents, clientLeft, equivOf } from '@/lib/money'
+import { Initials, C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, ageFrom, daysUntil, isOpenRequest, YellowCardMark } from '@/components/ui'
 
 export default function EmployerCardPage() {
   const { id } = useParams<{ id: string }>()
@@ -75,6 +79,9 @@ export default function EmployerCardPage() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
+  // Tahsilatlar'dan gelince (#odeme) Ödemeler sekmesi açılır
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (window.location.hash === '#odeme') setTab('payments') }, [])
   // Değişiklikten sonra: yeniden yükle + Google takvimini güncelle (arka planda)
   const changed = () => { load(); gcalSyncSoon() }
 
@@ -116,6 +123,20 @@ export default function EmployerCardPage() {
     return [...by.entries()]
   }, [placements, installments])
 
+  // Yerleşme kaydedilince ücreti hemen borç olarak görünür
+  const dueList = placements.map(p => ({ p, cur: p.fee_currency ?? 'USD', left: clientLeft(p, installments.filter(i => i.paid)) })).filter(x => x.left > 0.004)
+  const due = sumParts(dueList.map(x => [x.cur, x.left]))
+  const openInst = installments.filter(i => !i.paid && dueList.some(x => x.p.id === i.match_id))
+  const curOf = (i: Installment) => placements.find(p => p.id === i.match_id)?.fee_currency ?? 'USD'
+  const late = sumParts(openInst.filter(i => (daysUntil(i.due_date) ?? 0) < 0).map(i => [curOf(i), cents(equivOf(i, curOf(i)))] as Parts[number]))
+  const nextDue = openInst.map(i => i.due_date).filter((d): d is string => !!d && (daysUntil(d) ?? 0) >= 0).sort()[0]
+  const noFee = placements.filter(p => p.is_active && !p.bondlio_fee && p.fee_waived_amount == null).length
+  async function addPayment() {
+    if (!emp) return
+    const debts = dueList.map(x => ({ key: String(x.p.id), label: [emp.full_name, candidates.get(x.p.candidate_id ?? -1)?.full_name].filter(Boolean).join(' → '), remaining: x.left, currency: x.cur, matchId: x.p.id }))
+    if (await openMoney({ dir: 'in', debts, pick: debts.length === 1 ? debts[0].key : undefined })) changed()
+  }
+
   if (loading) return <div className="p-12 text-center text-gray-400">{tx(lang, 'Yükleniyor...', 'Loading...')}</div>
   if (!emp) return (
     <div className="p-12 text-center text-gray-400">
@@ -123,6 +144,8 @@ export default function EmployerCardPage() {
     </div>
   )
 
+  const span = placementSpan(placements)
+  const workers = placements.filter(p => p.is_active).map(p => candidates.get(p.candidate_id ?? -1)?.full_name).filter(Boolean)
   const age = ageFrom(emp.birth_date)
   const whatsappNumber = emp.whatsapp_phone || emp.phone
   const whatsappDigits = whatsappNumber?.replace(/\D/g, '').replace(/^00/, '')
@@ -134,19 +157,14 @@ export default function EmployerCardPage() {
     <div className="space-y-3">
       {/* ---------- Kimlik ---------- */}
       <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${emp.blacklist ? '#FCA5A5' : emp.yellow_card ? 'rgba(239,215,139,0.13)' : C.border}` }}>
-        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: emp.blacklist ? 'rgba(255,241,241,0.13)' : emp.yellow_card ? TINT.yellowCard : TINT.employers }}>
-          <button onClick={() => router.push('/dashboard/employers')} className="p-1 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
+        <div className="px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: emp.blacklist ? 'rgba(255,241,241,0.13)' : emp.yellow_card ? TINT.yellowCard : TINT.employers }}>
+          <button onClick={() => router.push('/dashboard/employers')} className="p-1 mt-1.5 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
             <ArrowLeft size={18} color={C.text} />
           </button>
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
-            style={{ background: emp.blacklist ? C.red : C.brand }}>
-            {emp.full_name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}
-          </div>
+          <Initials name={emp.full_name} tone={emp.blacklist ? 'red' : 'orange'} strong />
           <div className="flex-1 min-w-[220px]">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex w-4 shrink-0">
-                {emp.blacklist ? <BlacklistMark on lang={lang} size={16} /> : emp.yellow_card && <YellowCardMark lang={lang} size={16} />}
-              </span>
+            <div className="flex flex-wrap items-center gap-x-2">
+              {(emp.blacklist || emp.yellow_card) && <span className="inline-flex shrink-0">{emp.blacklist ? <BlacklistMark on lang={lang} size={16} /> : <YellowCardMark lang={lang} size={16} />}</span>}
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{emp.full_name}</h2>
               <span className="text-xs font-medium" style={{ color: C.muted }}>#{emp.id}</span>
               {emp.blacklist && <Pill color={C.red} solid>{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</Pill>}
@@ -179,7 +197,17 @@ export default function EmployerCardPage() {
             </div>
             {/* Not bir talepte de aynen yazıyorsa iki kez gösterilmez */}
             <JobNote text={jobs.some(j => j.notes?.trim() === emp.notes?.trim()) ? null : emp.notes} lang={lang} />
+            <InfoTiles items={[
+              { icon: UserCheck, color: '#4ade80', label: tx(lang, 'Yerleşme', 'Placements'), value: placements.length, sub: tx(lang, `${activePlacements} çalışan`, `${activePlacements} working`) },
+              { icon: CalendarCheck2, color: '#38bdf8', label: tx(lang, 'Başlama', 'Started'), value: fmtDate(span.first) || '—', sub: `${tx(lang, 'kayıt', 'registered')} ${fmtDate(emp.created_at)}` },
+              { icon: CalendarClock, color: '#fbbf24', label: tx(lang, 'Bitiş', 'Ended'), value: span.active ? tx(lang, 'Devam ediyor', 'Ongoing') : fmtDate(span.end) || '—' },
+              { icon: Users, color: '#5eead4', label: tx(lang, 'Çalışan aday', 'Working applicant'), value: workers.join(', ') || '—' },
+              { icon: ClipboardList, color: '#a78bfa', label: tx(lang, 'Açık talep', 'Open orders'), value: openJobs, sub: tx(lang, `toplam ${jobs.length} talep`, `${jobs.length} in total`) },
+              { icon: Handshake, color: '#f08c5f', label: tx(lang, 'İşveren aracısı', 'Employer agent'), value: emp.agent_id ? agents.find(a => a.id === emp.agent_id)?.full_name ?? `#${emp.agent_id}` : '—', href: emp.agent_id ? `/dashboard/agents/${emp.agent_id}` : undefined },
+            ]} />
           </div>
+          <div className="w-full sm:w-auto sm:ml-auto flex flex-col sm:items-end gap-2">
+          <div className="flex flex-wrap sm:justify-end gap-2">
           <button onClick={() => setEditing(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium bg-white hover:opacity-90"
             style={{ border: `1px solid ${C.border}`, color: C.text }}>
@@ -192,33 +220,30 @@ export default function EmployerCardPage() {
               <Trash2 size={13} /> {tx(lang, 'Sil', 'Delete')}
             </button>
           )}
-        </div>
-
-        {/* Özet rozetler + para */}
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2" style={{ borderTop: `1px solid ${C.border}` }}>
-          {emp.agent_id && (
-            <Link href={`/dashboard/agents/${emp.agent_id}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold hover:underline" style={{ background: TINT.agents, color: '#b694ec' }}>
-              <Handshake size={13} /> {tx(lang, 'İşveren Aracısı', 'Employer Agent')}: {agents.find(a => a.id === emp.agent_id)?.full_name ?? `#${emp.agent_id}`}
+          {canSeeMoney && placements.length > 0 && (
+            <Link href={`/rapor/musteri/${id}`} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium bg-white hover:opacity-90" style={{ border: `1px solid ${C.border}`, color: C.text }}>
+              <Printer size={13} /> {tx(lang, 'Bilgi Kartı', 'Info card')}
             </Link>
           )}
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: TINT.requests, color: '#87bac8' }}>
-            <ClipboardList size={13} /> {openJobs} <span className="font-normal">{tx(lang, 'açık talep', 'open orders')}</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
-            <UserCheck size={13} /> {activePlacements} <span className="font-normal">{tx(lang, 'çalışan', 'working')}</span>
-          </span>
-          {canSeeMoney && money.map(([cur, g]) => (
-            <Tip key={cur} label={`${tx(lang, 'Ücret', 'Fee')} ${fmtMoney(g.fee, cur)} · ${tx(lang, 'Tahsil', 'Collected')} ${fmtMoney(g.paid, cur)}`}>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold"
-                style={{ background: g.fee - g.paid > 0 ? 'rgba(255,247,237,0.13)' : 'rgba(236,253,245,0.13)', color: g.fee - g.paid > 0 ? '#e1a086' : C.green }}>
-                <Wallet size={13} /> {g.fee - g.paid > 0 ? `${tx(lang, 'Kalan', 'Due')} ${fmtMoney(g.fee - g.paid, cur)}` : `${fmtMoney(g.fee, cur)} ✓`}
-              </span>
-            </Tip>
-          ))}
-          <span className="flex-1" />
-          <span className="inline-flex items-center gap-1 text-xs" style={{ color: C.muted }}>
-            <CalendarClock size={12} /> {tx(lang, 'Kayıt', 'Since')} {fmtDate(emp.created_at)}
-          </span>
+          {canSeeMoney && dueList.length > 0 && (
+            <button onClick={addPayment} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-semibold brand-btn hover:opacity-90">
+              <Plus size={14} /> {tx(lang, 'Tahsilat Ekle', 'Add payment')}
+            </button>
+          )}
+          </div>
+          {canSeeMoney && placements.length > 0 && (
+            <DebtBox label={tx(lang, 'Bize borcu', 'Owes us')} parts={due} clear={tx(lang, 'Borcu yok', 'Nothing due')} lines={[
+              ...(money.length ? [
+                { label: tx(lang, 'Toplam ücret', 'Total fee'), value: partsText(money.map(([c, g]) => [c, g.fee])) },
+                { label: tx(lang, 'Ödenen', 'Paid'), value: partsText(money.map(([c, g]) => [c, cents(g.paid)])), tone: 'ok' as const },
+              ] : []),
+              ...(late.length ? [{ label: tx(lang, 'Gecikmiş', 'Overdue'), value: partsText(late), tone: 'late' as const }] : []),
+              ...(due.length && nextDue ? [{ label: tx(lang, 'Vade', 'Due'), value: fmtDate(nextDue) }] : []),
+              ...(due.length && !nextDue && !late.length ? [{ label: tx(lang, 'Vade', 'Due'), value: tx(lang, 'girilmemiş', 'not set'), tone: 'wait' as const }] : []),
+              ...(noFee ? [{ label: tx(lang, 'Ücreti girilmemiş yerleşme', 'Placements without a fee'), value: String(noFee), tone: 'wait' as const }] : []),
+            ]} />
+          )}
+          </div>
         </div>
       </div>
 
@@ -229,16 +254,16 @@ export default function EmployerCardPage() {
           ...(canSeeMoney ? [{ key: 'payments', label: tx(lang, 'Ödemeler', 'Payments'), icon: Wallet, count: placements.filter(p => p.bondlio_fee || p.fee_waived_amount != null).length }] : []),
         ] as const).map(t => (
           <button key={t.key} onClick={() => setTab(t.key as typeof tab)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors"
-            style={tab === t.key ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium transition-colors ${tab === t.key ? 'brand-soft' : ''}`}
+            style={tab === t.key ? undefined : { color: 'var(--muted2)' }}>
             <t.icon size={14} /> {t.label}
-            {t.count > 0 && <span className="text-[11px] px-1.5 rounded-full" style={{ background: tab === t.key ? 'rgba(255,255,255,0.25)' : 'var(--line2)' }}>{t.count}</span>}
+            {t.count > 0 && <span className="text-[11px] px-1.5 rounded-full" style={{ background: tab === t.key ? 'color-mix(in srgb, var(--brand) 25%, transparent)' : 'var(--line2)' }}>{t.count}</span>}
           </button>
         ))}
         <span className="flex-1" />
         {tab === 'jobs' && (
           <button onClick={() => setJobForm('new')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium text-white hover:opacity-90" style={{ background: C.brand }}>
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium brand-btn hover:opacity-90">
             <Plus size={14} /> {tx(lang, 'Yeni talep', 'New order')}
           </button>
         )}
@@ -261,7 +286,7 @@ export default function EmployerCardPage() {
                     {job ? `${tx(lang, 'Talep', 'Order')} ${jobs.indexOf(job) + 1} · ` : ''}{showName(p.service_type ?? '', lookups.services, lang)} · {fmtDate(p.start_date) || '—'}
                   </span>
                 </p>
-                <Installments placement={p} installments={inst} fee={mny.fee} feeCur={mny.feeCur} remaining={mny.remaining} planned={mny.planned}
+                <Installments title={[emp.full_name, candidates.get(p.candidate_id ?? -1)?.full_name].filter(Boolean).join(' → ')} placement={p} installments={inst} fee={mny.fee} feeCur={mny.feeCur} remaining={mny.remaining} planned={mny.planned}
                   lang={lang} accounts={lookups.accounts} currencies={lookups.currencies}
                   onEditFee={() => { setTab('jobs') }} onChanged={changed} />
               </div>

@@ -39,6 +39,19 @@ export const REQ_DONE = 'Yerleşti'
 export const isOpenRequest = (r: { stage: string | null; is_active?: boolean | null }) =>
   r.is_active !== false && !REQ_LOST.includes(r.stage ?? '') && r.stage !== REQ_DONE
 
+/** İsmin baş harfleri. Listede soluk ve şeffaf durur (Terapi app'teki gibi); `strong` ile kart başlığında kendi rengini alır. */
+const INITIAL_TONES = { orange: '#f09a72', green: '#87bbb7', purple: '#be9df6', red: '#ee9595' }
+export function Initials({ name, tone = 'orange', strong }: { name?: string | null; tone?: keyof typeof INITIAL_TONES; strong?: boolean }) {
+  const text = (name ?? '').split(/\s+/).map(w => w.match(/\p{L}/u)?.[0] ?? '').join('').slice(0, 2).toLocaleUpperCase('tr')
+  const c = INITIAL_TONES[tone]
+  return (
+    <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center leading-none ${strong ? 'w-10 h-10 rounded-xl text-sm font-semibold' : 'w-7 h-7 rounded-[0.6rem] text-[10.5px] font-medium'}`}
+      style={strong
+        ? { color: 'var(--tx)', background: `color-mix(in srgb, ${c} 50%, transparent)` }
+        : { color: `color-mix(in srgb, ${c} 75%, var(--tx))`, background: `color-mix(in srgb, ${c} 14%, transparent)` }}>{text || '?'}</span>
+  )
+}
+
 /** Tiny bilingual helper for new screens: tx(lang, 'Türkçe', 'English'). */
 export const tx = (lang: string, tr: string, en: string) => (lang === 'en' ? en : tr)
 
@@ -170,7 +183,7 @@ export function LegalDot({ color, label, size = 10 }: { color?: string | null; l
 export function Pill({ color, children, solid }: { color: string; children: ReactNode; solid?: boolean }) {
   return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
-      style={solid ? { background: color, color: '#fff' } : { background: `color-mix(in srgb, ${color} 12%, transparent)`, color }}>
+      style={solid ? { background: color, color: '#fff' } : { background: `color-mix(in srgb, ${color} 14%, transparent)`, color: `color-mix(in srgb, ${color} 55%, var(--tx))` }}>
       {children}
     </span>
   )

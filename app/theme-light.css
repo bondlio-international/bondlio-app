@@ -641,6 +641,8 @@ html.light { --preview-bg: #777373; }
 tbody tr, tbody td, tbody th { border-top-color: transparent !important; border-bottom-color: transparent !important; }
 tbody { --tw-divide-y-reverse: 0; }
 tbody > * + * { border-top-color: transparent !important; }
+/* Giderler: kayıtlar ince çizgiyle ayrılır */
+table.row-lines tbody tr + tr td { border-top: 1px solid color-mix(in srgb, var(--tx) 13%, transparent) !important; }
 /* job card JPG capture: no backdrop blur (Safari paints it black) */
 #story-card.capturing, #story-card.capturing * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 /* custom checkbox (iPhone drew the native one tiny and black) */
@@ -688,3 +690,28 @@ table.row-cards tbody td :is(p, a, .text-xs, .text-sm) { line-height: 1.3; }
 .mobile-actions .grid { grid-template-columns: repeat(4, auto); }
 .detail-toggle { color: #F8B796; }
 html.light .detail-toggle { color: #C2592B; }
+
+/* Borç kutusu ve özet kartlar: pastel kiremit zemin, okunur pastel yazılar */
+:root { --soft-base: #1C272C; --debt-bg: #5A423B; --ink-owe: #FFC9B3; --ink-ok: #A6E3BC; --ink-wait: #F2D596; --ink-late: #F5A9A9; }
+html.light { --soft-base: #FFF7F2; --debt-bg: #FBE4DA; --ink-owe: #AD4620; --ink-ok: #27693F; --ink-wait: #76540C; --ink-late: #B4433F; }
+
+/* Yazdırılan kartlar (/rapor): koyu tema kâğıda taşmaz */
+html:has(.sheet), html:has(.sheet) body { background: #F4F3F1 !important; }
+@media print {
+  @page { margin: 12mm; }
+  html:has(.sheet), html:has(.sheet) body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet tr { break-inside: avoid; }
+}
+.sheet thead tr { background: #DFF4F3 !important; border: 0 !important; }
+.sheet thead tr th { color: #1F7A78 !important; }
+.sheet tbody tr:hover { background: transparent !important; }
+
+/* Pastel turuncu düğme / seçili sekme: beyaz yazı yerine kendi tonunda yazı */
+.brand-soft { background: color-mix(in srgb, var(--brand) 22%, var(--soft-base)); color: var(--ink-owe); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 45%, transparent); }
+.brand-soft:hover { background: color-mix(in srgb, var(--brand) 32%, var(--soft-base)); }
+.brick-card { background: var(--debt-bg); border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); }
+/* İşlem düğmesi: kiremit karttan ayrışsın diye tablo başlıklarının yeşil-mavi tonunda */
+.brand-btn { background: #2F6A6B; color: #DDF7F5; box-shadow: inset 0 0 0 1px rgba(142,216,214,0.45); }
+.brand-btn:hover { background: #3A7C7D; }
+html.light .brand-btn { background: #CDECEA; color: #1D5F5E; box-shadow: inset 0 0 0 1px #A5D8D5; }
+html.light .brand-btn:hover { background: #BCE4E1; }

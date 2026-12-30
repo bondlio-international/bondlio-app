@@ -1,11 +1,28 @@
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'AED']
 
-export async function GET() {
+/** Güncel bülten ya da `?date=YYYY-MM-DD` günündeki bülten (hafta sonu / tatilse önceki iş günü). */
+async function bulletin(day: string | null) {
+  const get = (path: string, revalidate: number) =>
+    fetch(`https://www.tcmb.gov.tr/kurlar/${path}.xml`, { next: { revalidate }, signal: AbortSignal.timeout(15000) })
+  if (!day) return get('today', 1800)
+  const d = new Date(`${day}T00:00:00Z`)
+  // En uzun bayram tatili bile 12 günü geçmez
+  for (let i = 0; i < 12; i++, d.setUTCDate(d.getUTCDate() - 1)) {
+    if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue
+    const [y, m, dd] = d.toISOString().slice(0, 10).split('-')
+    const response = await get(`${y}${m}/${dd}${m}${y}`, 86400)
+    if (response.ok) return response
+    if (response.status !== 404) break
+  }
+  throw new Error('TCMB unavailable')
+}
+
+export async function GET(request: Request) {
   try {
-    const response = await fetch('https://www.tcmb.gov.tr/kurlar/today.xml', {
-      next: { revalidate: 1800 },
-      signal: AbortSignal.timeout(15000),
-    })
+    const asked = new URL(request.url).searchParams.get('date')
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Istanbul' }).format(new Date())
+    if (asked && (!/^\d{4}-\d{2}-\d{2}$/.test(asked) || Number.isNaN(Date.parse(asked)))) return Response.json({ error: 'Bad date' }, { status: 400 })
+    const response = await bulletin(asked && asked < today ? asked : null)
     if (!response.ok) throw new Error('TCMB unavailable')
 
     const xml = await response.text()

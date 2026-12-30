@@ -267,7 +267,7 @@ export default function ExpensesPage() {
             <div className="p-12 text-center text-gray-400">{L.loading}</div>
           ) : (
             <>
-              <table className="w-full hidden md:table">
+              <table className="row-lines w-full hidden md:table">
                 <thead>
                   {table.getHeaderGroups().map(hg => (
                     <tr key={hg.id} style={{ background: 'rgba(255,204,211,0.13)', borderBottom: '1px solid var(--line)' }}>

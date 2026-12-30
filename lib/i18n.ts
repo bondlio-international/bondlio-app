@@ -348,7 +348,7 @@ const labelsTr = {
 
     // Admin:
     admin: {
-        title: 'Admin Paneli',
+        title: 'Kaynakları Yönet',
         subtitle: 'Lookup tablolarını yönet',
         records: 'kayıt',
         newRecord: 'Yeni Ekle',
@@ -701,7 +701,7 @@ const labelsEn: typeof labelsTr = {
 
     // admin
     admin: {
-        title: 'Admin Panel',
+        title: 'Manage Resources',
         subtitle: 'Manage lookup tables',
         records: 'records',
         newRecord: 'Add New',

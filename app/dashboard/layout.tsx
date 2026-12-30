@@ -21,6 +21,8 @@ import {
   ChevronDown,
   Menu,
   Settings,
+  Database,
+  Banknote,
   ShieldCheck,
   ListChecks,
   X,
@@ -30,7 +32,7 @@ import {
 import { LangProvider } from '@/lib/LangContext'
 import { LookupsProvider } from '@/lib/useLookups'
 import { DialogHost } from '@/components/Dialogs'
-import { CommissionPayHost } from '@/components/CommissionPay'
+import { MoneyDialogHost } from '@/components/MoneyDialog'
 import { useLang } from '@/lib/LangContext'
 import { GlobalSearch } from '@/components/GlobalSearch'
 import { PageTitle } from '@/lib/page-title'
@@ -39,7 +41,8 @@ import { PageTitle } from '@/lib/page-title'
 type MenuItem = { href: string; labelTr: string; labelEn: string; icon: typeof LayoutDashboard; tint: string }
 
 // Her sayfanın kendi pastel rengi (tablo başlıklarıyla aynı)
-const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
+type MenuGroup = { tr: string; en: string; items: MenuItem[]; /** alt menü: başlığa basınca açılır */ fold?: boolean }
+const menuGroups: MenuGroup[] = [
   {
     tr: 'Çalışma', en: 'Work', items: [
       { href: '/dashboard', labelTr: 'Genel Bakış', labelEn: 'Dashboard', icon: LayoutDashboard, tint: 'rgba(253,231,220,0.13)' },
@@ -58,9 +61,10 @@ const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
   },
   {
     tr: 'Para', en: 'Money', items: [
-      { href: '/dashboard/collections', labelTr: 'Tahsilat', labelEn: 'Collections', icon: Wallet, tint: 'rgba(202,243,221,0.13)' },
-      { href: '/dashboard/cash', labelTr: 'Kasa & Hesaplar', labelEn: 'Cash & Accounts', icon: Landmark, tint: 'rgba(253,241,199,0.13)' },
+      { href: '/dashboard/collections', labelTr: 'Tahsilatlar', labelEn: 'Payments', icon: Wallet, tint: 'rgba(202,243,221,0.13)' },
       { href: '/dashboard/expenses', labelTr: 'Giderler', labelEn: 'Expenses', icon: TrendingDown, tint: 'rgba(255,204,211,0.13)' },
+      { href: '/dashboard/salaries', labelTr: 'Maaşlar', labelEn: 'Salaries', icon: Banknote, tint: 'rgba(202,243,221,0.13)' },
+      { href: '/dashboard/cash', labelTr: 'Kasa & Hesaplar', labelEn: 'Cash & Accounts', icon: Landmark, tint: 'rgba(253,241,199,0.13)' },
     ]
   },
   {
@@ -69,9 +73,9 @@ const menuGroups: { tr: string; en: string; items: MenuItem[] }[] = [
     ]
   },
   {
-    tr: 'Ayarlar', en: 'Settings', items: [
+    tr: 'Admin', en: 'Admin', fold: true, items: [
       { href: '/dashboard/users', labelTr: 'Kullanıcılar & Roller', labelEn: 'Users & Roles', icon: ShieldCheck, tint: 'rgba(236,234,240,0.13)' },
-      { href: '/dashboard/admin', labelTr: 'Admin', labelEn: 'Admin', icon: Settings, tint: 'rgba(236,234,240,0.13)' },
+      { href: '/dashboard/admin', labelTr: 'Kaynakları Yönet', labelEn: 'Manage Resources', icon: Database, tint: 'rgba(236,234,240,0.13)' },
     ]
   },
 ]
@@ -132,7 +136,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   // Para sayfaları sadece admin + personel, Admin sayfası sadece admin
   const canOpen = (href: string) => {
     if (!canSeeMoney && ['/dashboard/collections', '/dashboard/cash', '/dashboard/expenses'].includes(href)) return false
-    if (!isAdmin && ['/dashboard/admin', '/dashboard/users'].includes(href)) return false
+    if (!isAdmin && ['/dashboard/admin', '/dashboard/users', '/dashboard/salaries'].includes(href)) return false
     // Aracılar birbirlerini / komisyonları görmesin
     if (userRole === 'agent' && href === '/dashboard/agents') return false
     // Aracılar genel bakışı (şirket rakamları) görmesin
@@ -181,7 +185,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Menu */}
-        <nav className="flex-1 py-4 overflow-y-auto">
+        <nav className="flex-1 py-1 overflow-y-auto">
           {/* usePathname() is dynamic on [id] routes, so the menu streams in behind a boundary. */}
           <Suspense fallback={null}>
             <NavGroups groups={visibleGroups} sidebarOpen={sidebarOpen} lang={lang} onNavigate={closeSidebar} roleReady={!!userRole} />
@@ -189,7 +193,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Açık / koyu tema */}
-        <div className="flex-shrink-0 px-3 py-3" style={{ borderTop: '1px solid var(--line2)' }}>
+        <div className="flex-shrink-0 px-3 py-3">
           <button onClick={() => setDark(d => !d)}
             title={dark ? (lang === 'tr' ? 'Açık tema' : 'Light theme') : (lang === 'tr' ? 'Koyu tema' : 'Dark theme')}
             className={`flex items-center gap-2.5 w-full rounded-xl py-1.5 ${sidebarOpen ? 'px-2' : 'justify-center'}`}
@@ -287,7 +291,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Content */}
         <DialogHost lang={lang} />
-        <CommissionPayHost lang={lang} />
+        <MoneyDialogHost lang={lang} />
         <main className="flex-1 overflow-y-auto overflow-x-hidden p-3 md:p-4">
           {children}
         </main>
@@ -297,7 +301,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 }
 
 function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
-  groups: { tr: string; en: string; items: MenuItem[] }[]
+  groups: MenuGroup[]
   sidebarOpen: boolean
   lang: string
   onNavigate: () => void
@@ -305,6 +309,7 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
 }) {
   const pathname = usePathname()
   const router = useRouter()
+  const [folded, setFolded] = useState<boolean | null>(null)   // null: içindeki bir sayfadaysak açık
   // Rolün göremediği bir sayfaya adresten girilirse dashboard'a dön (veri zaten RLS ile korunuyor)
   useEffect(() => {
     if (!roleReady) return
@@ -322,11 +327,20 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
   return (
     <>
       <PageTitle section={section} />
-      {groups.map((group, gi) => (
-        <div key={group.tr} className="mb-2">
-          {gi > 0 && <div className="mx-4 mb-2" style={{ borderTop: '1px solid var(--line)' }} />}
-
-          {group.items.map(item => {
+      {groups.map(group => {
+        const foldable = !!group.fold && sidebarOpen   // dar menüde alt sayfalar doğrudan görünür
+        const isOpen = !foldable || !(folded ?? !group.items.some(i => isActiveHref(i.href)))
+        return (
+        <div key={group.tr} className="mt-4 first:mt-0">
+          {foldable && (
+            <button type="button" aria-expanded={isOpen} onClick={() => setFolded(isOpen)}
+              className="flex items-center gap-3 px-2 py-[3px] mx-2 mb-0.5 rounded-xl hover:bg-[var(--bg2)]" style={{ width: 'calc(100% - 1rem)', color: 'var(--muted2)', border: '1px solid transparent' }}>
+              <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'var(--bg2)', border: '1px solid var(--line2)' }}><Settings size={16} /></span>
+              <span className="text-sm font-medium flex-1 text-left">{lang === 'tr' ? group.tr : group.en}</span>
+              <ChevronDown size={14} className={`mr-1 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+            </button>
+          )}
+          {isOpen && group.items.map(item => {
             const isActive = isActiveHref(item.href)
             const Icon = item.icon
             return (
@@ -335,12 +349,12 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
                 href={item.href}
                 onClick={onNavigate}
                 title={sidebarOpen ? undefined : (lang === 'tr' ? item.labelTr : item.labelEn)}
-                className="flex items-center gap-3 px-2 py-1.5 mx-2 rounded-xl mb-0.5 transition-all"
+                className={`flex items-center px-2 mx-2 rounded-xl mb-0.5 transition-all ${foldable ? "ml-7 gap-2 py-0.5" : "gap-3 py-[3px]"}`}
                 style={isActive ? { background: 'rgba(240,150,110,0.22)', color: 'var(--nav-on)', border: '1px solid rgba(240,150,110,0.35)' } : { color: 'var(--muted2)', border: '1px solid transparent' }}
                 onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = 'var(--bg2)' }}
                 onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = 'transparent' }}
               >
-                <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                <span className={`${foldable ? "w-7 h-7" : "w-8 h-8"} rounded-lg flex items-center justify-center flex-shrink-0`}
                   style={{ background: isActive ? 'rgba(240,150,110,0.22)' : 'var(--bg2)', border: '1px solid var(--line2)' }}>
                   <Icon size={16} />
                 </span>
@@ -353,7 +367,8 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
             )
           })}
         </div>
-      ))}
+        )
+      })}
     </>
   )
 }

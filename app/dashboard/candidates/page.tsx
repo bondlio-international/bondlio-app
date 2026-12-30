@@ -22,7 +22,7 @@ import {
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell, NotesTip } from '@/components/ui'
+import { Initials, C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell, NotesTip } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
@@ -115,9 +115,10 @@ export default function CandidatesPage() {
       sortingFn: (a, b) => a.original.full_name.localeCompare(b.original.full_name, lang === 'en' ? 'en' : 'tr'),
       header: L.fullName,
       cell: ({ row }) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-start gap-2">
+          <Initials name={row.original.full_name} tone={row.original.blacklist ? 'red' : 'green'} />
           {row.original.blacklist && <AlertCircle size={13} color="#f7a2a2" />}
-          <div className="min-w-0 md:max-w-40">
+          <div className="min-w-0 md:max-w-[7.75rem]">
             <p className="text-sm font-medium leading-tight break-words" style={{ color: 'var(--tx)' }}>{row.original.full_name}</p>
             <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} email={row.original.email} lang={lang} />
           </div>

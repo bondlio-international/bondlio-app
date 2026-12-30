@@ -20,7 +20,7 @@ import { FUNNEL, FUNNEL_LOST, JobNote, ScoreBadge, ScoreLamps } from '@/componen
 import { scoreCandidate, type MatchCandidate } from '@/lib/matching'
 import { notify } from '@/components/Dialogs'
 import {
-  C, TINT, tx, Card, Stars, BlacklistMark, LegalDot, Lamp, Pill, StageProgress, Tip, fmtDate, fmtMoney, ageFrom, daysUntil,
+  Initials, C, TINT, tx, Card, Stars, BlacklistMark, LegalDot, Lamp, Pill, StageProgress, Tip, fmtDate, fmtMoney, ageFrom, daysUntil,
   REQ_LOST, CAND_LOST, isOpenRequest, AgentChips,
 } from '@/components/ui'
 
@@ -137,10 +137,7 @@ export default function CandidateCardPage() {
           <button onClick={() => router.push('/dashboard/candidates')} className="p-1 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
             <ArrowLeft size={18} color={C.text} />
           </button>
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
-            style={{ background: cand.blacklist ? C.red : '#87bbb7' }}>
-            {cand.full_name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()}
-          </div>
+          <Initials name={cand.full_name} tone={cand.blacklist ? 'red' : 'green'} strong />
           <div className="flex-1 min-w-[240px]">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{cand.full_name}</h2>

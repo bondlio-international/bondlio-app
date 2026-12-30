@@ -265,7 +265,7 @@ export default function CashPage() {
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold truncate" style={{ color: C.text }}>{accLabel(acc)}</span>
                       {bals.length ? bals.map(([cur, x]) => (
-                        <span key={cur} className="block text-xs font-semibold" style={{ color: x.balance < 0 ? C.red : C.green }}>{fmtMoney(x.balance, cur)}</span>
+                        <span key={cur} className="block text-xs font-semibold" style={{ color: x.balance < 0 ? C.red : C.green }}>{kindOf(acc) === 'personal' && x.balance < 0 ? `${tx(lang, 'Borcumuz', 'We owe')} ${fmtMoney(-x.balance, cur)}` : fmtMoney(x.balance, cur)}</span>
                       )) : <span className="block text-xs" style={{ color: C.muted }}>0</span>}
                     </span>
                   </button>

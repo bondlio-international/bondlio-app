@@ -107,7 +107,7 @@ export default function CalendarPage() {
           </Tip>
         )}
         {sync.state === 'ok' && <span className="text-xs" style={{ color: C.green }}>✓ {sync.msg}</span>}
-        {sync.state === 'off' && <span className="text-xs" style={{ color: C.amber }}>{tx(lang, 'Google bağlantısı henüz kurulmadı (Admin → Google Calendar)', 'Google not set up yet (Admin → Google Calendar)')}</span>}
+        {sync.state === 'off' && <span className="text-xs" style={{ color: C.amber }}>{tx(lang, 'Google bağlantısı henüz kurulmadı (Kaynakları Yönet → Google Calendar)', 'Google not set up yet (Manage Resources → Google Calendar)')}</span>}
         {sync.state === 'error' && <span className="text-xs" style={{ color: C.red }}>{tx(lang, 'Google hatası', 'Google error')}: {sync.msg}</span>}
       </div>
 

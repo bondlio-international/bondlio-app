@@ -17,6 +17,7 @@ import { EmployerModal, type Employer } from '@/components/EmployerForm'
 import { formatChildAges } from '@/lib/child-ages'
 import {
   C, TINT, tx, IdCell, DateTimeCell, ReferringAgentBadge, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, YellowCardMark,
+  Initials,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { ContactLine } from '@/components/ContactLine'
@@ -154,6 +155,7 @@ export default function EmployersPage() {
             <div className="w-3.5 shrink-0 pt-0.5 max-md:empty:hidden">
               {r.blacklist ? <BlacklistMark on lang={lang} /> : r.yellow_card && <YellowCardMark lang={lang} />}
             </div>
+            <Initials name={r.full_name} tone={r.blacklist ? 'red' : 'orange'} />
             <div>
               <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
               {r.origin_country && r.origin_country !== 'Türkiye' && (
