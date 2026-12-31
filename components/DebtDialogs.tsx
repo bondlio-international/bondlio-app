@@ -2,8 +2,9 @@
 
 // Maaş pencereleri + ortak tipler
 
+import { Toggle } from '@/components/FormParts'
 import { useState } from 'react'
-import { CheckCircle2, HandCoins, Users } from 'lucide-react'
+import { HandCoins, Users } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { cents, moneyError, parseAmount, showAmount } from '@/lib/money'
@@ -77,7 +78,7 @@ export function StaffDialog({ staff, lang, onClose, onSaved }: { staff: Staff; l
         <Field label={tx(lang, 'Aylık tutar', 'Monthly amount')}><input inputMode="decimal" value={f.salary} onChange={e => setF({ ...f, salary: e.target.value })} className={`${fieldCls} text-right tabular-nums`} style={fieldSt} /></Field>
         <Field label={tx(lang, 'Para birimi', 'Currency')}><SearchSelect value={f.currency} onChange={e => setF({ ...f, currency: e.target.value })} className={fieldCls} style={fieldSt}>{lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</SearchSelect></Field>
       </div>
-      <label className="flex items-center gap-2 text-sm" style={{ color: C.text }}><input type="checkbox" checked={f.active} onChange={e => setF({ ...f, active: e.target.checked })} /> {tx(lang, 'Maaş alıyor', 'On payroll')} {f.active && <CheckCircle2 size={14} color={C.green} />}</label>
+      <Toggle on={f.active} onChange={v => setF({ ...f, active: v })} color="#8bd1a5" label={tx(lang, 'Maaş alıyor', 'On payroll')} />
       <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Oluşturulmuş ayların tutarı değişmez; yeni aylar bu tutarla açılır.', 'Months already created keep their amount; new months use this one.')}</p>
       {error && <p role="alert" className="text-sm font-medium" style={{ color: C.red }}>{error}</p>}
     </Modal>

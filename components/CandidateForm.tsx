@@ -5,7 +5,8 @@ import { DateInput } from '@/components/DateInput'
 import { SearchSelect } from '@/components/SearchSelect'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
-import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowRightFromLine, AlertCircle } from 'lucide-react'
+import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowRightFromLine, AlertCircle, UserRound, MapPin, Briefcase, SlidersHorizontal, Handshake, Link2, StickyNote } from 'lucide-react'
+import { CHIP, chipStyle, Section, Toggle } from '@/components/FormParts'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { countryFromNationality } from '@/lib/candidate-origin'
@@ -15,6 +16,8 @@ import { createDriveFolder } from '@/lib/drive-folder'
 import { findSamePhone, samePhoneText } from '@/lib/same-phone'
 import { AgentSelect } from '@/components/AgentSelect'
 import { plainName } from '@/lib/plain-text'
+
+const ico = { size: 16, strokeWidth: 1.5, color: 'var(--brand)' }
 
 export type Candidate = {
   id: number
@@ -200,27 +203,24 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col"
-        style={{ maxHeight: '90vh' }}>
+      <div className="pop pop-wide w-full max-w-4xl">
 
         {/* Sabit Header */}
-        <div className="flex items-center justify-between p-6 flex-shrink-0"
-          style={{ borderBottom: '1px solid var(--line)' }}>
-          <h3 className="font-bold text-lg" style={{ color: 'var(--tx)' }}>
+        <div className="pop-head">
+          <h3>
             {candidate ? L.editTitle : L.newTitle}
           </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="var(--muted)" />
+          <button type="button" onClick={onClose} aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={18} strokeWidth={1.5} color="var(--muted)" />
           </button>
         </div>
 
         {/* Scroll İçerik */}
-        <div className="overflow-y-auto flex-1">
-          <div className="p-6 space-y-5">
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 items-end gap-3 rounded-xl p-3 bg-[rgba(80,200,200,0.07)] border border-[rgba(80,200,200,0.20)] [&_input]:bg-white sm:grid-cols-[2fr_1fr]">
+        <div className="pop-body">
+          <div className="space-y-9">
+            <Section icon={<UserRound {...ico} />} title={lang === 'en' ? 'Applicant' : 'Aday'}><div className="space-y-4">
+              <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[2fr_1fr]">
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.fullName} *</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.fullName} *</label>
                   <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
@@ -231,7 +231,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
               </div>
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
                 <div className="min-w-0">
-                  <label htmlFor="candidate-whatsapp-phone" className="block text-xs font-medium text-gray-500 mb-1">
+                  <label htmlFor="candidate-whatsapp-phone" className="block text-xs text-[var(--muted)] mb-1.5">
                     {lang === 'en' ? 'WhatsApp number' : 'WhatsApp Numarası'}
                   </label>
                   <input id="candidate-whatsapp-phone" type="tel" placeholder="+90 5XX XXX XX XX"
@@ -240,19 +240,19 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.phone}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.phone}</label>
                   <input value={form.phone} onChange={e => set('phone', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.email}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.email}</label>
                   <input type="email" value={form.email} onChange={e => set('email', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket Ülkesi'}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{lang === 'en' ? 'Country of origin' : 'Uyruk / Memleket Ülkesi'}</label>
                   <SearchSelect value={form.origin_country} onChange={e => set('origin_country', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -264,9 +264,11 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 </div>
               </div>
               <SamePhoneHint table="candidates" phones={[form.phone, form.whatsapp_phone]} exceptId={candidate?.id} lang={lang} />
+            </div></Section>
+            <Section icon={<MapPin {...ico} />} title={lang === 'en' ? 'Location & dates' : 'Konum ve tarihler'}><div className="space-y-4">
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCountry}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.currentCountry}</label>
                   <SearchSelect value={form.current_country} onChange={e => setCountry(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -277,7 +279,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </SearchSelect>
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCity}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.currentCity}</label>
                   <SearchSelect value={form.current_city} onChange={e => setForm(f => ({ ...f, current_city: e.target.value, current_district: '' }))}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -290,7 +292,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </SearchSelect>
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="candidate-current-district" className="block text-xs font-medium text-gray-500 mb-1">
+                  <label htmlFor="candidate-current-district" className="block text-xs text-[var(--muted)] mb-1.5">
                     {lang === 'en' ? 'District' : 'Semt'}
                   </label>
                   <input id="candidate-current-district" value={form.current_district}
@@ -301,14 +303,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
               </div>
               <div className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,0.8fr)]">
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{lang === 'en' ? 'Date of birth' : 'Doğum Tarihi'}</label>
                   <DateInput value={form.birth_date}
                     onValueChange={value => set('birth_date', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="candidate-turkey-arrival-date" className="block text-xs font-medium text-gray-500 mb-1">
+                  <label htmlFor="candidate-turkey-arrival-date" className="block text-xs text-[var(--muted)] mb-1.5">
                     {lang === 'en' ? 'Arrival in Türkiye' : 'Türkiye’ye Geliş'}
                   </label>
                   <DateInput id="candidate-turkey-arrival-date" value={form.turkey_arrival_date}
@@ -317,14 +319,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="candidate-available-from" className="block text-xs font-medium text-gray-500 mb-1">{L.availableFrom}</label>
+                  <label htmlFor="candidate-available-from" className="block text-xs text-[var(--muted)] mb-1.5">{L.availableFrom}</label>
                   <DateInput id="candidate-available-from" value={form.available_from}
                     onValueChange={value => set('available_from', value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.religion}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.religion}</label>
                   <SearchSelect value={form.religion} onChange={e => set('religion', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -335,9 +337,11 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </SearchSelect>
                 </div>
               </div>
+            </div></Section>
+            <Section icon={<Briefcase {...ico} />} title={lang === 'en' ? 'Work & status' : 'İş ve durum'}><div className="space-y-4">
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(5rem,0.65fr)_minmax(0,1fr)]">
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.workType}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.workType}</label>
                   <SearchSelect value={form.work_type} onChange={e => set('work_type', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -348,14 +352,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </SearchSelect>
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="candidate-expected-salary" className="block text-xs font-medium text-gray-500 mb-1">{L.expectedSalary}</label>
+                  <label htmlFor="candidate-expected-salary" className="block text-xs text-[var(--muted)] mb-1.5">{L.expectedSalary}</label>
                   <input id="candidate-expected-salary" type="number" value={form.expected_salary}
                     onChange={e => set('expected_salary', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="candidate-salary-currency" className="block text-xs font-medium text-gray-500 mb-1">
+                  <label htmlFor="candidate-salary-currency" className="block text-xs text-[var(--muted)] mb-1.5">
                     {lang === 'en' ? 'Currency' : 'Para Birimi'}
                   </label>
                   <SearchSelect id="candidate-salary-currency" value={form.salary_currency} onChange={e => set('salary_currency', e.target.value)}
@@ -365,7 +369,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </SearchSelect>
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.legalStatus}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.legalStatus}</label>
                   <SearchSelect value={form.legal_status} onChange={e => set('legal_status', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -378,14 +382,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
               </div>
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)_minmax(0,1fr)_auto]">
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.numChildren}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.numChildren}</label>
                   <input type="number" min={0} value={form.num_children}
                     onChange={e => set('num_children', Number(e.target.value))}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label htmlFor="candidate-children-ages" className="block text-xs font-medium text-gray-500 mb-1">
+                  <label htmlFor="candidate-children-ages" className="block text-xs text-[var(--muted)] mb-1.5">
                     {lang === 'en' ? "Kids' ages" : 'Çocukların Yaşları'}
                   </label>
                   <input id="candidate-children-ages" placeholder="2, 5" value={form.children_ages}
@@ -394,7 +398,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div className="min-w-0">
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{lang === 'en' ? 'Stage' : 'Aşama'}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{lang === 'en' ? 'Stage' : 'Aşama'}</label>
                   <SearchSelect value={form.availability} onChange={e => set('availability', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -405,39 +409,34 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </SearchSelect>
                 </div>
                 <div className="min-w-0">
-                  <span className="block text-xs font-medium text-gray-500 mb-1">{L.rank}</span>
+                  <span className="block text-xs text-[var(--muted)] mb-1.5">{L.rank}</span>
                   <div role="group" aria-label={L.rank} className="flex h-9 items-center gap-0.5">
                     {[1, 2, 3, 4, 5].map(i => (
                       <button key={i} type="button" aria-label={String(i)} aria-pressed={form.rank === i} onClick={() => set('rank', i)}>
                         <Star size={18}
                           fill={i <= form.rank ? 'var(--brand)' : 'none'}
-                          color={i <= form.rank ? 'var(--brand)' : 'rgba(255,255,255,0.22)'} />
+                          color={i <= form.rank ? 'var(--brand)' : 'var(--muted)'} />
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
-            </div>
+            </div></Section>
 
             {/* İş Bilgileri */}
-            <div>
-              <div className="space-y-3">
+            <Section icon={<Sparkles {...ico} />} title={lang === 'en' ? 'Services & languages' : 'Hizmet ve diller'}>
+              <div className="space-y-5">
 
                 {/* Hizmetler */}
                 <div>
-                  <label className="block text-xs font-medium tracking-wide mb-2" style={{ color: '#eb7a2e' }}>{L.services}</label>
+                  <label className="block text-xs mb-2" style={{ color: 'var(--muted)' }}>{L.services}</label>
                   <div className="flex flex-wrap gap-2">
                     {lookups.services.map(s => {
                       const checked = form.skills.includes(s.name)
                       return (
                         <button key={s.id} type="button"
                           onClick={() => toggleArray('skills', s.name)}
-                          className="px-3 py-1.5 rounded-lg text-xs transition-colors"
-                          style={{
-                            background: checked ? 'var(--brand)' : 'var(--bg2)',
-                            color: checked ? '#fff' : 'var(--tx)',
-                            border: `1px solid ${checked ? 'var(--brand)' : 'var(--line)'}`
-                          }}>
+                          className={CHIP} style={chipStyle(checked, 'var(--brand)')}>
                           {showName(s.name, lookups.services, lang)}
                         </button>
                       )
@@ -447,19 +446,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
 
                 {/* Diller */}
                 <div>
-                  <label className="block text-xs font-medium mb-2" style={{ color: '#eb7a2e' }}>{L.languages}</label>
+                  <label className="block text-xs mb-2" style={{ color: 'var(--muted)' }}>{L.languages}</label>
                   <div className="flex flex-wrap gap-2">
                     {lookups.languages.map(l => {
                       const checked = form.languages.includes(l.name)
                       return (
                         <button key={l.id} type="button"
                           onClick={() => toggleArray('languages', l.name)}
-                          className="px-3 py-1.5 rounded-lg text-xs transition-colors"
-                          style={{
-                            background: checked ? '#9dc1fb' : 'var(--bg2)',
-                            color: checked ? '#fff' : 'var(--tx)',
-                            border: `1px solid ${checked ? '#9dc1fb' : 'var(--line)'}`
-                          }}>
+                          className={CHIP} style={chipStyle(checked, '#9dc1fb')}>
                           {showName(l.name, lookups.languages, lang)}
                         </button>
                       )
@@ -468,69 +462,42 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                 </div>
 
               </div>
-            </div>
+            </Section>
 
             {/* Kişisel */}
-            <div>
-              <p className="text-xs font-semibold tracking-wide mb-3" style={{ color: 'var(--muted)' }}>{L.personal}</p>
-
-
-
-              {/* Özellikler */}
-              <div className="grid grid-cols-3 gap-2">
-                {traits.map(item => {
-                  const Icon = item.icon
-                  const checked = !!form[item.field as keyof typeof form]
-                  const isBlacklist = item.field === 'blacklist'
-                  const activeColor = isBlacklist ? '#fff' : 'var(--brand)'
-                  const activeBg = isBlacklist ? '#333' : 'rgba(253,241,236,0.13)'
-                  const activeBorder = isBlacklist ? '#1F2937' : 'var(--brand)'
-                  return (
-                    <button
-                      key={item.field}
-                      type="button"
-                      onClick={() => set(item.field, !checked)}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg transition-colors text-left"
-                      style={{
-                        background: checked ? activeBg : 'var(--bg2)',
-                        border: `1px solid ${checked ? activeBorder : 'var(--line)'}`
-                      }}>
-                      <Icon size={14} color={checked ? activeColor : 'var(--muted)'} />
-                      <span className="text-xs" style={{ color: checked ? activeColor : 'var(--muted2)' }}>
-                        {checked ? item.trueLabel : item.falseLabel}
-                      </span>
-                    </button>
-                  )
+            <Section icon={<SlidersHorizontal {...ico} />} title={L.personal}>
+              <div className="flex flex-wrap gap-2">
+                {traits.map(t => {
+                  const on = !!form[t.field as keyof typeof form]
+                  return <Toggle key={t.field} on={on} onChange={v => set(t.field, v)} icon={t.icon} color={t.field === 'blacklist' ? '#e0a3a5' : undefined} label={on ? t.trueLabel : t.falseLabel} />
                 })}
               </div>
-            </div>
+            </Section>
 
             {/* Referans */}
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: 'var(--muted)' }}>{L.reference}</p>
+            <Section icon={<Handshake {...ico} />} title={L.reference}>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.referenceName}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.referenceName}</label>
                   <input value={form.reference_name} onChange={e => set('reference_name', e.target.value)}
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.referenceContact}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.referenceContact}</label>
                   <input value={form.reference_contact} onChange={e => set('reference_contact', e.target.value)}
                     placeholder="Telefon veya email"
                     className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
-            </div>
+            </Section>
 
             {/* Linkler */}
-            <div>
-              <p className="text-xs font-semibold tracking-wide mb-3" style={{ color: 'var(--muted)' }}>{L.links}</p>
+            <Section icon={<Link2 {...ico} />} title={L.links}>
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">
                     <div className="flex items-center gap-1.5">
                       <FolderOpen size={12} />
                       {L.documents}
@@ -542,13 +509,13 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
-            </div>
+            </Section>
 
             {/* Ayrılma Sebebi + Notlar */}
-            <div>
+            <Section icon={<StickyNote {...ico} />} title={L.notes}>
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.departureReason}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.departureReason}</label>
                   <textarea value={form.reason_for_leaving}
                     onChange={e => set('reason_for_leaving', e.target.value)}
                     rows={2}
@@ -556,30 +523,21 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1.5">{L.notes}</label>
                   <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
                     rows={6}
                     className="w-full min-h-[9rem] max-h-[30rem] px-3 py-2 rounded-lg text-sm outline-none resize-y [field-sizing:content]"
                     style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
                 </div>
               </div>
-            </div>
+            </Section>
           </div>
         </div>
 
         {/* Sabit Footer */}
-        <div className="flex justify-end gap-3 p-6 flex-shrink-0"
-          style={{ borderTop: '1px solid var(--line)' }}>
-          <button onClick={onClose}
-            className="px-6 py-2 rounded-xl text-sm font-medium"
-            style={{ background: 'var(--bg2)', color: 'var(--tx)', border: '1px solid var(--line)' }}>
-            {L.cancel}
-          </button>
-          <button onClick={handleSave} disabled={saving}
-            className="px-6 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
-            style={{ background: 'var(--brand)', boxShadow: '0 6px 20px rgba(240,140,95,0.35)' }}>
-            {saving ? L.saving : L.save}
-          </button>
+        <div className="pop-foot">
+          <button type="button" onClick={onClose} className="pop-cancel">{L.cancel}</button>
+          <button type="button" onClick={handleSave} disabled={saving} className="pop-save">{saving ? L.saving : L.save}</button>
         </div>
 
       </div>

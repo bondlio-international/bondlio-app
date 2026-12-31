@@ -131,7 +131,9 @@ export default function EmployerCardPage() {
   const curOf = (i: Installment) => placements.find(p => p.id === i.match_id)?.fee_currency ?? 'USD'
   const late = sumParts(openInst.filter(i => (daysUntil(i.due_date) ?? 0) < 0).map(i => [curOf(i), cents(equivOf(i, curOf(i)))] as Parts[number]))
   const nextDue = openInst.map(i => i.due_date).filter((d): d is string => !!d && (daysUntil(d) ?? 0) >= 0).sort()[0]
-  const noFee = placements.filter(p => p.is_active && !p.bondlio_fee && p.fee_waived_amount == null).length
+  // Ayrılanın yerine gelen: ücret aynı talebin ilk yerleşmesinde
+  const feeElsewhere = (p: Placement) => !p.bondlio_fee && p.fee_waived_amount == null && p.request_id != null && placements.some(x => x.id !== p.id && x.request_id === p.request_id && (x.bondlio_fee || x.fee_waived_amount != null))
+  const noFee = placements.filter(p => p.is_active && !p.bondlio_fee && p.fee_waived_amount == null && !feeElsewhere(p)).length
   async function addPayment() {
     if (!emp) return
     const debts = dueList.map(x => ({ key: String(x.p.id), label: [emp.full_name, candidates.get(x.p.candidate_id ?? -1)?.full_name].filter(Boolean).join(' → '), remaining: x.left, currency: x.cur, matchId: x.p.id }))
@@ -281,7 +283,7 @@ export default function EmployerCardPage() {
       {tab === 'payments' && canSeeMoney && (
         placements.length === 0
           ? <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Henüz yerleşme yok.', 'No placements yet.')}</p></Card>
-          : placements.slice().sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '')).map(p => {
+          : placements.filter(p => !feeElsewhere(p)).sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '')).map(p => {
             const inst = installments.filter(i => i.match_id === p.id)
             const mny = placementMoney(p, inst)
             const job = jobs.find(j => j.id === p.request_id)
@@ -308,7 +310,9 @@ export default function EmployerCardPage() {
       )}
 
       {tab === 'jobs' && ordered.map(({ j, n }) => {
-        const placement = placements.find(p => p.request_id === j.id) ?? null
+        // Çalışan (yoksa en son başlayan) üstte, aynı talepten ayrılanlar geçmişte
+        const [placement = null, ...past] = placements.filter(p => p.request_id === j.id)
+          .sort((a, b) => Number(b.is_active ?? false) - Number(a.is_active ?? false) || (b.start_date ?? '').localeCompare(a.start_date ?? ''))
         return (
           <JobCard
             key={j.id}
@@ -316,7 +320,8 @@ export default function EmployerCardPage() {
             index={n}
             funnel={funnel.filter(f => f.request_id === j.id)}
             placement={placement}
-            installments={placement ? installments.filter(i => i.match_id === placement.id) : []}
+            past={past}
+            allInstallments={installments}
             candidates={candidates}
             placedIds={placedIds}
             agents={agents}

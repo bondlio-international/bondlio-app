@@ -208,6 +208,8 @@ export default function DashboardPage() {
   const fillDays = matches.flatMap(m => {
     const c = m.request_id != null ? openedAt.get(m.request_id) : null
     if (!c || !m.start_date || !inR(m.start_date)) return []
+    // Ayrılanın yerine gelen, talebin ilk yerleşme süresini bozmasın
+    if (matches.some(x => x.request_id === m.request_id && (x.start_date ?? '9') < m.start_date!)) return []
     const d = (new Date(m.start_date).getTime() - new Date(c.slice(0, 10)).getTime()) / 86400000
     return d >= 0 ? [d] : []
   })

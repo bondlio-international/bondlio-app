@@ -409,23 +409,20 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl flex flex-col"
-        style={{ maxHeight: '90vh' }}>
+      <div className="pop w-full max-w-xl">
 
-        <div className="flex items-center justify-between p-6 flex-shrink-0"
-          style={{ borderBottom: '1px solid var(--line)' }}>
-          <h3 className="font-bold text-lg" style={{ color: 'var(--tx)' }}>
+        <div className="pop-head">
+          <h3>
             {expense ? L.editExpense : L.newExpense}
           </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors">
-            <X size={18} color="var(--muted)" />
+          <button type="button" onClick={onClose} aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={18} strokeWidth={1.5} color="var(--muted)" />
           </button>
         </div>
 
-        <div className="overflow-y-auto flex-1 p-6 space-y-4">
+        <div className="pop-body space-y-4">
 
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{L.description}</label>
+            <label className="block text-xs text-[var(--muted)] mb-1.5">{L.description}</label>
             <input value={form.description} onChange={e => set('description', e.target.value)}
               className="w-full px-3 py-2 rounded-lg text-sm outline-none"
               style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
@@ -433,13 +430,13 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.date}</label>
+              <label className="block text-xs text-[var(--muted)] mb-1.5">{L.date}</label>
               <DateInput value={form.expense_date} onValueChange={value => set('expense_date', value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.itemType}</label>
+              <label className="block text-xs text-[var(--muted)] mb-1.5">{L.itemType}</label>
               <SearchSelect value={form.category} onChange={e => set('category', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -452,7 +449,7 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
               </SearchSelect>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.agent}</label>
+              <label className="block text-xs text-[var(--muted)] mb-1.5">{L.agent}</label>
               <SearchSelect value={form.agent_id} onChange={e => set('agent_id', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -464,7 +461,7 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.currency}</label>
+              <label className="block text-xs text-[var(--muted)] mb-1.5">{L.currency}</label>
               <SearchSelect value={form.currency} onChange={e => set('currency', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -472,13 +469,13 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
               </SearchSelect>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.amount}</label>
+              <label className="block text-xs text-[var(--muted)] mb-1.5">{L.amount}</label>
               <input type="number" value={form.amount} onChange={e => set('amount', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 mb-1">{L.account}</label>
+              <label className="block text-xs text-[var(--muted)] mb-1.5">{L.account}</label>
               <SearchSelect value={form.account} onChange={e => set('account', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none"
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }}>
@@ -489,7 +486,7 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">{L.notes}</label>
+            <label className="block text-xs text-[var(--muted)] mb-1.5">{L.notes}</label>
             <textarea value={form.notes} onChange={e => set('notes', e.target.value)}
               rows={2}
               className="w-full px-3 py-2 rounded-lg text-sm outline-none resize-none"
@@ -498,17 +495,9 @@ function ExpenseModal({ expense, agents, lookups, lang, onClose, onSave }: {
 
         </div>
 
-        <div className="flex gap-3 p-6 flex-shrink-0" style={{ borderTop: '1px solid var(--line)' }}>
-          <button onClick={onClose}
-            className="flex-1 py-2 rounded-xl text-sm font-medium"
-            style={{ background: 'var(--bg2)', color: 'var(--tx)', border: '1px solid var(--line)' }}>
-            {L.cancel}
-          </button>
-          <button onClick={handleSave} disabled={saving}
-            className="flex-1 py-2 rounded-xl text-sm font-medium text-white hover:opacity-90"
-            style={{ background: 'var(--brand)' }}>
-            {saving ? L.saving : L.save}
-          </button>
+        <div className="pop-foot">
+          <button type="button" onClick={onClose} className="pop-cancel">{L.cancel}</button>
+          <button type="button" onClick={handleSave} disabled={saving} className="pop-save">{saving ? L.saving : L.save}</button>
         </div>
       </div>
     </div>

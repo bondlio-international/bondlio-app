@@ -172,7 +172,7 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
         ))}
       </div>
 
-      <div className="rounded-xl p-3 space-y-3" style={{ border: '1px solid rgba(240,140,95,0.35)', background: 'rgba(240,140,95,0.07)' }}>
+      <div className="rounded-2xl p-4 space-y-4" style={{ background: 'rgba(240,140,95,0.08)' }}>
         {!foreign ? (
           <Field label={`${income ? tx(lang, 'Gelen tutar', 'Amount received') : tx(lang, 'Ödenen tutar', 'Amount paid')} (${cur})`}>
             <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" className={`${fieldCls} text-right tabular-nums font-semibold`} style={fieldSt} />
@@ -215,15 +215,15 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
       </div>
 
       {debt && (
-        <div className="rounded-xl p-3 grid grid-cols-2 gap-3" style={{ border: `1px solid ${C.border}`, background: C.bg }} aria-live="polite">
+        <div className="rounded-2xl p-4 grid grid-cols-2 gap-3" style={{ background: 'color-mix(in srgb, var(--tx) 5%, transparent)' }} aria-live="polite">
           <div>
             <p className="text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Ödemeden sonra kalan', 'Remaining after this payment')}</p>
-            <p className="text-2xl font-bold tabular-nums" style={{ color: after <= 0.004 ? C.green : '#e1a086' }}>{fmtMoney(after, cur)}</p>
+            <p className="text-2xl font-light tabular-nums" style={{ color: after <= 0.004 ? C.green : '#e1a086' }}>{fmtMoney(after, cur)}</p>
             <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Şu anki borç', 'Debt now')}: {fmtMoney(left, cur)}</p>
           </div>
           <div className="text-right">
             <p className="text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Borçtan düşülecek', 'Taken off the debt')}</p>
-            <p className="text-lg font-bold tabular-nums" style={{ color: C.text }}>{fmtMoney(applied, cur)}</p>
+            <p className="text-lg font-light tabular-nums" style={{ color: C.text }}>{fmtMoney(applied, cur)}</p>
             <p className="text-xs" style={{ color: C.muted }}>{income ? tx(lang, 'Hesaba girecek', 'Into the account') : tx(lang, 'Hesaptan çıkacak', 'Out of the account')}: {fmtMoney(received, foreign ? pCur : cur)}</p>
           </div>
           {received > 0 && Math.abs(over) > 0.05 && (over > 0 || close) && (

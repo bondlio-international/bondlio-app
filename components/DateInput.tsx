@@ -39,14 +39,14 @@ export function DateInput({ className, style, value, min, max, onValueChange, on
   }
 
   return (
-    <span className={`relative inline-flex min-w-0 max-w-full items-center gap-1 ${className ?? ''}`} style={style}>
-      <input {...props} ref={field} type="text" inputMode="numeric" value={text} placeholder="dd.mm.yyyy"
+    <span data-date className={`relative inline-flex min-w-0 max-w-full items-center gap-1 ${className ?? ''}`} style={style}>
+      <input {...props} data-keep ref={field} type="text" inputMode="numeric" value={text} placeholder="dd.mm.yyyy"
         aria-invalid={text.length === 10 && (parsedDate == null || !withinBounds(parsedDate))}
         className="min-w-0 flex-1 bg-transparent tabular-nums outline-none aria-invalid:text-red-700"
         style={{ font: 'inherit' }}
         size={10} onChange={event => editDate(event.target.value)}
         onBlur={event => { setDraft(null); onBlur?.(event) }} />
-      <input ref={picker} type="date" value={value || ''} min={min} max={max}
+      <input data-keep ref={picker} type="date" value={value || ''} min={min} max={max}
         tabIndex={-1} aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 size-px opacity-0"
         onChange={event => { setDraft(null); onValueChange(event.target.value) }} />
       <button type="button" disabled={props.disabled || props.readOnly}

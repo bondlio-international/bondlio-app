@@ -61,14 +61,14 @@ export function WebRecordEdit({ title, fields, initial, lang, onSave, onClose }:
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.35)' }} onMouseDown={onClose}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col" onMouseDown={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 pt-4 pb-3" style={{ borderBottom: `1px solid ${C.border}` }}>
-          <h2 className="text-base font-semibold" style={{ color: C.text }}>{title}</h2>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100" aria-label={lang === 'en' ? 'Close' : 'Kapat'}>
+      <div className="pop w-full max-w-xl" onMouseDown={e => e.stopPropagation()}>
+        <div className="pop-head">
+          <h3>{title}</h3>
+          <button onClick={onClose} className="p-1" aria-label={lang === 'en' ? 'Close' : 'Kapat'}>
             <X size={16} color={C.muted} />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="pop-body grid grid-cols-1 sm:grid-cols-2 gap-3">
           {fields.map(f => (
             <label key={f.key} className={`block ${f.wide || f.type === 'textarea' ? 'sm:col-span-2' : ''}`}>
               <span className="text-xs font-medium" style={{ color: C.muted }}>{f.label}{f.required ? ' *' : ''}</span>
@@ -87,14 +87,10 @@ export function WebRecordEdit({ title, fields, initial, lang, onSave, onClose }:
             </label>
           ))}
         </div>
-        {error && <p className="px-5 text-sm" style={{ color: C.red }}>{error}</p>}
-        <div className="flex justify-end gap-2 px-5 py-4">
-          <button onClick={onClose} className="px-4 py-1.5 rounded-xl text-sm font-medium" style={{ background: C.bg, color: C.text, border: `1px solid ${C.border}` }}>
-            {lang === 'en' ? 'Cancel' : 'Vazgeç'}
-          </button>
-          <button onClick={save} disabled={saving} className="px-4 py-1.5 rounded-xl text-sm font-semibold text-white disabled:opacity-60" style={{ background: C.brand }}>
-            {saving ? '…' : lang === 'en' ? 'Save' : 'Kaydet'}
-          </button>
+        {error && <p className="px-6 text-sm" style={{ color: C.red }}>{error}</p>}
+        <div className="pop-foot">
+          <button type="button" onClick={onClose} className="pop-cancel">{lang === 'en' ? 'Cancel' : 'Vazgeç'}</button>
+          <button type="button" onClick={save} disabled={saving} className="pop-save">{saving ? '…' : lang === 'en' ? 'Save' : 'Kaydet'}</button>
         </div>
       </div>
     </div>

@@ -353,11 +353,12 @@ export default function CashPage() {
       {/* Transfer formu */}
       {form && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,.35)' }} onClick={() => setForm(null)}>
-          <div className="bg-white rounded-2xl w-full max-w-md p-5 space-y-3" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <p className="font-semibold" style={{ color: C.text }}>{tx(lang, 'Transfer / mahsup ekle', 'Add transfer / settlement')}</p>
-              <button onClick={() => setForm(null)}><X size={18} color={C.muted} /></button>
+          <div className="pop w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="pop-head">
+              <h3>{tx(lang, 'Transfer / mahsup ekle', 'Add transfer / settlement')}</h3>
+              <button type="button" onClick={() => setForm(null)} aria-label={tx(lang, 'Kapat', 'Close')}><X size={18} strokeWidth={1.5} color={C.muted} /></button>
             </div>
+            <div className="pop-body space-y-4">
             <p className="text-[11px]" style={{ color: C.muted }}>
               {tx(lang,
                 'Örnek: Oğuz\'a geri ödeme → Nereden: Bondlio-Isbank, Nereye: OğuzYılmaz - Bireysel. Açılış bakiyesi → Nereden boş bırakın.',
@@ -392,11 +393,10 @@ export default function CashPage() {
             <label className="block text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Notlar', 'Notes')}
               <input value={form.note} onChange={e => setForm({ ...form, note: e.target.value })} className={inputCls + ' mt-1'} style={inputStyle} />
             </label>
-            <div className="flex justify-end gap-2 pt-1">
-              <button onClick={() => setForm(null)} className="px-3 py-2 rounded-xl text-sm" style={{ color: C.muted }}>{tx(lang, 'Vazgeç', 'Cancel')}</button>
-              <button onClick={saveTransfer} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white" style={{ background: C.brand }}>
-                <Plus size={15} /> {tx(lang, 'Kaydet', 'Save')}
-              </button>
+            </div>
+            <div className="pop-foot">
+              <button type="button" onClick={() => setForm(null)} className="pop-cancel">{tx(lang, 'Vazgeç', 'Cancel')}</button>
+              <button type="button" onClick={saveTransfer} className="pop-save"><Plus size={15} /> {tx(lang, 'Kaydet', 'Save')}</button>
             </div>
           </div>
         </div>

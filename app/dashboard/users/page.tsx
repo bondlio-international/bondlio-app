@@ -199,14 +199,14 @@ function Modal({ title, icon, onClose, children, footer }: { title: string; icon
   }, [onClose])
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4" style={{ background: 'rgba(0,0,0,.35)' }} onClick={onClose}>
-      <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center gap-2 px-5 py-3 rounded-t-2xl" style={{ background: TINT_USERS, borderBottom: `1px solid ${C.border}` }}>
+      <div className="pop w-full sm:max-w-lg" onClick={e => e.stopPropagation()}>
+        <div className="pop-head">
           {icon}
-          <p className="font-semibold flex-1 text-sm" style={{ color: C.text }}>{title}</p>
+          <h3>{title}</h3>
           <button onClick={onClose} aria-label="Close"><X size={18} color={C.muted} /></button>
         </div>
-        <div className="p-5 space-y-3">{children}</div>
-        <div className="flex justify-end gap-2 px-5 pb-5">{footer}</div>
+        <div className="pop-body space-y-4">{children}</div>
+        <div className="pop-foot">{footer}</div>
       </div>
     </div>
   )
@@ -225,8 +225,8 @@ function PasswordField({ value, onChange }: { value: string; onChange: (v: strin
   )
 }
 
-const btnGhost = 'px-4 py-2 rounded-xl text-sm font-semibold'
-const btnMain = 'px-4 py-2 rounded-xl text-sm font-semibold text-white disabled:opacity-50'
+const btnGhost = 'pop-cancel'
+const btnMain = 'pop-save'
 
 function AddUser({ agents, onClose, onSaved }: { agents: Agent[]; onClose: () => void; onSaved: (t: string) => void }) {
   const { lang } = useLang()
@@ -249,7 +249,7 @@ function AddUser({ agents, onClose, onSaved }: { agents: Agent[]; onClose: () =>
       `${name.trim()} was added. Send them their sign-in: ${email.trim()} — they can change the password in My profile.`))
   }
 
-  const label = 'text-xs font-semibold block'
+  const label = 'text-xs block'
   return (
     <Modal title={tx(lang, 'Kullanıcı ekle', 'Add user')} icon={<UserPlus size={16} color={C.brand} />} onClose={onClose}
       footer={<>

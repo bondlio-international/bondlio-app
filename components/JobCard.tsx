@@ -1,5 +1,8 @@
 'use client'
 
+import { Toggle } from '@/components/FormParts'
+import { OutcomePill } from '@/components/OrderOutcome'
+import { SwapPlacement } from '@/components/SwapPlacement'
 import { INVOICE, vatSplit } from '@/lib/invoice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
@@ -102,13 +105,15 @@ export function ScoreBadge({ percent }: { percent: number }) {
 }
 
 export function JobCard({
-  job, index, funnel, placement, installments, candidates, placedIds, agents, employerAgentId, lookups, legalColor, lang, canSeeMoney, onEdit, onChanged,
+  job, index, funnel, placement, past = [], allInstallments, candidates, placedIds, agents, employerAgentId, lookups, legalColor, lang, canSeeMoney, onEdit, onChanged,
 }: {
   job: JobRow
   index: number
   funnel: FunnelRow[]
   placement: Placement | null
-  installments: Installment[]
+  /** Aynı talepte daha önce yerleşip ayrılanlar */
+  past?: Placement[]
+  allInstallments: Installment[]
   candidates: Map<number, MatchCandidate>
   placedIds: Set<number>
   agents: AgentLite[]
@@ -138,7 +143,8 @@ export function JobCard({
   const [editingNote, setEditingNote] = useState<number | null>(null)
   const [noteText, setNoteText] = useState('')
   const [placing, setPlacing] = useState<number | null>(null)   // candidate id being placed
-  const [editPlacement, setEditPlacement] = useState(false)
+  const [editPlacement, setEditPlacement] = useState<Placement | null>(null)
+  const [swapTo, setSwapTo] = useState<number | null>(null)   // ayrılanın yerine gelen aday
   const [busy, setBusy] = useState(false)
 
   const { isAdmin } = useLang()
@@ -185,6 +191,7 @@ export function JobCard({
 
   async function setStatus(row: FunnelRow, status: string) {
     if (status === 'Yerleşti' && !placement) { setPlacing(row.candidate_id); return }
+    if (status === 'Yerleşti' && placement && placement.candidate_id !== row.candidate_id && !past.some(p => p.candidate_id === row.candidate_id)) { setSwapTo(row.candidate_id); return }
     setBusy(true)
     await supabase.from('request_candidates').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id)
     if (JOB_STAGE_FOR[status]) await advanceJob(JOB_STAGE_FOR[status])
@@ -238,8 +245,11 @@ export function JobCard({
   }
 
   // ---------- money ----------
-  const feeCur = placement?.fee_currency ?? 'USD'
-  const fee = Number(placement?.bondlio_fee ?? 0)
+  // Değişimde ücret ilk yerleşmede durur
+  const feeOn = placement && !placement.bondlio_fee && placement.fee_waived_amount == null ? past.find(p => p.bondlio_fee || p.fee_waived_amount != null) ?? placement : placement
+  const installments = allInstallments.filter(i => i.match_id === feeOn?.id)
+  const feeCur = feeOn?.fee_currency ?? 'USD'
+  const fee = Number(feeOn?.bondlio_fee ?? 0)
   const paidEquiv = installments.filter(i => i.paid).reduce((s, i) => s + Number(i.fee_equiv ?? (i.currency === feeCur ? i.amount : 0)), 0)
   const remaining = fee - paidEquiv
   const planned = installments.reduce((s, i) => s + Number(i.fee_equiv ?? (i.currency === feeCur ? i.amount : 0)), 0)
@@ -293,6 +303,7 @@ export function JobCard({
                 </span>
               </Tip>
             ) : null}
+            <OutcomePill job={job} lang={lang} />
           </div>
           {(extraServices.length > 0 || tags.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -370,15 +381,31 @@ export function JobCard({
                   </Tip>
                 )}
                 {canSeeMoney && <Tip label={tx(lang, 'Yerleşmeyi düzenle', 'Edit placement')}>
-                  <button onClick={() => setEditPlacement(true)} className="p-1.5 rounded-lg hover:bg-white"><Pencil size={14} color="var(--muted2)" /></button>
+                  <button onClick={() => setEditPlacement(placement)} className="p-1.5 rounded-lg hover:bg-white"><Pencil size={14} color="var(--muted2)" /></button>
                 </Tip>}
               </div>
 
               {/* ---------- Ücret ve taksitler ---------- */}
-              {canSeeMoney && (
-                <Installments title={candidates.get(placement.candidate_id ?? -1)?.full_name ?? '—'} placement={placement} installments={installments} fee={fee} feeCur={feeCur}
+              {canSeeMoney && feeOn && (
+                <Installments title={candidates.get(feeOn.candidate_id ?? -1)?.full_name ?? '—'} placement={feeOn} installments={installments} fee={fee} feeCur={feeCur}
                   remaining={remaining} planned={planned} lang={lang} accounts={lookups.accounts} currencies={lookups.currencies}
-                  onEditFee={() => setEditPlacement(true)} onChanged={onChanged} />
+                  onEditFee={() => setEditPlacement(feeOn)} onChanged={onChanged} />
+              )}
+              {past.length > 0 && (
+                <div className="mt-3 space-y-1">
+                  <p className="text-xs font-semibold" style={{ color: C.muted }}>{tx(lang, 'Önceki yerleşmeler', 'Earlier placements')}</p>
+                  {past.map(p => {
+                    const days = p.start_date && p.end_date ? Math.round((Date.parse(p.end_date) - Date.parse(p.start_date)) / 86400000) : null
+                    return (
+                      <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-xs" style={{ background: 'var(--card)', color: C.muted }}>
+                        <Link href={`/dashboard/candidates/${p.candidate_id}`} className="text-sm font-medium hover:underline" style={{ color: C.text }}>{candidates.get(p.candidate_id ?? -1)?.full_name ?? '—'}</Link>
+                        <span>{fmtDate(p.start_date) || '—'} → {fmtDate(p.end_date) || '…'}{days != null && days >= 0 ? tx(lang, ` · ${days} gün çalıştı`, ` · worked ${days} days`) : ''}</span>
+                        {p.status && <Pill color="#e0a3a5">{showName(p.status, lookups.matchStatus, lang)}</Pill>}
+                        {canSeeMoney && <button type="button" onClick={() => setEditPlacement(p)} title={tx(lang, 'Düzenle', 'Edit')} className="ml-auto p-1"><Pencil size={13} color="var(--muted2)" /></button>}
+                      </div>
+                    )
+                  })}
+                </div>
               )}
             </div>
           )}
@@ -510,18 +537,27 @@ export function JobCard({
         </div>
       )}
 
+      {swapTo != null && placement && (
+        <SwapPlacement
+          old={{ id: placement.id, candidateId: placement.candidate_id, name: placedCand?.full_name ?? '—', start: placement.start_date,
+            before: { end_date: placement.end_date, is_active: placement.is_active, status: placement.status, replacement_requested: placement.replacement_requested, replacement_requested_on: placement.replacement_requested_on ?? null } }}
+          next={{ id: swapTo, name: candidates.get(swapTo)?.full_name ?? '—', agentId: candidates.get(swapTo)?.agent_id ?? null }}
+          job={job} rowOf={cid => funnel.find(f => f.candidate_id === cid)?.id} lookups={lookups} lang={lang}
+          onClose={() => setSwapTo(null)} onSaved={() => { setSwapTo(null); onChanged() }} />
+      )}
+
       {(placing != null || editPlacement) && (
         <PlacementForm
           job={job}
-          placement={editPlacement ? placement : null}
-          candidateId={placing ?? placement?.candidate_id ?? null}
-          candidate={candidates.get(placing ?? placement?.candidate_id ?? -1)}
+          placement={editPlacement}
+          candidateId={placing ?? editPlacement?.candidate_id ?? null}
+          candidate={candidates.get(placing ?? editPlacement?.candidate_id ?? -1)}
           agents={agents}
           employerAgentId={employerAgentId}
           lookups={lookups}
           lang={lang}
           canSeeMoney={canSeeMoney}
-          onClose={() => { setPlacing(null); setEditPlacement(false) }}
+          onClose={() => { setPlacing(null); setEditPlacement(null) }}
           onSaved={async () => {
             if (placing != null) {
               const row = funnel.find(f => f.candidate_id === placing)
@@ -529,7 +565,7 @@ export function JobCard({
               await supabase.from('candidates').update({ availability: 'Yerleşti' }).eq('id', placing)
               await supabase.from('requests').update({ stage: 'Yerleşti' }).eq('id', job.id)
             }
-            setPlacing(null); setEditPlacement(false); onChanged()
+            setPlacing(null); setEditPlacement(null); onChanged()
           }}
         />
       )}
@@ -664,7 +700,7 @@ function InvoiceSelect({ value, onChange, fee, cur, lang, big }: { big?: boolean
   const split = vatSplit(fee, value)
   return (
     <span className={big ? 'contents' : 'inline-flex flex-wrap items-center gap-2 text-xs'}>
-      <select value={value} onChange={e => onChange(e.target.value || null)} aria-label={tx(lang, 'Fatura', 'Invoice')} className={big ? 'w-[7.4rem] rounded-lg px-2 py-2 text-sm outline-none sm:w-36' : 'rounded-lg px-2 py-1 text-xs outline-none'}
+      <select data-keep={big || undefined} value={value} onChange={e => onChange(e.target.value || null)} aria-label={tx(lang, 'Fatura', 'Invoice')} className={big ? 'h-10 w-[7.4rem] rounded-xl px-2 text-sm outline-none sm:w-36' : 'rounded-lg px-2 py-1 text-xs outline-none'}
         style={{ background: 'var(--card)', border: `1px solid ${value ? C.border : 'var(--ink-wait)'}`, color: value ? C.text : 'var(--ink-wait)' }}>
         <option value="">{tx(lang, 'Fatura seç', 'Set invoice')}</option>
         {INVOICE.map(i => <option key={i.key} value={i.key}>{tx(lang, i.tr, i.en)}</option>)}
@@ -712,9 +748,9 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
   }
 
   /** Tahsilat penceresi: tek taksit seçiliyse önce o kapanır. */
-  async function collect(i?: Installment, close?: boolean) {
+  async function collect(i?: Installment) {
     const r = await openMoney({
-      dir: 'in', pick: 'm', close, debts: [{ key: 'm', label: title, remaining, currency: feeCur, matchId: placement.id }],
+      dir: 'in', pick: 'm', debts: [{ key: 'm', label: title, remaining, currency: feeCur, matchId: placement.id }],
       ...(i ? { amount: Math.min(equivOf(i, feeCur), remaining), first: i.id } : {}),
     })
     if (r) onChanged()
@@ -849,13 +885,6 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         )}
         <span className="flex-1" />
         {waived == null && fee > 0 && remaining > 0 && (
-          <Tip label={tx(lang, 'Müşteri farklı tutar / para birimiyle ödeyip borcu kapattıysa', 'Client paid a different amount or currency and the balance is settled')}>
-            <button type="button" onClick={() => collect(undefined, true)} disabled={busy} className="rounded-md px-2 py-0.5 text-xs font-semibold disabled:opacity-50" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
-              {tx(lang, 'Borcu kapat', 'Close balance')}
-            </button>
-          </Tip>
-        )}
-        {waived == null && fee > 0 && remaining > 0 && (
           <button type="button" onClick={waiveBalance} disabled={busy} className="rounded-md bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-900 disabled:opacity-50">
             {tx(lang, 'Tahsilattan vazgeç', 'Waive balance')}
           </button>
@@ -974,18 +1003,18 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
   const share = (r: string) => Math.round(fee * (Number(r) || 0)) / 100
   const input = 'w-full px-3 py-2 rounded-lg text-sm outline-none'
   const st = { border: `1px solid ${C.border}`, color: C.text }
-  const lbl = 'block text-xs font-medium text-gray-500 mb-1'
+  const lbl = 'block text-xs text-[var(--muted)] mb-1.5'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }} onMouseDown={onClose}>
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto" onMouseDown={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: `1px solid ${C.border}` }}>
-          <h3 className="font-bold" style={{ color: C.text }}>
+      <div className="pop w-full max-w-xl" onMouseDown={e => e.stopPropagation()}>
+        <div className="pop-head">
+          <h3>
             {placement ? tx(lang, 'Yerleşmeyi düzenle', 'Edit placement') : tx(lang, 'Yerleştir', 'Place')} — {candidate?.full_name ?? ''}
           </h3>
           <button onClick={onClose}><X size={18} color={C.muted} /></button>
         </div>
-        <div className="p-6 space-y-4">
+        <div className="pop-body space-y-5">
           <div className="grid grid-cols-2 gap-3">
             <div><label className={lbl}>{tx(lang, 'Başlangıç', 'Start')}</label><DateInput value={f.start_date} onValueChange={value => set('start_date', value)} className={input} style={st} /></div>
             <div><label className={lbl}>{tx(lang, 'Bitiş', 'End')}</label><DateInput value={f.end_date} onValueChange={value => set('end_date', value)} className={input} style={st} /></div>
@@ -1003,22 +1032,20 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
               </select>
             </div>
           </div>
-          <label className="inline-flex items-center gap-2 text-sm" style={{ color: C.text }}>
-            <input type="checkbox" checked={f.is_active} onChange={e => set('is_active', e.target.checked)} /> {tx(lang, 'Aktif (çalışıyor)', 'Active (working)')}
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+          <Toggle on={!!f.is_active} onChange={v => set('is_active', v)} color="#8bd1a5" label={tx(lang, 'Aktif (çalışıyor)', 'Active (working)')} />
           {placement && (
-            <label className="inline-flex items-center gap-2 text-sm ml-4" style={{ color: f.replacement_requested ? '#daa984' : C.text }}>
-              <input type="checkbox" checked={f.replacement_requested} onChange={e => set('replacement_requested', e.target.checked)} /> {tx(lang, 'Değişim talep edildi', 'Replacement requested')}
-            </label>
+            <Toggle on={!!f.replacement_requested} onChange={v => set('replacement_requested', v)} label={tx(lang, 'Değişim talep edildi', 'Replacement requested')} />
           )}
           {placement && f.replacement_requested && (
             <input type="date" value={f.replacement_requested_on} onChange={e => set('replacement_requested_on', e.target.value)}
               aria-label={tx(lang, 'Değişim talep tarihi', 'Replacement request date')}
-              className="ml-2 px-2 py-1 rounded-lg text-sm outline-none" style={{ border: `1px solid ${C.border}`, color: C.text }} />
+              className="px-3 text-sm outline-none" style={{ color: C.text }} />
           )}
+          </div>
 
           {canSeeMoney && (
-            <div className="rounded-xl p-3 space-y-3" style={{ background: 'rgba(240,253,244,0.13)', border: '1px solid rgba(187,247,208,0.13)' }}>
+            <div className="rounded-2xl p-4 space-y-4" style={{ background: 'rgba(139,209,165,0.09)' }}>
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.green }}>{tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}</p>
               <div className="flex flex-wrap gap-2">
                 <input type="number" disabled={placement?.fee_waived_amount != null} value={feeAmount} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className="w-16 min-w-0 flex-1 rounded-lg px-2 py-2 text-sm outline-none sm:px-3" style={st} />
@@ -1034,8 +1061,8 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                 const commission = share(f[`${side}_agent_rate`])
                 const label = side === 'employer' ? tx(lang, 'İşveren Aracısı', 'Employer Agent') : tx(lang, 'Aday Aracısı', 'Applicant Agent')
                 return (
-                  <fieldset key={side} className="space-y-2 rounded-lg border border-[rgba(187,247,208,0.13)] p-2">
-                    <legend className="px-1 text-xs font-semibold text-gray-700">{label}</legend>
+                  <fieldset key={side} className="space-y-2">
+                    <legend className="mb-1.5 text-xs text-[var(--muted)]">{label}</legend>
                     <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
                       <select aria-label={label} value={agentId} onChange={e => {
                         const id = e.target.value
@@ -1092,11 +1119,9 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
             <textarea rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} className={`${input} resize-none`} style={st} />
           </div>
         </div>
-        <div className="flex gap-3 px-6 py-4" style={{ borderTop: `1px solid ${C.border}` }}>
-          <button onClick={onClose} className="flex-1 py-2 rounded-xl text-sm font-medium" style={{ background: C.bg, color: C.text, border: `1px solid ${C.border}` }}>{tx(lang, 'İptal', 'Cancel')}</button>
-          <button onClick={save} disabled={saving} className="flex-1 py-2 rounded-xl text-sm font-medium text-white" style={{ background: C.brand }}>
-            {saving ? '…' : tx(lang, 'Kaydet', 'Save')}
-          </button>
+        <div className="pop-foot">
+          <button type="button" onClick={onClose} className="pop-cancel">{tx(lang, 'İptal', 'Cancel')}</button>
+          <button type="button" onClick={save} disabled={saving} className="pop-save">{saving ? '…' : tx(lang, 'Kaydet', 'Save')}</button>
         </div>
       </div>
     </div>

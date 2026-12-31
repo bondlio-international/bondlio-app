@@ -32,7 +32,7 @@ const STATUS_TEST: Record<Exclude<Status, ''>, (r: Row) => boolean> = {
   noCandidate: r => r.requests.some(q => isOpenRequest(q) && PRE_PRESENT.includes(q.stage ?? 'Yeni Talep')),
   inProgress: r => r.requests.some(q => isOpenRequest(q) && !PRE_PRESENT.includes(q.stage ?? 'Yeni Talep')),
   placed: r => r.matches.some(m => m.is_active),
-  replacement: r => r.matches.some(m => m.is_active && m.replacement_requested),
+  replacement: r => r.matches.some(m => m.replacement_requested),
   pastPlaced: r => r.matches.length > 0 && !r.matches.some(m => m.is_active),
   noRequest: r => r.requests.length === 0,
   won: r => clientResult(r.requests, r.matches.length > 0) === 'won',
