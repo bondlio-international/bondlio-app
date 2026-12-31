@@ -426,12 +426,12 @@ export function JobCard({
                         </button>
                       )}
                       {/* durum */}
-                      <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy}
+                      <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy || (!canSeeMoney && row.status === 'Yerleşti')}
                         className="w-auto md:w-full ml-auto md:ml-0 px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
                         style={tinted(funnelColor(row.status))}>
-                        {FUNNEL.map(f => <option key={f.name} value={f.name}>{lang === 'en' ? f.name_en : f.name}</option>)}
+                        {FUNNEL.filter(f => canSeeMoney || f.name !== 'Yerleşti' || row.status === f.name).map(f => <option key={f.name} value={f.name}>{lang === 'en' ? f.name_en : f.name}</option>)}
                       </select>
-                      <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>
+                      {!canSeeMoney && row.status === 'Yerleşti' ? <span /> : <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>}
                     </div>
                   )
                 })}
@@ -453,8 +453,8 @@ export function JobCard({
                 </div>
                 <span className="inline-flex items-center gap-1.5">
                   {([['followup_week1', tx(lang, '1. hafta araması', 'Week 1 call')], ['followup_month1', tx(lang, '1. ay araması', 'Month 1 call')], ['followup_month3', tx(lang, '3. ay araması', 'Month 3 call')]] as const).map(([f, label]) => (
-                    <Tip key={f} label={`${label} — ${placement[f] ? tx(lang, 'yapıldı', 'done') : tx(lang, 'tıkla: yapıldı', 'click: done')}`}>
-                      <button onClick={() => toggleFollowup(f)}><PhoneCall size={14} color={placement[f] ? C.green : C.faint} /></button>
+                    <Tip key={f} label={`${label} — ${placement[f] ? tx(lang, 'yapıldı', 'done') : canSeeMoney ? tx(lang, 'tıkla: yapıldı', 'click: done') : tx(lang, 'yapılmadı', 'not done')}`}>
+                      <button disabled={!canSeeMoney} onClick={() => toggleFollowup(f)}><PhoneCall size={14} color={placement[f] ? C.green : C.faint} /></button>
                     </Tip>
                   ))}
                 </span>
@@ -467,14 +467,14 @@ export function JobCard({
                 )}
                 {placement.status && <Pill color={statusColor(placement.status)} solid>{showName(placement.status, lookups.matchStatus, lang)}</Pill>}
                 {placement.replacement_requested && (
-                  <Tip label={tx(lang, 'İşareti kaldırmak için tıkla', 'Click to remove the flag')}>
-                    <button onClick={clearReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                  <Tip label={canSeeMoney ? tx(lang, 'İşareti kaldırmak için tıkla', 'Click to remove the flag') : tx(lang, 'Garanti değişimi', 'Guarantee replacement')}>
+                    <button disabled={!canSeeMoney} onClick={clearReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
                       style={{ background: 'rgba(254,243,199,0.13)', color: '#daa984' }}>
-                      <RefreshCw size={11} /> {tx(lang, 'Değişim talep edildi', 'Replacement requested')}{placement.replacement_requested_on ? ` · ${fmtDate(placement.replacement_requested_on)}` : ''} <X size={11} />
+                      <RefreshCw size={11} /> {tx(lang, 'Değişim talep edildi', 'Replacement requested')}{placement.replacement_requested_on ? ` · ${fmtDate(placement.replacement_requested_on)}` : ''} {canSeeMoney && <X size={11} />}
                     </button>
                   </Tip>
                 )}
-                {inGuarantee && !placement.replacement_requested && (
+                {canSeeMoney && inGuarantee && !placement.replacement_requested && (
                   <Tip label={tx(lang, 'Garanti değişimi: aynı kriterlerle yeni talep açılır', 'Guarantee replacement: opens a new order with the same criteria')}>
                     <button onClick={requestReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold hover:opacity-80"
                       style={{ background: 'rgba(224,242,254,0.13)', color: '#81b4d0' }}>
@@ -482,9 +482,9 @@ export function JobCard({
                     </button>
                   </Tip>
                 )}
-                <Tip label={tx(lang, 'Yerleşmeyi düzenle', 'Edit placement')}>
+                {canSeeMoney && <Tip label={tx(lang, 'Yerleşmeyi düzenle', 'Edit placement')}>
                   <button onClick={() => setEditPlacement(true)} className="p-1.5 rounded-lg hover:bg-white"><Pencil size={14} color="var(--muted2)" /></button>
-                </Tip>
+                </Tip>}
               </div>
 
               {/* ---------- Ücret ve taksitler ---------- */}

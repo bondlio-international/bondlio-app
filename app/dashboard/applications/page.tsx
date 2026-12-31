@@ -9,6 +9,8 @@ import {
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
   Trash2, Pencil, UserPlus, ExternalLink, Cigarette, Wine, Sparkles, Waves, X } from 'lucide-react'
+import { createDriveFolder } from '@/lib/drive-folder'
+import { findSamePhone, samePhoneText } from '@/lib/same-phone'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { useSearchHandoff } from '@/lib/search-handoff'
@@ -153,12 +155,13 @@ export default function ApplicationsPage() {
     }).select('id').single()
     if (error || !cand) {
       setBusy(null)
+      const owner = error?.message === 'candidate_phone_already_exists' ? await findSamePhone('candidates', [a.phone]) : null
+      if (owner) return notify(samePhoneText('candidates', owner, lang))
       return notify(error?.message ?? tx(lang, 'Aday açılamadı.', 'Could not create applicant.'))
     }
     await supabase.from('web_applications').update({ status: 'converted', candidate_id: cand.id }).eq('id', a.id)
     // Yeni aday → Drive klasörü oluştur (aday formundaki gibi); açılamazsa aday yine de kalır
-    const drive = await supabase.functions.invoke('create-drive-folder', { body: { candidate_id: cand.id, full_name: a.full_name } })
-    if (drive.error) notify(tx(lang, 'Aday açıldı ama Drive klasörü oluşturulamadı.', 'Applicant created, but the Drive folder could not be created.'))
+    if (!await createDriveFolder(cand.id, a.full_name)) notify(tx(lang, 'Aday açıldı ama Drive klasörü oluşturulamadı.', 'Applicant created, but the Drive folder could not be created.'))
     setBusy(null)
     router.push(`/dashboard/candidates/${cand.id}`)
   }

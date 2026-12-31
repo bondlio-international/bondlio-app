@@ -10,6 +10,9 @@ import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { notify } from '@/components/Dialogs'
+import { SamePhoneHint } from '@/components/SamePhoneHint'
+import { createDriveFolder } from '@/lib/drive-folder'
+import { findSamePhone, samePhoneText } from '@/lib/same-phone'
 import { AgentSelect } from '@/components/AgentSelect'
 import { plainName } from '@/lib/plain-text'
 
@@ -66,7 +69,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
 }) {
   const supabase = createClient()
 
-  const { lang } = useLang()
+  const { lang, agentId: myAgent } = useLang()
   const labels = getLabels(lang)
   const L = { ...labels, ...labels.candidates }
 
@@ -107,7 +110,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
     ok_to_relocate: candidate?.ok_to_relocate ?? false,
     birth_date: candidate?.birth_date ?? '',
     turkey_arrival_date: candidate?.turkey_arrival_date ?? '',
-    agent_id: candidate?.agent_id ?? null as number | null,
+    agent_id: (candidate ? candidate.agent_id : myAgent) ?? null as number | null,
   })
   const [saving, setSaving] = useState(false)
   const set = (field: string, value: unknown) => setForm(f => ({ ...f, [field]: value }))
@@ -160,9 +163,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
 
       // Yeni aday → Drive klasörü oluştur
       if (data) {
-        await supabase.functions.invoke('create-drive-folder', {
-          body: { candidate_id: data.id, full_name: data.full_name }
-        })
+        if (!await createDriveFolder(data.id, data.full_name)) notify(lang === 'en' ? 'Applicant created, but the Drive folder could not be created.' : 'Aday açıldı ama Drive klasörü oluşturulamadı.')
       }
     }
 
@@ -171,9 +172,11 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
     onSave()
   }
 
-  const showSaveError = (message: string) => {
+  const showSaveError = async (message: string) => {
     setSaving(false)
     if (message === 'candidate_phone_already_exists') {
+      const owner = await findSamePhone('candidates', [form.phone, form.whatsapp_phone], candidate?.id)
+      if (owner) return notify(samePhoneText('candidates', owner, lang))
       notify(lang === 'en'
         ? 'This phone or WhatsApp number is already linked to another applicant. Check the existing record.'
         : 'Bu telefon veya WhatsApp numarası başka bir adayda kayıtlı. Mevcut aday kaydını kontrol edin.')
@@ -259,6 +262,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
                   </SearchSelect>
                 </div>
               </div>
+              <SamePhoneHint table="candidates" phones={[form.phone, form.whatsapp_phone]} exceptId={candidate?.id} lang={lang} />
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
                 <div className="min-w-0">
                   <label className="block text-xs font-medium text-gray-500 mb-1">{L.currentCountry}</label>

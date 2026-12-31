@@ -9,6 +9,7 @@ import {
 import {
   Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight,
   Trash2, Pencil, UserPlus, ExternalLink, DoorClosed, Cigarette, Wine, Ban, X, Globe } from 'lucide-react'
+import { findSamePhone, samePhoneText } from '@/lib/same-phone'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { useSearchHandoff } from '@/lib/search-handoff'
@@ -107,7 +108,8 @@ export default function LeadsPage() {
 
   /** İşveren kaydı + iş kartı (talep) açar, sonra işveren kartına gider. */
   const convert = async (lead: Lead) => {
-    if (!await askConfirm(tx(lang,
+    const owner = await findSamePhone('employers', [lead.phone])
+    if (!await askConfirm((owner ? samePhoneText('employers', owner, lang) + ' ' : '') + tx(lang,
       'Bu talepten yeni bir işveren ve iş kartı açılsın mı?',
       'Create a new employer and job card from this lead?'))) return
     setBusy(lead.id)

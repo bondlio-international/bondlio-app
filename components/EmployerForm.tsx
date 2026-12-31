@@ -8,7 +8,9 @@ import { useLookups, citiesFor } from '@/lib/useLookups'
 import { Star, X, DoorClosed, AlertCircle, TriangleAlert } from 'lucide-react'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { notify } from '@/components/Dialogs'
+import { askConfirm, notify } from '@/components/Dialogs'
+import { SamePhoneHint } from '@/components/SamePhoneHint'
+import { findSamePhone, samePhoneText } from '@/lib/same-phone'
 import { AgentSelect } from '@/components/AgentSelect'
 import { formatChildAges, isChildBirthDate, splitChildAges, todayForChildAges } from '@/lib/child-ages'
 import { CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS } from '@/lib/web-leads'
@@ -46,7 +48,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
   onClose: () => void
   onSave: () => void
 }) {
-  const { lang } = useLang()
+  const { lang, agentId: myAgent } = useLang()
   const labels = getLabels(lang)
   const L = { ...labels, ...labels.employers }
 
@@ -70,7 +72,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
     rank: employer?.rank ?? 3,
     notes: employer?.notes ?? '',
     birth_date: employer?.birth_date ?? '',
-    agent_id: employer?.agent_id ?? null as number | null,
+    agent_id: (employer ? employer.agent_id : myAgent) ?? null as number | null,
   })
   const [saving, setSaving] = useState(false)
   const [childAges, setChildAges] = useState(() => splitChildAges(employer?.kids_ages ?? ''))
@@ -96,6 +98,11 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
       return notify(lang === 'en' ? 'A child’s date of birth cannot be in the future.' : 'Çocuğun doğum tarihi gelecekte olamaz.')
     }
     setSaving(true)
+    // Aynı telefon başka işverendeyse sor (yeni kayıtta ya da numara değişince)
+    if (!employer || form.phone !== (employer.phone ?? '') || form.whatsapp_phone !== (employer.whatsapp_phone ?? '')) {
+      const owner = await findSamePhone('employers', [form.phone, form.whatsapp_phone], employer?.id)
+      if (owner && !await askConfirm(`${samePhoneText('employers', owner, lang)} ${lang === 'en' ? 'Save anyway?' : 'Yine de kaydedilsin mi?'}`)) { setSaving(false); return }
+    }
     const payload = {
       ...form,
       kids_ages: form.num_kids > 0
@@ -186,6 +193,8 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
           </div>
+
+          <SamePhoneHint table="employers" phones={[form.phone, form.whatsapp_phone]} exceptId={employer?.id} lang={lang} />
 
           {/* Adres ve kaynak */}
           <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">

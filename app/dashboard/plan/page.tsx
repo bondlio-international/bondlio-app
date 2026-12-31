@@ -25,7 +25,7 @@ const inDays = (n: number) => {
 
 /** İş Planı: bugün kimin aranacağı. Tarihler talep ve yerleşme kartlarından gelir, ayrı bir tablo yoktur. */
 export default function PlanPage() {
-  const { lang } = useLang()
+  const { lang, canSeeMoney } = useLang()
   const [raw, setRaw] = useState<Raw | null>(null)
   const [type, setType] = useState<CalType | ''>('')
   const [busy, setBusy] = useState<string | null>(null)
@@ -146,7 +146,7 @@ export default function PlanPage() {
                     </div>
                     <div className="max-md:w-full md:order-2 md:w-44"><ContactLine phone={t.task.phone} whatsapp={t.task.whatsapp} lang={lang} /></div>
                     <div className="max-md:w-full md:order-4 flex flex-wrap items-center justify-end gap-1.5 md:min-w-52">
-                      {moving === t.key ? (
+                      {t.task.table === 'matches' && !canSeeMoney ? null : moving === t.key ? (
                         <>
                           <button className={btn} disabled={!!busy} style={{ background: 'var(--bg2)', color: C.text }} onClick={() => move(t, inDays(1))}>{tx(lang, 'Yarın', 'Tomorrow')}</button>
                           <button className={btn} disabled={!!busy} style={{ background: 'var(--bg2)', color: C.text }} onClick={() => move(t, inDays(7))}>{tx(lang, '1 hafta', '1 week')}</button>
