@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
+import { loadAgentMoney } from '@/lib/agentMoney'
 import { agentCommissions, cents, clientLeft, commissionEarned, equivOf, type Side } from '@/lib/money'
 import { DialogHost, notify } from '@/components/Dialogs'
 import { sumParts, type Parts } from '@/components/MoneyTable'
@@ -52,7 +53,9 @@ function Sheet({ title, head, rows, foot, empty }: { title: string; head: [strin
 export default function StatementPage() {
   const { side, id } = useParams<{ side: string; id: string }>()
   const isAgent = side === 'araci'
-  const { lang: appLang, userRole, canSeeMoney } = useLang()
+  const { lang: appLang, userRole, canSeeMoney, agentId } = useLang()
+  const own = isAgent && agentId != null && agentId === Number(id)   // aracı yalnız kendi kartını açar
+  const allowed = canSeeMoney || own
   const { lookups } = useLookups()
   // Çıktının dili ayrı seçilir (aracıya İngilizce verilebilir); programın dili değişmez
   const [pick, setPick] = useState<'tr' | 'en' | null>(null)
@@ -68,30 +71,30 @@ export default function StatementPage() {
   const switchTheme = () => { setDark(!dark); document.documentElement.classList.toggle('light', dark); localStorage.setItem('bondlio-theme', dark ? 'light' : 'dark') }
 
   useEffect(() => {
-    if (!canSeeMoney) return
+    if (!allowed) return
     let live = true
     const sb = createClient(), n = Number(id)
     const columns = 'id, employer_id, candidate_id, start_date, end_date, status, is_active, service_type, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'
     const load = async () => {
       const matches = sb.from('matches').select(columns).order('start_date', { ascending: false })
-      const [p, m, e, be, bc] = await Promise.all([
+      const [p, m, be, bc] = await Promise.all([
         sb.from(isAgent ? 'agents' : 'employers').select('full_name, phone, email, city, country, created_at').eq('id', n).single(),
         isAgent ? matches.or(`employer_agent_id.eq.${n},candidate_agent_id.eq.${n}`) : matches.eq('employer_id', n),
-        isAgent ? sb.from('expenses').select('id, amount, currency, expense_date, description, match_id, commission_side, debt_amount').eq('agent_id', n).order('expense_date', { ascending: false }) : null,
         isAgent ? sb.from('employers').select('id', { count: 'exact', head: true }).eq('agent_id', n) : null,
         isAgent ? sb.from('candidates').select('id', { count: 'exact', head: true }).eq('agent_id', n) : null,
       ])
       const list = (m.data ?? []) as unknown as Match[]
-      const i = list.length ? await sb.from('installments').select('id, match_id, amount, currency, fee_equiv, due_date, paid, paid_date').in('match_id', list.map(x => x.id)) : null
+      const i = !isAgent && list.length ? await sb.from('installments').select('id, match_id, amount, currency, fee_equiv, due_date, paid, paid_date').in('match_id', list.map(x => x.id)) : null
+      const money = isAgent ? await loadAgentMoney(n, list.map(x => x.id), own) : null
       if (!live) return
       // Eksik veriyle yanlış bakiye basılmasın
-      const error = p.error ?? m.error ?? e?.error ?? be?.error ?? bc?.error ?? i?.error
+      const error = p.error ?? m.error ?? money?.error ?? be?.error ?? bc?.error ?? i?.error
       if (error) return setFailed(error.message)
-      setData({ person: p.data as Person, matches: list, inst: (i?.data ?? []) as Inst[], expenses: (e?.data ?? []) as Expense[], employers: be?.count ?? 0, applicants: bc?.count ?? 0 })
+      setData({ person: p.data as Person, matches: list, inst: (money ? money.clientPaid.map((x, k) => ({ ...x, id: k, due_date: null, paid: true, paid_date: null })) : i?.data ?? []) as Inst[], expenses: (money?.expenses ?? []) as Expense[], employers: be?.count ?? 0, applicants: bc?.count ?? 0 })
     }
     load()
     return () => { live = false }
-  }, [id, isAgent, canSeeMoney])
+  }, [id, isAgent, allowed, own])
 
   const title = isAgent ? tx(lang, 'Aracı Kartı', 'Agent Statement') : tx(lang, 'Müşteri Kartı', 'Customer Statement')
   const today = fmtDate(new Date().toLocaleDateString('sv-SE'))
@@ -119,7 +122,7 @@ export default function StatementPage() {
     setSaving(false)
   }
 
-  const message = userRole && !canSeeMoney ? tx(lang, 'Bu sayfa için yetkiniz yok.', 'You do not have access to this page.') : failed ? tx(lang, `Kart açılamadı: ${failed}`, `Could not open: ${failed}`) : !data ? tx(lang, 'Yükleniyor...', 'Loading...') : ''
+  const message = userRole && !allowed ? tx(lang, 'Bu sayfa için yetkiniz yok.', 'You do not have access to this page.') : failed ? tx(lang, `Kart açılamadı: ${failed}`, `Could not open: ${failed}`) : !data ? tx(lang, 'Yükleniyor...', 'Loading...') : ''
   const btn = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold disabled:opacity-50'
 
   return (

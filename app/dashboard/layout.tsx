@@ -110,7 +110,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
     document.documentElement.classList.toggle('light', !dark)
     localStorage.setItem('bondlio-theme', dark ? 'dark' : 'light')
   }, [dark])
-  const { lang, toggleLang, userRole, userName, isAdmin, canSeeMoney } = useLang()
+  const { lang, toggleLang, userRole, userName, isAdmin, canSeeMoney, agentId } = useLang()
 
 
   useEffect(() => {
@@ -143,7 +143,9 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
     if (userRole === 'agent' && href === '/dashboard') return false
     return true
   }
-  const visibleGroups = menuGroups
+  // Aracı girişi kendi kartını görür
+  const ownGroup: MenuGroup[] = agentId == null ? [] : [{ tr: 'Hesabım', en: 'My account', items: [{ href: `/dashboard/agents/${agentId}`, labelTr: 'Benim Sayfam', labelEn: 'My Page', icon: Handshake, tint: 'rgba(217,211,241,0.13)' }] }]
+  const visibleGroups = [...ownGroup, ...menuGroups]
     .map(g => ({ ...g, items: g.items.filter(i => canOpen(i.href)) }))
     .filter(g => g.items.length > 0)
   const role = ROLE_LABEL[userRole]
@@ -319,10 +321,10 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
     const home = allowed.has('/dashboard') ? '/dashboard' : allowed.has('/dashboard/candidates') ? '/dashboard/candidates' : [...allowed][0]
     if (!home) return
     if (pathname === '/dashboard' && home !== '/dashboard') router.replace(home)
-    else if (hidden.some(h => pathname.startsWith(h))) router.replace(home)
+    else if (hidden.some(h => pathname.startsWith(h)) && !allowed.has(pathname)) router.replace(home)
   }, [roleReady, groups, pathname, router])
   const isActiveHref = (href: string) => href === '/dashboard' ? pathname === href : pathname.startsWith(href)
-  const page = menuGroups.flatMap(g => g.items).find(i => isActiveHref(i.href))
+  const page = [...groups, ...menuGroups].flatMap(g => g.items).find(i => isActiveHref(i.href))
   const section = page ? (lang === 'tr' ? page.labelTr : page.labelEn) : pathname.startsWith('/dashboard/profile') ? (lang === 'tr' ? 'Profilim' : 'My Profile') : undefined
   return (
     <>

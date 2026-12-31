@@ -15,6 +15,8 @@ type LangContextType = {
   isAdmin: boolean
   /** admin + staff: income, expenses, fees, commissions */
   canSeeMoney: boolean
+  /** aracı girişinin bağlı olduğu aracı kaydı */
+  agentId: number | null
 }
 
 // Context default:
@@ -26,6 +28,7 @@ const LangContext = createContext<LangContextType>({
   userName: '',
   isAdmin: false,
   canSeeMoney: false,
+  agentId: null,
 })
 
 
@@ -35,6 +38,7 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
 
   const [userRole, setUserRole] = useState<string>('')
   const [userName, setUserName] = useState<string>('')
+  const [agentId, setAgentId] = useState<number | null>(null)
 
   useEffect(() => {
     const saved = localStorage.getItem('bondlio_lang') as Lang
@@ -47,10 +51,10 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
       if (user) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('user_role, full_name')
+          .select('user_role, full_name, agent_id')
           .eq('id', user.id)
           .single()
-        if (profile) { setUserRole(profile.user_role); setUserName(profile.full_name ?? '') }
+        if (profile) { setUserRole(profile.user_role); setUserName(profile.full_name ?? ''); setAgentId(profile.user_role === 'agent' && profile.agent_id != null ? Number(profile.agent_id) : null) }
       }
     }
     fetchRole()
@@ -68,7 +72,7 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <LangContext.Provider value={{ lang, toggleLang, t, userRole, userName, isAdmin: userRole === 'admin', canSeeMoney: userRole === 'admin' || userRole === 'staff' }}>
+    <LangContext.Provider value={{ lang, toggleLang, t, userRole, userName, isAdmin: userRole === 'admin', canSeeMoney: userRole === 'admin' || userRole === 'staff', agentId }}>
       {children}
     </LangContext.Provider>
   )

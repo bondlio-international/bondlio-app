@@ -18,6 +18,7 @@ import { askConfirm, notify } from '@/components/Dialogs'
 import { payCommission } from '@/components/MoneyDialog'
 import { EarningsBox, StatCards, placedCounts } from '@/components/DebtBox'
 import { FUNNEL, FUNNEL_LOST } from '@/components/JobCard'
+import { loadAgentMoney } from '@/lib/agentMoney'
 import { sumParts } from '@/components/MoneyTable'
 import { openMoney } from '@/components/MoneyDialog'
 import { agentCommissions, cents, clientLeft, commissionEarned, hasCommissionPayment } from '@/lib/money'
@@ -57,7 +58,10 @@ export default function AgentCardPage() {
   const router = useRouter()
   const supabase = createClient()
   const { lookups } = useLookups()
-  const { lang, canSeeMoney } = useLang()
+  const { lang, userRole, canSeeMoney, agentId } = useLang()
+  const own = agentId != null && agentId === Number(id)   // aracı kendi kartında: her şeyi görür, düğmeler kapalı
+  const showMoney = canSeeMoney || own
+  const denied = userRole === 'agent' && !own
 
   const [agent, setAgent] = useState<Agent | null>(null)
   usePageName(agent?.full_name)
@@ -69,37 +73,37 @@ export default function AgentCardPage() {
   const [offers, setOffers] = useState<Offer[]>([])   // adaylarının taleplerdeki durumları
   const [stage, setStage] = useState('')              // seçilen aşama: aday listesini süzer
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [clientPaid, setClientPaid] = useState<{ match_id: number; amount: number; currency: string; fee_equiv: number | null }[]>([])   // müşterilerden gelen ödemeler
   const [tab, setTab] = useState<Tab>('brought')
   const [editing, setEditing] = useState(false)
 
   const load = useCallback(async () => {
+    if (!userRole || denied) return
     const aid = Number(id)
     const either = `employer_agent_id.eq.${aid},candidate_agent_id.eq.${aid}`
-    const [{ data: a }, { data: o }, { data: p }, { data: e }, { data: be }, { data: bc }, { data: sent }] = await Promise.all([
+    const [{ data: a }, { data: o }, { data: p }, { data: be }, { data: bc }, { data: sent }] = await Promise.all([
       supabase.from('agents').select('*').eq('id', aid).single(),
       supabase.from('requests').select('id, employer_id, stage, service, work_type, city, max_salary, salary_currency, is_active, created_at, employer_agent_id, candidate_agent_id, employers(id, full_name, blacklist)').or(either).order('created_at', { ascending: false }),
       supabase.from('matches').select('id, employer_id, candidate_id, request_id, start_date, end_date, status, is_active, service_type, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(id, full_name)').or(either).order('start_date', { ascending: false }),
-      // agent rolü için boş döner (RLS)
-      supabase.from('expenses').select('id, amount, currency, expense_date, description, category, match_id, commission_side, debt_amount').eq('agent_id', aid).order('expense_date', { ascending: false }),
       supabase.from('employers').select('id, full_name, blacklist, city').eq('agent_id', aid).order('full_name'),
       supabase.from('candidates').select('id, full_name, blacklist, current_city, origin_country, availability').eq('agent_id', aid).order('full_name'),
       supabase.from('request_candidates').select('candidate_id, status, updated_at, candidates!inner(agent_id)').eq('candidates.agent_id', aid),
     ])
-    // agent rolü için boş döner (RLS)
-    const ids = (p ?? []).map(x => x.id)
-    const { data: inst } = ids.length ? await supabase.from('installments').select('match_id, amount, currency, fee_equiv').eq('paid', true).in('match_id', ids) : { data: [] }
-    setClientPaid(inst ?? [])
+    const money = await loadAgentMoney(aid, (p ?? []).map(x => x.id), own)
+    // Eksik veriyle yanlış hakediş görünmesin
+    if (money.error) { setFailed(true); setLoading(false); return }
+    setClientPaid(money.clientPaid)
     setAgent(a as Agent | null)
     setOrders((o ?? []) as unknown as Order[])
     setPlacements((p ?? []) as unknown as Placement[])
-    setExpenses((e ?? []) as Expense[])
+    setExpenses(money.expenses)
     setBroughtEmp((be ?? []) as Brought[])
     setBroughtCand(((bc ?? []) as (Brought & { current_city: string | null })[]).map(c => ({ ...c, city: c.current_city })))
     setOffers((sent ?? []) as unknown as Offer[])
     setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id])
+  }, [id, userRole, own, denied])
 
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load() }, [load])
@@ -137,6 +141,8 @@ export default function AgentCardPage() {
     if (await openMoney({ dir: 'out', debts, pick: debts.length === 1 ? debts[0].key : undefined })) load()
   }
 
+  if (denied) return <p className="p-6 text-sm" style={{ color: C.muted }}>{tx(lang, 'Bu sayfayı görme yetkiniz yok.', 'You do not have access to this page.')}</p>
+  if (failed) return <p className="p-6 text-sm" style={{ color: C.muted }}>{tx(lang, 'Sayfa açılamadı, lütfen yenileyin.', 'Could not open the page, please refresh.')}</p>
   if (loading) return <div className="p-12 text-center text-gray-400">{tx(lang, 'Yükleniyor...', 'Loading...')}</div>
   if (!agent) return (
     <div className="p-12 text-center text-gray-400">
@@ -160,10 +166,10 @@ export default function AgentCardPage() {
 
   const tabs: { key: Tab; label: string; icon: typeof ClipboardList; count: number; hidden?: boolean }[] = [
     { key: 'brought', label: tx(lang, 'Getirdikleri', 'Referred'), icon: UserCheck, count: broughtEmp.length + broughtCand.length },
-    { key: 'placements', label: canSeeMoney ? tx(lang, 'Yerleşmeler & Komisyon', 'Placements & Commission') : tx(lang, 'Yerleşmeler', 'Placements'), icon: UserCheck, count: lines.length },
+    { key: 'placements', label: showMoney ? tx(lang, 'Yerleşmeler & Komisyon', 'Placements & Commission') : tx(lang, 'Yerleşmeler', 'Placements'), icon: UserCheck, count: lines.length },
     { key: 'orders', label: tx(lang, 'Talepler', 'Orders'), icon: ClipboardList, count: orders.length },
-    { key: 'payments', label: tx(lang, 'Yapılan ödemeler', 'Payments made'), icon: Receipt, count: expenses.length, hidden: !canSeeMoney },
-    { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: agent.notes ? 1 : 0 },
+    { key: 'payments', label: tx(lang, 'Yapılan ödemeler', 'Payments made'), icon: Receipt, count: expenses.length, hidden: !showMoney },
+    { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: agent.notes ? 1 : 0, hidden: own },
   ]
 
   return (
@@ -171,11 +177,11 @@ export default function AgentCardPage() {
       {/* ---------- Kimlik ---------- */}
       <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${C.border}` }}>
         <div className="px-4 py-4 flex flex-wrap items-start gap-3" style={{ background: TINT.agents }}>
-          <button onClick={() => router.push('/dashboard/agents')} className="p-1 mt-1.5 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
+          {!own && <button onClick={() => router.push('/dashboard/agents')} className="p-1 mt-1.5 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
             <ArrowLeft size={18} color={C.text} />
-          </button>
+          </button>}
           <Initials name={agent.full_name} tone="purple" strong />
-          <div className="flex-1 min-w-[220px]">
+          <div className="min-w-[220px] grow basis-full sm:basis-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{agent.full_name}</h2>
               <Pill color={agent.active ? C.green : C.muted}>{agent.active ? tx(lang, 'Aktif', 'Active') : tx(lang, 'Pasif', 'Inactive')}</Pill>
@@ -215,12 +221,12 @@ export default function AgentCardPage() {
           </div>
           <div className="w-full sm:w-auto sm:ml-auto flex flex-col sm:items-end gap-2">
           <div className="flex flex-wrap sm:justify-end gap-2">
-          <button onClick={() => setEditing(true)}
+          {!own && <button onClick={() => setEditing(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium bg-white hover:opacity-90"
             style={{ border: `1px solid ${C.border}`, color: C.text }}>
             <Pencil size={13} /> {tx(lang, 'Düzenle', 'Edit')}
-          </button>
-          {canSeeMoney && (
+          </button>}
+          {showMoney && (
             <Link href={`/rapor/araci/${id}`} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-medium bg-white hover:opacity-90" style={{ border: `1px solid ${C.border}`, color: C.text }}>
               <Printer size={13} /> {tx(lang, 'Bilgi Kartı', 'Info card')}
             </Link>
@@ -231,7 +237,7 @@ export default function AgentCardPage() {
             </button>
           )}
           </div>
-          {canSeeMoney && commissions.length > 0 && (
+          {showMoney && commissions.length > 0 && (
             <EarningsBox total={sumParts(commissions.map(c => [c.cur, c.share]))} paid={sumParts(commissions.map(c => [c.cur, c.part]))} ready={due} waiting={waiting} />
           )}
           </div>
@@ -291,24 +297,26 @@ export default function AgentCardPage() {
                       {[showName(p.service_type ?? '', lookups.services, lang), `${fmtDate(p.start_date) || '—'} → ${fmtDate(p.end_date) || '…'}`].filter(x => x && x !== '—').join(' · ')}
                     </p>
                   </div>
-                  {canSeeMoney && !c && <Pill color={C.muted}>{tx(lang, 'Ücret alınmadı, komisyon yok', 'Fee waived, no commission')}</Pill>}
-                  {canSeeMoney && c && !c.paid && (clientLeft(c.p, clientPaid) <= 0.05
+                  {showMoney && !c && <Pill color={C.muted}>{tx(lang, 'Ücret alınmadı, komisyon yok', 'Fee waived, no commission')}</Pill>}
+                  {showMoney && c && !c.paid && (clientLeft(c.p, clientPaid) <= 0.05
                     ? <Pill color={C.green}>{tx(lang, 'Müşteri ödedi', 'Client paid')}</Pill>
                     : <Pill color={C.amber}>{tx(lang, `Müşteriden ${fmtMoney(clientLeft(c.p, clientPaid), c.cur)} bekliyoruz`, `Client still owes ${fmtMoney(clientLeft(c.p, clientPaid), c.cur)}`)}</Pill>)}
                   <SideBadge side={side} />
                   {p.status && <Pill color={statusColor(p.status)}>{showName(p.status, lookups.matchStatus, lang)}</Pill>}
-                  {canSeeMoney && c && (
+                  {showMoney && c && (
                     <>
                       <Tip label={`${tx(lang, 'Ücret', 'Fee')} ${fmtMoney(c.fee, c.cur)} × %${c.rate}`}>
                         <span className="text-sm font-bold min-w-[90px] text-right" style={{ color: c.paid ? C.green : dueOf(c) > 0.004 ? '#e1a086' : C.muted }}>{fmtMoney(c.paid ? c.share : cents(c.share - c.part), c.cur)}</span>
                       </Tip>
-                      {c.paid ? (
+                      {c.paid && own ? (
+                        <Pill color={C.green}><CheckCircle2 size={12} className="inline -mt-0.5 mr-1" />{tx(lang, 'Ödendi', 'Paid')}</Pill>
+                      ) : c.paid ? (
                         <Tip label={tx(lang, 'Aracıya ödendi — tıkla: geri al', 'Paid to agent — click to undo')}>
                           <button onClick={() => togglePaid(c.p, c.side, c.cur)} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold" style={{ background: 'rgba(236,253,245,0.13)', color: C.green }}>
                             <CheckCircle2 size={13} /> {tx(lang, 'Ödendi', 'Paid')}
                           </button>
                         </Tip>
-                      ) : dueOf(c) > 0.004 && (
+                      ) : canSeeMoney && dueOf(c) > 0.004 && (
                         <button onClick={() => togglePaid(c.p, c.side, c.cur)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold brand-btn">
                           <Wallet size={13} /> {tx(lang, 'Ödeme Yap', 'Pay')}
                         </button>
@@ -348,10 +356,10 @@ export default function AgentCardPage() {
       )}
 
       {/* ---------- Yapılan ödemeler (giderlerden) ---------- */}
-      {tab === 'payments' && canSeeMoney && (
-        <Card title={tx(lang, 'Giderlere bu aracı adına girilen ödemeler', 'Expenses recorded for this agent')} icon={<Receipt size={15} color={C.red} />} tint={TINT.expenses}>
+      {tab === 'payments' && showMoney && (
+        <Card title={own ? tx(lang, 'Size yapılan ödemeler', 'Payments made to you') : tx(lang, 'Giderlere bu aracı adına girilen ödemeler', 'Expenses recorded for this agent')} icon={<Receipt size={15} color={C.red} />} tint={TINT.expenses}>
           {expenses.length === 0 ? (
-            <p className="p-4 text-sm" style={{ color: C.muted }}>{tx(lang, 'Kayıt yok. Giderler sayfasında aracı seçilerek girilen ödemeler burada görünür.', 'None. Expenses entered with this agent selected appear here.')}</p>
+            <p className="p-4 text-sm" style={{ color: C.muted }}>{own ? tx(lang, 'Henüz ödeme yok.', 'No payments yet.') : tx(lang, 'Kayıt yok. Giderler sayfasında aracı seçilerek girilen ödemeler burada görünür.', 'None. Expenses entered with this agent selected appear here.')}</p>
           ) : expenses.map(e => (
             <div key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5" style={{ borderTop: `1px solid ${C.border}` }}>
               <span className="text-xs w-24" style={{ color: 'var(--muted2)' }}>{fmtDate(e.expense_date) || '—'}</span>
@@ -363,7 +371,7 @@ export default function AgentCardPage() {
       )}
 
       {/* ---------- Notlar ---------- */}
-      {tab === 'notes' && (
+      {tab === 'notes' && !own && (
         <Card title={tx(lang, 'Notlar', 'Notes')} icon={<StickyNote size={15} color={C.amber} />}
           action={<button className="text-xs" style={{ color: C.brand }} onClick={() => setEditing(true)}>{tx(lang, 'Düzenle', 'Edit')}</button>}>
           <p className="px-4 py-3 text-sm whitespace-pre-wrap" style={{ color: agent.notes ? C.text : C.muted }}>{agent.notes || tx(lang, 'Not yok.', 'No notes.')}</p>
