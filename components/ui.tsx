@@ -36,9 +36,9 @@ export const TINT = {
 /** Request stages that mean the request fell out of the funnel, and the "placed" stage. */
 export const REQ_LOST = ['Anlaşamadılar', 'Vazgeçti']
 export const REQ_DONE = 'Yerleşti'
-/** Müşterinin sonucu: yerleşmesi olduysa kazanıldı; talepleri yerleşmeden kapandıysa kaybedildi; açık talebi varsa ya da hiç talebi yoksa boş. */
+/** Müşterinin sonucu: yerleşmesi olduysa kazanıldı; açık talebi kalmadıysa ve "Kaybedildi" işaretli talebi varsa kaybedildi; yalnızca pasife alınan talep kayıp sayılmaz. */
 export const clientResult = (requests: { stage: string | null; is_active?: boolean | null }[], placed: boolean): 'won' | 'lost' | null =>
-  placed || requests.some(r => r.stage === REQ_DONE) ? 'won' : requests.length > 0 && !requests.some(isOpenRequest) ? 'lost' : null
+  placed || requests.some(r => r.stage === REQ_DONE) ? 'won' : requests.some(r => REQ_LOST.includes(r.stage ?? '')) && !requests.some(isOpenRequest) ? 'lost' : null
 export function ResultPill({ result, lang }: { result: 'won' | 'lost' | null; lang: string }) {
   if (!result) return null
   return result === 'won' ? <Pill color="#8bd1a5">{tx(lang, 'Kazanıldı', 'Closed Won')}</Pill> : <Pill color="#e0a3a5">{tx(lang, 'Kaybedildi', 'Closed Lost')}</Pill>
@@ -166,12 +166,22 @@ export function NotesTip({ notes }: { notes?: string | null }) {
   )
 }
 
-/** Red exclamation for blacklisted people. */
+/** Pasif olan her şeyin pastel kırmızısı */
+export const PASSIVE = '#ee9a9a'
+/** Kara liste: siyah üstüne beyaz. Sarı kart: pastel sarı üstüne siyah. */
+export const BLACK_TAG = { background: '#0c0c0c', color: '#fff', border: '1px solid rgba(255,255,255,0.35)' }
+export const YELLOW_TAG = { background: '#ddd0a4', color: '#1b1b1b', border: '1px solid #ddd0a4' }
+/** Kara liste / sarı kart yazılı etiketi */
+export function CardTag({ kind, children }: { kind: 'black' | 'yellow'; children: ReactNode }) {
+  return <span className="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={kind === 'black' ? BLACK_TAG : YELLOW_TAG}>{children}</span>
+}
+
+/** White exclamation on black for blacklisted people. */
 export function BlacklistMark({ on, lang, size = 14 }: { on?: boolean | null; lang: string; size?: number }) {
   if (!on) return null
   return (
     <Tip label={tx(lang, 'Kara listede!', 'Blacklisted!')}>
-      <AlertCircle size={size} color={C.red} fill="rgba(254,226,226,0.13)" />
+      <span role="img" aria-label={tx(lang, 'Kara listede', 'Blacklisted')} className="inline-flex shrink-0 items-center justify-center rounded-full" style={{ ...BLACK_TAG, width: size + 5, height: size + 5 }}><AlertCircle size={size - 1} /></span>
     </Tip>
   )
 }
@@ -200,7 +210,7 @@ export function YellowCardMark({ lang, size = 14 }: { lang: string; size?: numbe
   const label = tx(lang, 'Sarı Kart', 'Yellow Card')
   return (
     <Tip label={label}>
-      <TriangleAlert role="img" aria-label={label} size={size} color="#c2a687" fill="rgba(253,224,71,0.13)" />
+      <span role="img" aria-label={label} className="inline-flex shrink-0 items-center justify-center rounded-md" style={{ ...YELLOW_TAG, width: size + 5, height: size + 5 }}><TriangleAlert size={size - 2} /></span>
     </Tip>
   )
 }

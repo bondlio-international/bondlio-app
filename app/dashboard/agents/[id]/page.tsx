@@ -22,7 +22,7 @@ import { loadAgentMoney } from '@/lib/agentMoney'
 import { sumParts } from '@/components/MoneyTable'
 import { openMoney } from '@/components/MoneyDialog'
 import { agentCommissions, cents, clientLeft, commissionEarned, hasCommissionPayment } from '@/lib/money'
-import { Initials, C, TINT, tx, Card, Pill, StageProgress, Tip, BlacklistMark, fmtDate, fmtMoney, REQ_DONE, REQ_LOST, isOpenRequest } from '@/components/ui'
+import { Initials, PASSIVE, C, TINT, tx, Card, Pill, StageProgress, Tip, BlacklistMark, fmtDate, fmtMoney, REQ_DONE, REQ_LOST, isOpenRequest } from '@/components/ui'
 
 type Side = 'employer' | 'candidate'
 type Order = {
@@ -184,7 +184,7 @@ export default function AgentCardPage() {
           <div className="min-w-[220px] grow basis-full sm:basis-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{agent.full_name}</h2>
-              <Pill color={agent.active ? C.green : C.muted}>{agent.active ? tx(lang, 'Aktif', 'Active') : tx(lang, 'Pasif', 'Inactive')}</Pill>
+              <Pill color={agent.active ? C.green : PASSIVE}>{agent.active ? tx(lang, 'Aktif', 'Active') : tx(lang, 'Pasif', 'Inactive')}</Pill>
               {agent.default_rate != null && (
                 <Tip label={tx(lang, 'Varsayılan komisyon oranı', 'Default commission rate')}>
                   <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-xs font-bold" style={{ background: 'var(--card)', color: '#b694ec' }}>

@@ -5,7 +5,8 @@
 // Kayıt veritabanında tek işlemde yapılır (record_collection / pay_debt).
 
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Banknote, Coins } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Banknote, Coins, Landmark } from 'lucide-react'
+import { Section } from '@/components/FormParts'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useRates, type Bulletin } from '@/lib/useRates'
@@ -172,7 +173,7 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
         ))}
       </div>
 
-      <div className="rounded-2xl p-4 space-y-4" style={{ background: 'rgba(240,140,95,0.08)' }}>
+      <Section tint="var(--brand)" icon={<Banknote size={15} strokeWidth={1.5} color="var(--brand)" />} title={income ? tx(lang, 'Gelen para', 'Money received') : tx(lang, 'Ödenen para', 'Money paid')}><div className="space-y-4">
         {!foreign ? (
           <Field label={`${income ? tx(lang, 'Gelen tutar', 'Amount received') : tx(lang, 'Ödenen tutar', 'Amount paid')} (${cur})`}>
             <input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" className={`${fieldCls} text-right tabular-nums font-semibold`} style={fieldSt} />
@@ -212,7 +213,7 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
             <span>{tx(lang, 'Borcu tam kapat', 'Close the debt in full')} <span className="text-xs" style={{ color: C.muted }}>{tx(lang, `(${fmtMoney(left, cur)} düşülür, fark yok sayılır)`, `(${fmtMoney(left, cur)} is taken off, the difference is ignored)`)}</span></span>
           </label>
         )}
-      </div>
+      </div></Section>
 
       {debt && (
         <div className="rounded-2xl p-4 grid grid-cols-2 gap-3" style={{ background: 'color-mix(in srgb, var(--tx) 5%, transparent)' }} aria-live="polite">
@@ -235,7 +236,7 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <Section icon={<Landmark size={15} strokeWidth={1.5} color="var(--brand)" />} title={tx(lang, 'Hesap ve tarih', 'Account and date')}><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label={income ? tx(lang, 'Hangi hesaba girdi', 'Into which account') : tx(lang, 'Hangi hesaptan', 'From which account')}>
           <SearchSelect value={account} onChange={e => setAccount(e.target.value)} className={fieldCls} style={fieldSt}>
             <option value="">{tx(lang, 'Hesap seçin', 'Choose an account')}</option>{accounts}
@@ -256,7 +257,7 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
             <input value={note} onChange={e => setNote(e.target.value)} placeholder={tx(lang, 'ör. dekont no', 'e.g. receipt no')} className={fieldCls} style={fieldSt} />
           </Field>
         )}
-      </div>
+      </div></Section>
       {error && <p role="alert" className="text-sm font-medium" style={{ color: C.red }}>{error}</p>}
     </Modal>
   )

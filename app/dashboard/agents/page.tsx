@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, useMemo } from 'react'
-import { Initials, fmtDate, fmtMoney, tx } from '@/components/ui'
+import { Initials, PASSIVE, fmtDate, fmtMoney, tx } from '@/components/ui'
 import { cents, commissionEarned, type Side } from '@/lib/money'
 import { useRates } from '@/lib/useRates'
 import { payCommission } from '@/components/MoneyDialog'
@@ -183,7 +183,8 @@ export default function AgentsPage() {
       accessorKey: 'active',
       header: L.status,
       cell: ({ getValue }) => (
-        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getValue() ? 'text-green-600 bg-green-50' : 'text-gray-400 bg-gray-50'}`}>
+        <span className={`px-2 py-1 rounded-full text-xs font-medium ${getValue() ? 'text-green-600 bg-green-50' : ''}`}
+          style={getValue() ? undefined : { background: `color-mix(in srgb, ${PASSIVE} 18%, transparent)`, color: 'var(--ink-late)' }}>
           {getValue() ? L.active : L.passive}
         </span>
       ),

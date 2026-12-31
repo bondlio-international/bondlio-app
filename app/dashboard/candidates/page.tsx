@@ -17,12 +17,12 @@ import {
 } from '@tanstack/react-table'
 import {
   Plus, Search, ChevronUp, ChevronDown, ChevronsUpDown,
-  ChevronLeft, ChevronRight, Pencil, Trash2, AlertCircle,
+  ChevronLeft, ChevronRight, Pencil, Trash2,
   Star, Cigarette, Wine, Waves, Sparkles, FolderOpen, PawPrint, ArrowRightFromLine, X } from 'lucide-react'
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { Initials, C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell, NotesTip } from '@/components/ui'
+import { Initials, BLACK_TAG, BlacklistMark, C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell, NotesTip } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
@@ -122,7 +122,7 @@ export default function CandidatesPage() {
       cell: ({ row }) => (
         <div className="flex items-start gap-2">
           <Initials name={row.original.full_name} tone={row.original.blacklist ? 'red' : 'green'} />
-          {row.original.blacklist && <AlertCircle size={13} color="#f7a2a2" />}
+          <BlacklistMark on={row.original.blacklist} lang={lang} size={12} />
           <div className="min-w-0 md:max-w-[7.75rem]">
             <p className="text-sm font-medium leading-tight break-words" style={{ color: 'var(--tx)' }}>{row.original.full_name}</p>
             <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} email={row.original.email} lang={lang} />
@@ -409,7 +409,7 @@ export default function CandidatesPage() {
             ['never', tx(lang, 'Hiç yerleşmedi', 'Never placed'), '#87bac8'],
             ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#f7a2a2'],
           ] as [Exclude<CStatus, ''>, string, string][]).map(([k, label, color]) => (
-            <FilterChip key={k} on={status === k} label={label} color={color} count={statusCount(k)}
+            <FilterChip key={k} tag={k === 'blacklist' ? BLACK_TAG : undefined} on={status === k} label={label} color={color} count={statusCount(k)}
               onClick={() => setStatus(status === k ? '' : k)} />
           ))}
         </div>

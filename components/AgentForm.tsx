@@ -153,7 +153,7 @@ export function AgentModal({ agent, lookups, lang, onClose, onSave }: {
                 style={{ border: '1px solid var(--line)', color: 'var(--tx)' }} />
             </div>
             <div className="flex items-end pb-2">
-              <Toggle on={!!form.active} onChange={v => set('active', v)} color="#8bd1a5" label={form.active ? L.active : L.passive} />
+              <Toggle on={!!form.active} onChange={v => set('active', v)} color="#8bd1a5" offRed label={form.active ? L.active : L.passive} />
             </div>
           </div>
 

@@ -2,19 +2,19 @@
 
 // Bütün form pencerelerinin ortak parçaları (pencere, başlık ve alan görünümü: globals.css .pop)
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { PASSIVE } from '@/components/ui'
 import type { LucideIcon } from 'lucide-react'
 
-/** Başlık solda, alanlar sağda; kutu ve çizgi yok, bölümleri boşluk ayırır */
-export function Section({ icon, title, hint, children }: { icon: ReactNode; title: string; hint?: string; children: ReactNode }) {
+/** İnce yuvarlak çerçeve; minik başlığı sol üstte çizginin üzerinde durur (Terapi app'teki gibi). `tint` bölümü hafif renkle öne çıkarır. */
+export function Section({ icon, title, hint, tint, children }: { icon?: ReactNode; title: string; hint?: string; tint?: string; children: ReactNode }) {
   return (
-    <section className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-[9.5rem_minmax(0,1fr)]">
-      <div className="md:pt-0.5">
-        <p className="flex items-start gap-2 text-sm font-medium" style={{ color: 'var(--tx)' }}><span className="mt-0.5 shrink-0">{icon}</span>{title}</p>
-        {hint && <p className="mt-1.5 text-[11px] leading-snug" style={{ color: 'var(--muted)' }}>{hint}</p>}
-      </div>
+    <fieldset className="min-w-0 rounded-2xl px-3 pb-4 pt-2 sm:px-4"
+      style={{ border: `1px solid color-mix(in srgb, ${tint ?? 'var(--tx)'} ${tint ? 40 : 14}%, transparent)`, background: tint ? `color-mix(in srgb, ${tint} 9%, transparent)` : undefined }}>
+      <legend className="ml-1 flex items-center gap-1.5 px-2 text-[13px]" style={{ color: 'var(--tx)' }}>{icon && <span className="shrink-0">{icon}</span>}{title}</legend>
+      {hint && <p className="mb-3 text-[11px] leading-snug" style={{ color: 'var(--muted)' }}>{hint}</p>}
       <div className="min-w-0">{children}</div>
-    </section>
+    </fieldset>
   )
 }
 
@@ -34,11 +34,15 @@ export const chipStyle = (on: boolean, color = 'var(--brand)') => ({
 })
 export const CHIP = 'rounded-full px-3.5 py-1.5 text-xs transition-colors'
 
-/** Anahtarlı aç / kapa düğmesi (Özel Oda, Sarı Kart, Kara Liste …) */
-export function Toggle({ on, onChange, label, color, icon: Icon }: { on: boolean; onChange: (on: boolean) => void; label: string; color?: string; icon?: LucideIcon }) {
+/** Anahtarlı aç / kapa düğmesi. `solid`: açıkken dolu renk (kara liste, sarı kart); `offRed`: kapalıyken pastel kırmızı yanar (pasif). */
+export function Toggle({ on, onChange, label, color, solid, offRed, icon: Icon }: {
+  on: boolean; onChange: (on: boolean) => void; label: string; color?: string; solid?: { background: string; color: string; border: string }; offRed?: boolean; icon?: LucideIcon
+}) {
+  // Anahtar da yazının rengini alsın
+  const style = on && solid ? { ...solid, '--tx': solid.color } as CSSProperties : !on && offRed ? { ...chipStyle(true, PASSIVE), color: 'var(--ink-late)' } : chipStyle(on, color)
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)}
-      className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-left text-xs transition hover:brightness-110 active:scale-95" style={chipStyle(on, color)}>
+      className="inline-flex cursor-pointer items-center gap-2 rounded-full px-3 py-1.5 text-left text-xs transition hover:brightness-110 active:scale-95" style={style}>
       <Knob on={on} /> {Icon && <Icon size={13} strokeWidth={1.5} className="shrink-0" />} {label}
     </button>
   )

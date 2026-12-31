@@ -25,7 +25,7 @@ import { DebtBox, InfoTiles, partsText, placementSpan, spanText } from '@/compon
 import { sumParts, type Parts } from '@/components/MoneyTable'
 import { openMoney } from '@/components/MoneyDialog'
 import { cents, clientLeft, equivOf } from '@/lib/money'
-import { Initials, C, TINT, tx, Card, Stars, BlacklistMark, Pill, Tip, fmtDate, ageFrom, daysUntil, isOpenRequest, YellowCardMark, clientResult, ResultPill,
+import { Initials, C, TINT, tx, Card, Stars, BlacklistMark, CardTag, Pill, Tip, fmtDate, ageFrom, daysUntil, isOpenRequest, YellowCardMark, clientResult, ResultPill,
 } from '@/components/ui'
 
 export default function EmployerCardPage() {
@@ -175,7 +175,8 @@ export default function EmployerCardPage() {
               {(emp.blacklist || emp.yellow_card) && <span className="inline-flex shrink-0">{emp.blacklist ? <BlacklistMark on lang={lang} size={16} /> : <YellowCardMark lang={lang} size={16} />}</span>}
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{emp.full_name}</h2>
               <span className="text-xs font-medium" style={{ color: C.muted }}>#{emp.id}</span>
-              {emp.blacklist && <Pill color={C.red} solid>{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</Pill>}
+              {emp.blacklist && <CardTag kind="black">{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</CardTag>}
+              {!emp.blacklist && emp.yellow_card && <CardTag kind="yellow">{tx(lang, 'SARI KART', 'YELLOW CARD')}</CardTag>}
               <ResultPill result={clientResult(jobs, placements.length > 0)} lang={lang} />
               <Stars value={emp.rank} size={12} />
               {emp.origin_country && emp.origin_country !== 'Türkiye' && (

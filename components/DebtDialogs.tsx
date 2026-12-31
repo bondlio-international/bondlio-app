@@ -78,7 +78,7 @@ export function StaffDialog({ staff, lang, onClose, onSaved }: { staff: Staff; l
         <Field label={tx(lang, 'Aylık tutar', 'Monthly amount')}><input inputMode="decimal" value={f.salary} onChange={e => setF({ ...f, salary: e.target.value })} className={`${fieldCls} text-right tabular-nums`} style={fieldSt} /></Field>
         <Field label={tx(lang, 'Para birimi', 'Currency')}><SearchSelect value={f.currency} onChange={e => setF({ ...f, currency: e.target.value })} className={fieldCls} style={fieldSt}>{lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</SearchSelect></Field>
       </div>
-      <Toggle on={f.active} onChange={v => setF({ ...f, active: v })} color="#8bd1a5" label={tx(lang, 'Maaş alıyor', 'On payroll')} />
+      <Toggle on={f.active} onChange={v => setF({ ...f, active: v })} color="#8bd1a5" offRed label={f.active ? tx(lang, 'Maaş alıyor', 'On payroll') : tx(lang, 'Maaş almıyor', 'Not on payroll')} />
       <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Oluşturulmuş ayların tutarı değişmez; yeni aylar bu tutarla açılır.', 'Months already created keep their amount; new months use this one.')}</p>
       {error && <p role="alert" className="text-sm font-medium" style={{ color: C.red }}>{error}</p>}
     </Modal>

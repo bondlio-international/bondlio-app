@@ -220,26 +220,26 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
   return (
     <div className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center sm:p-4"
       style={{ background: 'rgba(0,0,0,0.4)' }} onClick={onClose}>
-      <div className="bg-[var(--pop-bg)] sm:rounded-3xl shadow-2xl w-full sm:max-w-4xl flex flex-col sm:max-h-[92vh] overflow-hidden"
+      <div className="bg-[var(--pop-bg)] sm:rounded-3xl shadow-2xl w-full sm:max-w-3xl flex flex-col sm:max-h-[92vh] overflow-hidden"
         onClick={e => e.stopPropagation()}>
 
-        <div className="flex flex-shrink-0 flex-wrap items-center gap-x-4 gap-y-3 px-5 pb-3 pt-5 sm:px-8 sm:pt-7">
-          <h3 className="order-1 text-xl font-light" style={{ color: 'var(--tx)' }}>
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-3 px-5 pb-3 pt-5 sm:flex-nowrap sm:px-7 sm:pt-6">
+          <h3 className="order-1 shrink-0 text-xl font-light" style={{ color: 'var(--tx)' }}>
             {request ? L.editRequest : L.newRequest}
             {request && <span className="ml-2 text-sm" style={{ color: 'var(--muted)' }}>#{request.id}</span>}
           </h3>
-          <button onClick={onClose} aria-label={en ? 'Close' : 'Kapat'} className="order-2 ml-auto rounded-lg p-1.5 hover:opacity-70 sm:order-3 sm:ml-0 md:ml-auto">
+          <button onClick={onClose} aria-label={en ? 'Close' : 'Kapat'} className="order-2 ml-auto rounded-lg p-1.5 hover:opacity-70 shrink-0 sm:order-3">
             <X size={18} strokeWidth={1.5} color="var(--muted)" />
           </button>
           {request && (
-            <div className="order-3 w-full sm:order-2 sm:ml-auto sm:w-auto md:ml-4">
+            <div className="order-3 w-full sm:order-2 sm:ml-2 sm:w-auto">
               <OutcomePicker value={form} wasWon={request.stage === REQ_DONE} lookups={lookups} lang={lang} onChange={v => setForm(f => ({ ...f, ...v }))}
                 openStage={request.stage && request.stage !== REQ_DONE && !REQ_LOST.includes(request.stage) ? request.stage : 'Aday Aranıyor'} />
             </div>
           )}
         </div>
 
-        <div className="flex-1 space-y-9 overflow-y-auto px-5 py-5 sm:px-8">
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-3 sm:px-6">
 
           {/* 1 · İş */}
           <Section icon={<Briefcase size={16} strokeWidth={1.5} color="var(--brand)" />} title={en ? 'Service to provide' : 'Verilecek Hizmet'}>
@@ -451,7 +451,7 @@ export function JobForm({ request, employerId, lookups, lang, onClose, onSave }:
           </Section>
         </div>
 
-        <div className="flex flex-shrink-0 justify-end gap-2 px-5 py-4 sm:px-8">
+        <div className="flex flex-shrink-0 justify-end gap-2 px-5 py-4 sm:px-6">
           <button onClick={onClose} className="h-10 rounded-xl px-5 text-sm" style={{ color: 'var(--muted2)', border: '1px solid color-mix(in srgb, var(--tx) 13%, transparent)' }}>
             {L.cancel}
           </button>

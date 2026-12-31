@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
 import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowRightFromLine, AlertCircle, UserRound, MapPin, Briefcase, SlidersHorizontal, Handshake, Link2, StickyNote } from 'lucide-react'
 import { CHIP, chipStyle, Section, Toggle } from '@/components/FormParts'
+import { BLACK_TAG } from '@/components/ui'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { countryFromNationality } from '@/lib/candidate-origin'
@@ -203,7 +204,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="pop pop-wide w-full max-w-4xl">
+      <div className="pop pop-wide w-full max-w-3xl">
 
         {/* Sabit Header */}
         <div className="pop-head">
@@ -216,7 +217,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
 
         {/* Scroll İçerik */}
         <div className="pop-body">
-          <div className="space-y-9">
+          <div className="space-y-5">
             <Section icon={<UserRound {...ico} />} title={lang === 'en' ? 'Applicant' : 'Aday'}><div className="space-y-4">
               <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[2fr_1fr]">
                 <div className="min-w-0">
@@ -469,7 +470,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
               <div className="flex flex-wrap gap-2">
                 {traits.map(t => {
                   const on = !!form[t.field as keyof typeof form]
-                  return <Toggle key={t.field} on={on} onChange={v => set(t.field, v)} icon={t.icon} color={t.field === 'blacklist' ? '#e0a3a5' : undefined} label={on ? t.trueLabel : t.falseLabel} />
+                  return <Toggle key={t.field} on={on} onChange={v => set(t.field, v)} icon={t.icon} solid={t.field === 'blacklist' ? BLACK_TAG : undefined} label={on ? t.trueLabel : t.falseLabel} />
                 })}
               </div>
             </Section>

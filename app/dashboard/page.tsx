@@ -19,7 +19,7 @@ import { PeriodPicker } from '@/components/PeriodPicker'
 import { rangeOf, inRange, todayIso, type PeriodKind } from '@/lib/period'
 import { LOST_LABEL, OrderPerformance, OrderTracking } from '@/components/dashboard/Orders'
 import { Figure, Gauge, Lines, P, Panel, Segments, Trend, ink, percent } from '@/components/dashboard/charts'
-import { C, Card, Empty, clientResult, daysUntil, fmtDate, isOpenRequest, tx } from '@/components/ui'
+import { C, PASSIVE, Card, Empty, clientResult, daysUntil, fmtDate, isOpenRequest, tx } from '@/components/ui'
 
 
 // Taleplerdeki aday durumları: bekleyen / olumlu / olumsuz
@@ -229,13 +229,13 @@ export default function DashboardPage() {
     if (os.some(o => outcomeOf(o) === 'waiting')) return 'open'
     if (ms.some(m => m.is_active)) return 'working'
     if (ms.length) return 'past'
-    return os.some(o => outcomeOf(o) === 'won') ? 'past' : os.length ? 'lost' : 'none'
+    return os.some(o => outcomeOf(o) === 'won') ? 'past' : os.some(o => outcomeOf(o) === 'lost') ? 'lost' : os.length ? 'passive' : 'none'
   }
   const results = employers.map(e => clientResult(ordersOf.get(e.id) ?? [], matchesOf.has(e.id)))
   const states = employers.map(e => employerState(e.id))
   const employerRows = ([
     ['working', 'Çalışanı var', 'Has a worker', P.sage], ['open', 'Aday bekliyor', 'Waiting for an applicant', P.sand], ['replace', 'Değişim bekliyor', 'Waiting for a replacement', P.peach],
-    ['past', 'Yerleşmesi bitti', 'Placement ended', P.blue], ['lost', 'Kaybedildi', 'Closed Lost', P.rose], ['none', 'Talebi yok', 'No order', P.slate],
+    ['past', 'Yerleşmesi bitti', 'Placement ended', P.blue], ['lost', 'Kaybedildi', 'Closed Lost', P.rose], ['passive', 'Talebi pasif', 'Order passive', PASSIVE], ['none', 'Talebi yok', 'No order', P.slate],
   ] as const).map(([k, tr, en, color]) => ({ label: t(tr, en), value: states.filter(s => s === k).length, color }))
 
   // Kaynaklar
@@ -386,7 +386,7 @@ export default function DashboardPage() {
               </div>
               <div>
                 <p className="mb-1.5 text-[11px]" style={{ color: C.muted }}>{t('Müşteri sonucu', 'Client result')}</p>
-                <Trio items={[[t('Kazanıldı', 'Won'), results.filter(r => r === 'won').length], [t('Kaybedildi', 'Lost'), results.filter(r => r === 'lost').length], [t('Sürüyor', 'Open'), results.filter(r => !r).length]]} />
+                <Trio items={[[t('Kazanıldı', 'Won'), results.filter(r => r === 'won').length], [t('Kaybedildi', 'Lost'), results.filter(r => r === 'lost').length], [t('Sürüyor', 'Open'), employers.filter((e, i) => !results[i] && (ordersOf.get(e.id) ?? []).some(isOpenRequest)).length]]} />
               </div>
               {([[t('İşveren durumları', 'Employer status'), employerRows], [t('Aday havuzu', 'Applicant pool'), POOL.map(p => ({ label: t(p.tr, p.en), value: pool.filter(c => (c.availability ?? '') === p.key).length, color: p.color }))]] as const).map(([title, rows]) => (
                 <div key={title} className="space-y-2.5">

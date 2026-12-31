@@ -16,7 +16,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
 import { formatChildAges } from '@/lib/child-ages'
 import {
-  C, TINT, tx, IdCell, DateTimeCell, ReferringAgentBadge, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, clientResult, ResultPill, YellowCardMark,
+  C, BLACK_TAG, YELLOW_TAG, TINT, tx, IdCell, DateTimeCell, ReferringAgentBadge, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, clientResult, ResultPill, YellowCardMark,
   Initials,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
@@ -379,7 +379,7 @@ export default function EmployersPage() {
             ['yellow', tx(lang, 'Sarı kart', 'Yellow card'), '#d0b183'],
             ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#f7a2a2'],
           ] as [Exclude<Status, ''>, string, string][]).map(([k, label, color]) => (
-            <FilterChip key={k} on={status === k} label={label} color={color} count={statusCount(k)}
+            <FilterChip key={k} tag={k === 'blacklist' ? BLACK_TAG : k === 'yellow' ? YELLOW_TAG : undefined} on={status === k} label={label} color={color} count={statusCount(k)}
               onClick={() => setStatus(status === k ? '' : k)} />
           ))}
         </div>

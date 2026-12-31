@@ -4,7 +4,8 @@
 // Ücret, taksitler ve komisyon ilk yerleşmede kalır; yeni kişi için ikinci kez ücret açılmaz.
 
 import { useState } from 'react'
-import { X } from 'lucide-react'
+import { UserCheck, UserMinus, X } from 'lucide-react'
+import { Section } from '@/components/FormParts'
 import { createClient } from '@/lib/supabase/client'
 import { C, tx } from '@/components/ui'
 import { DateInput } from '@/components/DateInput'
@@ -68,9 +69,8 @@ export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, o
           <h3>{tx(lang, 'Çalışan değişti', 'Worker replaced')}</h3>
           <button type="button" onClick={onClose} aria-label={tx(lang, 'Kapat', 'Close')}><X size={18} color={C.muted} /></button>
         </div>
-        <div className="pop-body space-y-6">
-          <div className="space-y-3">
-            <p className="text-sm font-semibold" style={{ color: C.text }}>{tx(lang, 'Ayrılan', 'Left')}: {old.name}</p>
+        <div className="pop-body space-y-5">
+          <Section icon={<UserMinus size={15} strokeWidth={1.5} color="var(--brand)" />} title={`${tx(lang, 'Ayrılan', 'Left')}: ${old.name}`}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div><label className={lbl}>{tx(lang, 'Ayrılma tarihi', 'Leaving date')}</label><DateInput value={end} onValueChange={setEnd} className={input} style={st} /></div>
               <div><label className={lbl}>{tx(lang, 'Nedeni', 'Reason')}</label>
@@ -78,9 +78,8 @@ export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, o
                   {lookups.matchStatus.filter(s => !['Devam Ediyor', 'Tehlike Çanları'].includes(s.name)).map(s => <option key={s.id} value={s.name}>{showName(s.name, lookups.matchStatus, lang)}</option>)}
                 </select></div>
             </div>
-          </div>
-          <div className="space-y-3">
-            <p className="text-sm font-semibold" style={{ color: C.text }}>{tx(lang, 'Yerine gelen', 'Replacement')}: {next.name}</p>
+          </Section>
+          <Section icon={<UserCheck size={15} strokeWidth={1.5} color="var(--brand)" />} title={`${tx(lang, 'Yerine gelen', 'Replacement')}: ${next.name}`}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div><label className={lbl}>{tx(lang, 'Başlama tarihi', 'Start date')}</label><DateInput value={start} onValueChange={setStart} className={input} style={st} /></div>
               <div><label className={lbl}>{tx(lang, 'Maaş', 'Salary')}</label>
@@ -89,7 +88,7 @@ export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, o
                   <select value={currency} onChange={e => setCurrency(e.target.value)} className="rounded-lg px-2 text-sm outline-none" style={st}>{lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}</select>
                 </div></div>
             </div>
-          </div>
+          </Section>
           <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Ücret ve ödemeler ilk yerleşmede kalır, yeni ücret açılmaz.', 'The fee and payments stay on the first placement; no second fee is opened.')}</p>
         </div>
         <div className="pop-foot">

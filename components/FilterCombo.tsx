@@ -83,13 +83,13 @@ export function FilterCombo({ label, value, options, onChange, width = 'w-32' }:
 }
 
 /** Small on/off chip for quick status filters. */
-export function FilterChip({ on, label, count, color, onClick }: {
-  on: boolean; label: string; count?: number; color: string; onClick: () => void
+export function FilterChip({ on, label, count, color, tag, onClick }: {
+  on: boolean; label: string; count?: number; color: string; /** Seçiliyken dolu renk (kara liste, sarı kart) */ tag?: { background: string; color: string; border: string }; onClick: () => void
 }) {
   return (
     <button type="button" onClick={onClick}
       className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors"
-      style={on ? { background: color, color: '#fff', border: `1px solid ${color}` } : { background: `color-mix(in srgb, ${color} 8%, transparent)`, color, border: `1px solid color-mix(in srgb, ${color} 20%, transparent)` }}>
+      style={on && tag ? tag : on ? { background: color, color: '#fff', border: `1px solid ${color}` } : { background: `color-mix(in srgb, ${color} 8%, transparent)`, color, border: `1px solid color-mix(in srgb, ${color} 20%, transparent)` }}>
       {label}
       {count != null && <span className="text-[10px] font-bold opacity-80">{count}</span>}
     </button>

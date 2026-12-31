@@ -426,8 +426,8 @@ export default function AdminPage() {
                                             ) : (
                                                 <span className="px-2 py-0.5 rounded-full text-xs"
                                                     style={{
-                                                        background: row.active ? 'rgba(220,252,231,0.13)' : 'var(--bg2)',
-                                                        color: row.active ? '#8bd1a5' : 'var(--muted)'
+                                                        background: row.active ? 'rgba(220,252,231,0.13)' : 'color-mix(in srgb, #ee9a9a 18%, transparent)',
+                                                        color: row.active ? '#8bd1a5' : 'var(--ink-late)'
                                                     }}>
                                                     {row.active ? L.active : L.passive}
                                                 </span>

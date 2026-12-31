@@ -1,6 +1,6 @@
 'use client'
 
-import { Toggle } from '@/components/FormParts'
+import { Section, Toggle } from '@/components/FormParts'
 import { OutcomePill } from '@/components/OrderOutcome'
 import { SwapPlacement } from '@/components/SwapPlacement'
 import { INVOICE, vatSplit } from '@/lib/invoice'
@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import {
   Pencil, Megaphone, Trash, Bell, ChevronDown, ChevronRight, Sparkles, Plus, X, UserCheck, PhoneCall, ShieldCheck,
   Wallet, CheckCircle2, Circle, Trash2, Briefcase, Home, Flag, Languages, BookOpen, Cake, ShieldAlert,
-  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, StickyNote, Search, TriangleAlert
+  Cigarette, Wine, PawPrint, Waves, MapPin, CalendarCheck, RefreshCw, MessageSquare, StickyNote, Search
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
@@ -550,6 +550,7 @@ export function JobCard({
         <PlacementForm
           job={job}
           placement={editPlacement}
+          collected={editPlacement ? placementMoney(editPlacement, allInstallments.filter(i => i.match_id === editPlacement.id)).paid : 0}
           candidateId={placing ?? editPlacement?.candidate_id ?? null}
           candidate={candidates.get(placing ?? editPlacement?.candidate_id ?? -1)}
           agents={agents}
@@ -720,6 +721,9 @@ export function placementMoney(p: Placement, inst: Installment[]) {
   return { fee, feeCur, paid, remaining: fee - paid, planned }
 }
 
+/** Kalan alınmadığında yerleşme notuna yazılan satırın başı */
+const WAIVE_NOTE = 'Kalan alınmadı'
+
 type InstForm = { amount: string; currency: string; fee_equiv: string; due_date: string; paid: boolean; paid_date: string; account: string; note: string }
 
 export function Installments({ placement, installments, fee, feeCur, remaining, planned, lang, accounts, currencies, onEditFee, onChanged, title }: {
@@ -734,14 +738,20 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
   const [planning, setPlanning] = useState(false)
   const set = (k: keyof InstForm, v: string | boolean) => setForm(f => ({ ...f, [k]: v }))
   const waived = placement.fee_waived_amount
+  const noteLines = (placement.notes ?? '').split('\n')
+  const waiveNote = noteLines.findLast(l => l.startsWith(WAIVE_NOTE))
 
   async function undoWaive() {
     if (busy || waived == null) return
     if (!await askConfirm(tx(lang,
-      `Tahsilattan vazgeçme geri alınsın mı? ${fmtMoney(waived, feeCur)} yeniden alacak olarak görünür; sonra ödeme girebilir ya da borcu kapatabilirsiniz.`,
-      `Undo the waiver? ${fmtMoney(waived, feeCur)} becomes due again; you can then add payments or close the balance.`))) return
+      `"Kalanı alma" geri alınsın mı? ${fmtMoney(waived, feeCur)} yeniden alacak olarak görünür. Silinen taksitler geri gelmez.`,
+      `Undo? ${fmtMoney(waived, feeCur)} becomes due again. Deleted instalments do not come back.`))) return
     setBusy(true)
     const { error } = await supabase.rpc('undo_placement_waiver', { p_match_id: placement.id })
+    if (!error && waiveNote) {
+      const { error: noteError } = await supabase.from('matches').update({ notes: noteLines.filter(l => l !== waiveNote).join('\n') || null }).eq('id', placement.id)
+      if (noteError) notify(noteError.message)
+    }
     setBusy(false)
     if (error) return notify(error.message)
     onChanged()
@@ -759,20 +769,6 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
   async function setInvoice(v: string | null) {
     const { error } = await supabase.from('matches').update({ invoice_type: v }).eq('id', placement.id)
     if (error) return notify(error.message)
-    onChanged()
-  }
-
-  async function waiveBalance() {
-    if (busy || waived != null || remaining <= 0) return
-    const amount = fmtMoney(remaining, feeCur)
-    if (!await askConfirm(tx(lang,
-      `${amount} tutarındaki kalan tahsilattan vazgeçilsin mi? Ödenmemiş taksitler iptal edilir. Alınmış ödemeler korunur.`,
-      `Waive the outstanding balance of ${amount}? Unpaid instalments will be cancelled and payments already received will be kept.`))) return
-    setBusy(true)
-    const { error } = await supabase.rpc('waive_placement_balance', { p_match_id: placement.id })
-    setBusy(false)
-    if (error) return notify(error.message)
-    setEditing(null)
     onChanged()
   }
 
@@ -867,9 +863,10 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
         </Tip>}
         {waived != null && (
           <>
-            <Pill color="#b694ec">{tx(lang, 'Tahsilattan vazgeçildi', 'Collection waived')}: {fmtMoney(waived, feeCur)}</Pill>
+            <Pill color="#b694ec">{tx(lang, 'Kalan alınmadı', 'Rest not collected')}: {fmtMoney(waived, feeCur)}</Pill>
+            {waiveNote && <span className="text-xs" style={{ color: C.muted }}>{waiveNote.slice(waiveNote.indexOf(': ') + 2)}</span>}
             <button type="button" onClick={undoWaive} disabled={busy} className="rounded-md bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-900 disabled:opacity-50">
-              {tx(lang, 'Vazgeçmeyi geri al', 'Undo waiver')}
+              {tx(lang, 'Geri al', 'Undo')}
             </button>
           </>
         )}
@@ -884,11 +881,6 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
           </>
         )}
         <span className="flex-1" />
-        {waived == null && fee > 0 && remaining > 0 && (
-          <button type="button" onClick={waiveBalance} disabled={busy} className="rounded-md bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-900 disabled:opacity-50">
-            {tx(lang, 'Tahsilattan vazgeç', 'Waive balance')}
-          </button>
-        )}
         {waived == null && fee > 0 && remaining > 0 && (
           <button type="button" onClick={() => setPlanning(true)} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold" style={{ background: C.bg, color: C.text }}>
             <CalendarCheck size={12} /> {tx(lang, 'Tahsilat planı', 'Payment plan')}
@@ -941,8 +933,10 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
 
 /* ====================================================================== */
 
-function PlacementForm({ job, placement, candidateId, candidate, agents, employerAgentId, lookups, lang, canSeeMoney, onClose, onSaved }: {
+function PlacementForm({ job, placement, candidateId, collected, candidate, agents, employerAgentId, lookups, lang, canSeeMoney, onClose, onSaved }: {
   job: JobRow; placement: Placement | null; candidateId: number | null; candidate?: MatchCandidate
+  /** Bu yerleşmede müşteriden alınmış para, ücretin para biriminde */
+  collected: number
   employerAgentId: number | null
   agents: AgentLite[]; lookups: Lookups; lang: string; canSeeMoney: boolean; onClose: () => void; onSaved: () => void
 }) {
@@ -974,8 +968,19 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
   const num = (v: string) => (v === '' ? null : Number(v))
   const feeAmount = f.bondlio_fee ?? f.salary
   const feeCurrency = f.fee_currency ?? f.salary_currency
+  // "Kalanı alma": müşteriden kalan ücretten vazgeçilir, nedeni yerleşmenin notlarına yazılır
+  const [drop, setDrop] = useState(false)
+  const [dropReason, setDropReason] = useState('')
+  const left = Math.round(((Number(feeAmount) || 0) - collected) * 100) / 100
+  const canDrop = !!placement && placement.fee_waived_amount == null && feeCurrency === (placement.fee_currency ?? 'USD') && left > 0
 
   async function save() {
+    const dropping = canDrop && drop
+    if (dropping) {
+      if (!dropReason.trim()) return notify(tx(lang, 'Kalanı neden almadığınızı yazın.', 'Enter why the rest is not collected.'))
+      const amount = fmtMoney(left, feeCurrency)
+      if (!await askConfirm(tx(lang, `Kalan ${amount} müşteriden alınmayacak. Onaylıyor musunuz?`, `The remaining ${amount} will not be collected. Continue?`))) return
+    }
     setSaving(true)
     const base = {
       start_date: f.start_date || null, end_date: f.end_date || null,
@@ -994,6 +999,13 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
         ...base, ...money, request_id: job.id, employer_id: job.employer_id, candidate_id: candidateId,
         service_type: job.service, work_type: job.work_type,
       })
+    if (!error && dropping) {
+      const { data: waived, error: dropError } = await supabase.rpc('waive_placement_balance', { p_match_id: placement!.id })
+      if (dropError) { setSaving(false); return notify(dropError.message) }
+      const line = `${WAIVE_NOTE} (${fmtMoney(Number(waived), feeCurrency)}): ${dropReason.trim()}`
+      const { error: noteError } = await supabase.from('matches').update({ notes: [f.notes.trim(), line].filter(Boolean).join('\n') }).eq('id', placement!.id)
+      if (noteError) notify(noteError.message)
+    }
     setSaving(false)
     if (error) return notify(error.message)
     onSaved()
@@ -1015,6 +1027,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
           <button onClick={onClose}><X size={18} color={C.muted} /></button>
         </div>
         <div className="pop-body space-y-5">
+          <Section icon={<UserCheck size={15} strokeWidth={1.5} color="var(--brand)" />} title={tx(lang, 'Yerleşme', 'Placement')}><div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div><label className={lbl}>{tx(lang, 'Başlangıç', 'Start')}</label><DateInput value={f.start_date} onValueChange={value => set('start_date', value)} className={input} style={st} /></div>
             <div><label className={lbl}>{tx(lang, 'Bitiş', 'End')}</label><DateInput value={f.end_date} onValueChange={value => set('end_date', value)} className={input} style={st} /></div>
@@ -1033,9 +1046,9 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-          <Toggle on={!!f.is_active} onChange={v => set('is_active', v)} color="#8bd1a5" label={tx(lang, 'Aktif (çalışıyor)', 'Active (working)')} />
+          <Toggle on={!!f.is_active} onChange={v => set('is_active', v)} color="#8bd1a5" offRed label={f.is_active ? tx(lang, 'Aktif (çalışıyor)', 'Active (working)') : tx(lang, 'Pasif (çalışmıyor)', 'Passive (not working)')} />
           {placement && (
-            <Toggle on={!!f.replacement_requested} onChange={v => set('replacement_requested', v)} label={tx(lang, 'Değişim talep edildi', 'Replacement requested')} />
+            <Toggle on={!!f.replacement_requested} onChange={v => set('replacement_requested', v)} label={f.replacement_requested ? tx(lang, 'Değişim talep edildi', 'Replacement requested') : tx(lang, 'Değişim talebi yok', 'No replacement request')} />
           )}
           {placement && f.replacement_requested && (
             <input type="date" value={f.replacement_requested_on} onChange={e => set('replacement_requested_on', e.target.value)}
@@ -1043,10 +1056,10 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
               className="px-3 text-sm outline-none" style={{ color: C.text }} />
           )}
           </div>
+          </div></Section>
 
           {canSeeMoney && (
-            <div className="rounded-2xl p-4 space-y-4" style={{ background: 'rgba(139,209,165,0.09)' }}>
-              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.green }}>{tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}</p>
+            <Section tint="#8bd1a5" icon={<Wallet size={15} strokeWidth={1.5} color="#8bd1a5" />} title={tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}><div className="space-y-4">
               <div className="flex flex-wrap gap-2">
                 <input type="number" disabled={placement?.fee_waived_amount != null} value={feeAmount} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className="w-16 min-w-0 flex-1 rounded-lg px-2 py-2 text-sm outline-none sm:px-3" style={st} />
                 <select disabled={placement?.fee_waived_amount != null} value={feeCurrency} onChange={e => set('fee_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
@@ -1054,6 +1067,18 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                 </select>
                 <InvoiceSelect big value={f.invoice_type} onChange={v => set('invoice_type', v ?? '')} fee={fee} cur={feeCurrency} lang={lang} />
               </div>
+              {canDrop && (
+                <div className="space-y-2.5">
+                  <Toggle on={drop} onChange={setDrop} color="#e0a3a5" label={tx(lang, `Kalanı alma (${fmtMoney(left, feeCurrency)})`, `Don't collect the rest (${fmtMoney(left, feeCurrency)})`)} />
+                  {drop && (
+                    <div>
+                      <label className={lbl}>{tx(lang, 'Nedeni', 'Reason')} *</label>
+                      <input value={dropReason} onChange={e => setDropReason(e.target.value)} placeholder={tx(lang, 'ör. çalışan erken ayrıldı', 'e.g. the worker left early')} className={input} style={st} />
+                      <p className="mt-1.5 text-[11px]" style={{ color: C.muted }}>{tx(lang, 'Alınan ödemeler kalır, ödenmemiş taksitler ve ödenmemiş aracı komisyonu iptal olur. Karttan geri alabilirsiniz.', 'Payments received stay; unpaid instalments and unpaid agent commission are cancelled. You can undo it on the card.')}</p>
+                    </div>
+                  )}
+                </div>
+              )}
               {(['employer', 'candidate'] as const).map(side => {
                 const agentId = f[`${side}_agent_id`]
                 const paid = f[`${side}_agent_paid`]
@@ -1112,12 +1137,12 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
                   </fieldset>
                 )
               })}
-            </div>
+            </div></Section>
           )}
 
-          <div><label className={lbl}>{tx(lang, 'Notlar', 'Notes')}</label>
-            <textarea rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} className={`${input} resize-none`} style={st} />
-          </div>
+          <Section icon={<MessageSquare size={15} strokeWidth={1.5} color="var(--brand)" />} title={tx(lang, 'Notlar', 'Notes')}>
+            <textarea aria-label={tx(lang, 'Notlar', 'Notes')} rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} className={`${input} resize-y`} style={st} />
+          </Section>
         </div>
         <div className="pop-foot">
           <button type="button" onClick={onClose} className="pop-cancel">{tx(lang, 'İptal', 'Cancel')}</button>
@@ -1211,7 +1236,7 @@ function CandidatePicker({ options, countryName, cityName, lang, disabled, onPic
           ) : list.map(({ c, country }, k) => (
             <button key={c.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(c.id)} onMouseEnter={() => setHi(k)}
               className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? 'var(--color-orange-50)' : undefined, color: C.text }}>
-              {c.blacklist && <span title={tx(lang, 'Kara listede', 'Blacklisted')}><TriangleAlert size={13} style={{ color: '#F87171' }} /></span>}
+              {c.blacklist && <BlacklistMark on lang={lang} size={12} />}
               <span className="font-medium truncate">{c.full_name}</span>
               <span className="ml-auto shrink-0" style={{ color: 'var(--muted2)' }}>
                 {[country, c.current_city ? cityName(c.current_city) : '', ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : ''].filter(x => x && x !== '—').join(' · ')}

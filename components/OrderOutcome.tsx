@@ -2,7 +2,7 @@
 
 // Talebin durumu: kartta yalnız bilgi olarak yazar, değişiklik talep düzenleme formundan yapılır.
 
-import { C, Pill, REQ_DONE, REQ_LOST, tx } from '@/components/ui'
+import { C, PASSIVE, Pill, REQ_DONE, REQ_LOST, tx } from '@/components/ui'
 import { Knob } from '@/components/FormParts'
 import { showName } from '@/lib/i18n'
 import type { useLookups } from '@/lib/useLookups'
@@ -10,7 +10,7 @@ import type { useLookups } from '@/lib/useLookups'
 export type Outcome = 'active' | 'passive' | 'won' | 'lost'
 const OUTCOMES: { key: Outcome; tr: string; en: string; color: string }[] = [
   { key: 'active', tr: 'Aktif talep', en: 'Active order', color: '#87bbb7' },
-  { key: 'passive', tr: 'Pasif talep', en: 'Inactive order', color: '#a9bcc0' },
+  { key: 'passive', tr: 'Pasif talep', en: 'Inactive order', color: PASSIVE },
   { key: 'won', tr: 'Kazanıldı', en: 'Closed Won', color: '#8bd1a5' },
   { key: 'lost', tr: 'Kaybedildi', en: 'Closed Lost', color: '#e0a3a5' },
 ]
@@ -46,7 +46,7 @@ export function OutcomePicker({ value, wasWon, openStage, lookups, lang, onChang
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" role="switch" aria-checked={on} onClick={() => onChange({ ...value, is_active: !on })}
         className="inline-flex h-9 w-[5.4rem] shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-xs font-medium shadow-sm transition hover:brightness-110 active:scale-95"
-        style={on ? { background: 'rgba(139,209,165,0.2)', color: 'var(--ink-ok)', border: '1px solid #8bd1a5' } : { background: 'color-mix(in srgb, var(--tx) 7%, transparent)', color: 'var(--muted2)', border: `1px solid ${edge}` }}>
+        style={on ? { background: 'rgba(139,209,165,0.2)', color: 'var(--ink-ok)', border: '1px solid #8bd1a5' } : { background: `color-mix(in srgb, ${PASSIVE} 20%, transparent)`, color: 'var(--ink-late)', border: `1px solid ${PASSIVE}` }}>
         <Knob on={on} /> {on ? tx(lang, 'Aktif', 'Active') : tx(lang, 'Pasif', 'Inactive')}
       </button>
       <div role="group" aria-label={tx(lang, 'Talep sonucu', 'Order result')} className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full p-1 shadow-sm" style={{ border: `1px solid ${edge}`, background: 'color-mix(in srgb, var(--tx) 4%, transparent)' }}>
@@ -59,7 +59,7 @@ export function OutcomePicker({ value, wasWon, openStage, lookups, lang, onChang
         ))}
       </div>
       {/* Yeri hep ayrılı: açılıp kapanınca düğmeler oynamaz */}
-      <div className="flex h-9 w-full items-center sm:w-44">
+      <div className="flex h-9 w-full items-center sm:w-36">
       {result === 'lost' && (
         <select value={value.stage} onChange={e => onChange({ ...value, stage: e.target.value })} aria-label={tx(lang, 'Nedeni', 'Reason')}
           className="h-9 rounded-full pl-3.5 text-xs outline-none" style={{ backgroundColor: 'transparent', color: 'var(--ink-owe)', border: '1px solid #e0a3a5' }}>

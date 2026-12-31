@@ -5,13 +5,13 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ChartPie, ClipboardList } from 'lucide-react'
-import { C, fmtDate, tx } from '@/components/ui'
+import { C, PASSIVE, fmtDate, tx } from '@/components/ui'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
 import { lostAt, noneSent, outcomeOf, type LostAt, type Order } from '@/lib/dashboard'
 import { Gauge, P, Panel, ink } from '@/components/dashboard/charts'
 
-export const OUTCOME = { won: P.sage, lost: P.rose, passive: P.slate, waiting: P.sand }
+export const OUTCOME = { won: P.sage, lost: P.rose, passive: PASSIVE, waiting: P.sand }
 export const LOST_LABEL: Record<LostAt, [string, string]> = {
   unsent: ['Hiç aday sunulmadan', 'Before any applicant was sent'],
   sent: ['Aday sunulduktan sonra', 'After applicants were sent'],

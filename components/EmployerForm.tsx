@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
 import { Star, X, DoorClosed, AlertCircle, TriangleAlert, UserRound, MapPin, Home, SlidersHorizontal, StickyNote } from 'lucide-react'
 import { Section, Toggle } from '@/components/FormParts'
+import { BLACK_TAG, YELLOW_TAG } from '@/components/ui'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { askConfirm, notify } from '@/components/Dialogs'
@@ -133,7 +134,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
-      <div className="pop pop-wide w-full max-w-4xl">
+      <div className="pop pop-wide w-full max-w-3xl">
         <div className="pop-head">
           <h3>
             {employer ? L.editTitle : L.newTitle}
@@ -142,7 +143,7 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
           </button>
         </div>
 
-        <div className="pop-body space-y-9">
+        <div className="pop-body space-y-5">
           <Section icon={<UserRound {...ico} />} title={lang === 'en' ? 'Client' : 'İşveren'}><div className="space-y-4">
           <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[2fr_1fr_1fr]">
             <div className="col-span-2 min-w-0 sm:col-span-1">
@@ -324,8 +325,8 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
           <Section icon={<SlidersHorizontal {...ico} />} title={L.features}>
             <div className="flex flex-wrap gap-2">
               <Toggle on={!!form.private_room} onChange={v => set('private_room', v)} icon={DoorClosed} color="#8fbfe0" label={form.private_room ? L.privateRoom : L.noPrivateRoom} />
-              <Toggle on={!!form.yellow_card} onChange={v => set('yellow_card', v)} icon={TriangleAlert} color="#e5cf8a" label={lang === 'en' ? 'Yellow Card' : 'Sarı Kart'} />
-              <Toggle on={!!form.blacklist} onChange={v => set('blacklist', v)} icon={AlertCircle} color="#e0a3a5" label={form.blacklist ? L.blacklist : L.notBlacklist} />
+              <Toggle on={!!form.yellow_card} onChange={v => set('yellow_card', v)} icon={TriangleAlert} solid={YELLOW_TAG} label={form.yellow_card ? (lang === 'en' ? 'Yellow Card' : 'Sarı Kart') : (lang === 'en' ? 'No Yellow Card' : 'Sarı Kart Yok')} />
+              <Toggle on={!!form.blacklist} onChange={v => set('blacklist', v)} icon={AlertCircle} solid={BLACK_TAG} label={form.blacklist ? L.blacklist : L.notBlacklist} />
             </div>
           </Section>
 
