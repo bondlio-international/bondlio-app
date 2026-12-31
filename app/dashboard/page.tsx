@@ -1,456 +1,482 @@
 'use client'
 
-// Genel Bakış: dönem + para birimi seçilir; para kartları seçilen para birimine çevrilir (TCMB kuru, yoksa Admin → Kurlar).
-// Para kısmı sadece admin + personel. Talep / aday / uyruk sayıları herkes için.
+// Genel Bakış: dönem + para birimi seçilir; tutarlar seçilen para birimine çevrilir (TCMB kuru, yoksa Admin → Kurlar).
+// Para kısmı sadece admin + personel. Aracılar bu sayfayı görmez.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
-  AlertTriangle, Bell, ClipboardList, Flag, HandCoins, Hourglass, Link2, Receipt, TrendingUp, UserPlus, Users, Wallet, Briefcase, ArrowRight, Scale, Building2, Handshake, Percent, Timer, Activity,
+  AlertTriangle, ArrowRight, Banknote, Bell, Briefcase, Building2, CreditCard, Flag, Globe, HandCoins, Megaphone, RefreshCw, Scale, TrendingDown, TrendingUp, Users, Wallet,
 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
 import { useRates } from '@/lib/useRates'
+import { commissionEarned } from '@/lib/money'
+import { feeCur, instEquiv, loadBase, loadMoney, isMissed, lostAt, outcomeOf, type Base, type LostAt, type Money } from '@/lib/dashboard'
 import { PeriodPicker } from '@/components/PeriodPicker'
 import { rangeOf, inRange, todayIso, type PeriodKind } from '@/lib/period'
-import { DashboardOrders, type DashboardOrder, type Filter as OrderFilter } from '@/components/DashboardOrders'
-import { C, Card, Empty, TINT, daysUntil, fmtDate, isOpenRequest, tx } from '@/components/ui'
+import { LOST_LABEL, OrderPerformance, OrderTracking } from '@/components/dashboard/Orders'
+import { Figure, Gauge, Lines, P, Panel, Segments, Trend, ink, percent } from '@/components/dashboard/charts'
+import { C, Card, Empty, daysUntil, fmtDate, isOpenRequest, tx } from '@/components/ui'
 
-// ── Dönem ────────────────────────────────────────────────────────────────
-type Kind = PeriodKind
 
-// ── Veri ─────────────────────────────────────────────────────────────────
-type Named = { full_name: string | null } | null
-type Match = {
-  id: number; employer_id: number | null; request_id: number | null; start_date: string | null; is_active: boolean | null; replacement_requested: boolean | null; replacement_requested_on: string | null
-  bondlio_fee: number | null; fee_currency: string | null; employers: Named; candidates: Named
-}
-type Inst = { match_id: number; account: string | null; amount: number; currency: string; fee_equiv: number | null; paid: boolean; due_date: string | null; paid_date: string | null }
-type Expense = { amount: number | null; currency: string | null; account: string | null; expense_date: string | null }
-type Transfer = { from_account: string | null; to_account: string | null; amount: number; currency: string }
-type RC = { status: string; created_at: string | null; updated_at: string | null }
-type Cand = { nationality: string | null; origin_country: string | null; availability: string | null; blacklist: boolean | null; created_at: string | null; apply_date: string | null }
-type Alert = { id: number; employer_id: number | null; employers: Named; stage: string | null; is_active: boolean | null; alert_date: string; alert_time: string | null }
-type Base = { orders: DashboardOrder[]; matches: Match[]; rcs: RC[]; cands: Cand[]; alerts: Alert[]; employerCount: number; agentCount: number; activeAgents: number }
-type Money = { inst: Inst[]; exp: Expense[]; trs: Transfer[] }
-
-async function fetchOrders(supabase: ReturnType<typeof createClient>) {
-  const orders: DashboardOrder[] = []
-  for (let offset = 0; ; offset += 500) {
-    const { data, error } = await supabase.from('requests')
-      .select('id, employer_id, employers(full_name), service, stage, desired_start, created_at, is_active, request_candidates(status)')
-      .order('id').range(offset, offset + 499)
-      .overrideTypes<DashboardOrder[], { merge: false }>()
-    if (error) throw error
-    orders.push(...data)
-    if (data.length < 500) return orders
-  }
-}
-
-// Aday durumları (talepteki) — gruplar: bekleyen / olumlu / olumsuz
+// Taleplerdeki aday durumları: bekleyen / olumlu / olumsuz
 const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'wait' | 'good' | 'bad' }[] = [
-  { key: 'Önerildi', tr: 'Önerildi', en: 'Suggested', color: '#94A3B8', group: 'wait' },
-  { key: 'Sunuldu', tr: 'Sunuldu', en: 'Presented', color: '#0EA5E9', group: 'wait' },
-  { key: 'Görüşme', tr: 'Görüşme', en: 'Interview', color: '#F59E0B', group: 'wait' },
-  { key: 'Görüşme - Olumlu', tr: 'Görüşme - Olumlu', en: 'Interview - Positive', color: '#4ADE80', group: 'good' },
-  { key: 'Görüşme - Olumsuz', tr: 'Görüşme - Olumsuz', en: 'Interview - Negative', color: '#F87171', group: 'bad' },
-  { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: '#c5aefb', group: 'good' },
-  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: '#8bd1a5', group: 'good' },
-  { key: 'Reddedildi', tr: 'Reddedildi', en: 'Rejected', color: '#f7a2a2', group: 'bad' },
-  { key: 'Vazgeçti', tr: 'Vazgeçti', en: 'Withdrew', color: '#F97316', group: 'bad' },
-  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: 'var(--muted2)', group: 'bad' },
+  { key: 'Önerildi', tr: 'Önerildi', en: 'Suggested', color: P.slate, group: 'wait' },
+  { key: 'Sunuldu', tr: 'Sunuldu', en: 'Presented', color: P.blue, group: 'wait' },
+  { key: 'Görüşme', tr: 'Görüşme', en: 'Interview', color: P.sand, group: 'wait' },
+  { key: 'Görüşme - Olumlu', tr: 'Görüşme - Olumlu', en: 'Interview - Positive', color: P.teal, group: 'good' },
+  { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: P.mauve, group: 'good' },
+  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: P.sage, group: 'good' },
+  { key: 'Görüşme - Olumsuz', tr: 'Görüşme - Olumsuz', en: 'Interview - Negative', color: P.mauve, group: 'bad' },
+  { key: 'Reddedildi', tr: 'Reddedildi', en: 'Rejected', color: P.rose, group: 'bad' },
+  { key: 'Vazgeçti', tr: 'Vazgeçti', en: 'Withdrew', color: P.peach, group: 'bad' },
+  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: P.slate, group: 'bad' },
 ]
-const POOL: { key: string; tr: string; en: string; color: string }[] = [
-  { key: 'Havuzda', tr: 'Havuzda (müsait)', en: 'In pool (available)', color: '#8bd1a5' },
-  { key: 'Görüşme', tr: 'Görüşmede', en: 'Interviewing', color: '#F59E0B' },
-  { key: 'Eşleşti', tr: 'Eşleşti', en: 'Matched', color: '#c5aefb' },
-  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: '#87bac8' },
-  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: 'var(--muted2)' },
-  { key: 'Elendi', tr: 'Elendi', en: 'Eliminated', color: '#f7a2a2' },
-  { key: '', tr: 'Durumu girilmemiş', en: 'No status', color: 'rgba(203,213,225,0.13)' },
+const POOL = [
+  { key: 'Havuzda', tr: 'Havuzda (müsait)', en: 'In pool (available)', color: P.sage },
+  { key: 'Görüşme', tr: 'Görüşmede', en: 'Interviewing', color: P.sand },
+  { key: 'Eşleşti', tr: 'Eşleşti', en: 'Matched', color: P.mauve },
+  { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: P.teal },
+  { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: P.slate },
+  { key: 'Elendi', tr: 'Elendi', en: 'Eliminated', color: P.rose },
+  { key: '', tr: 'Durumu girilmemiş', en: 'No status', color: P.blue },
 ]
+
+/** Değer → adet, çoktan aza; boş olanlar sonda. */
+function tally(values: (string | null | undefined)[]) {
+  const map = new Map<string, number>()
+  for (const v of values) { const k = v?.trim() || ''; map.set(k, (map.get(k) ?? 0) + 1) }
+  return [...map.entries()].sort((a, b) => Number(!a[0]) - Number(!b[0]) || b[1] - a[1])
+}
 
 export default function DashboardPage() {
   const { canSeeMoney, lang, userRole } = useLang()
   const { lookups } = useLookups()
   const [base, setBase] = useState<Base | null>(null)
-  const [failed, setFailed] = useState(false)
   const [money, setMoney] = useState<Money | null>(null)
-  const { bulletin, tryRate } = useRates()   // TCMB kuru, yoksa Admin → Kurlar
-  const [kind, setKind] = useState<Kind>('all')
+  const [failed, setFailed] = useState(false)
+  const { bulletin, tryRate } = useRates()
+  const [kind, setKind] = useState<PeriodKind>('all')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [target, setTarget] = useState('TRY')
-  const [orderFilter, setOrderFilter] = useState<OrderFilter>('unsent')
 
   useEffect(() => {
+    if (userRole === 'agent') return
     let alive = true
-    const sb = createClient()
-    const today = todayIso()
-    const until = new Date(today + 'T00:00:00Z'); until.setUTCDate(until.getUTCDate() + 2)
-    Promise.all([
-      fetchOrders(sb),
-      sb.from('matches').select('id, employer_id, request_id, start_date, is_active, replacement_requested, replacement_requested_on, bondlio_fee, fee_currency, employers(full_name), candidates(full_name)')
-        .overrideTypes<Match[], { merge: false }>(),
-      sb.from('request_candidates').select('status, created_at, updated_at'),
-      sb.from('candidates').select('nationality, origin_country, availability, blacklist, created_at, apply_date'),
-      sb.from('requests').select('id, employer_id, employers(full_name), stage, is_active, alert_date, alert_time')
-        .gte('alert_date', today).lte('alert_date', until.toISOString().slice(0, 10))
-        .order('alert_date').order('alert_time').overrideTypes<Alert[], { merge: false }>(),
-      sb.from('employers').select('id', { count: 'exact', head: true }),
-      sb.from('agents').select('active'),
-    ]).then(([orders, m, rc, c, a, emp, ag]) => {
-      if (!alive) return
-      if (m.error || rc.error || c.error || a.error) { setFailed(true); return }
-      setBase({ orders, matches: m.data, rcs: (rc.data ?? []) as RC[], cands: (c.data ?? []) as Cand[], alerts: a.data.filter(isOpenRequest),
-        employerCount: emp.count ?? 0, agentCount: ag.data?.length ?? 0, activeAgents: ag.data?.filter(x => x.active !== false).length ?? 0 })
-    }).catch(() => { if (alive) setFailed(true) })
+    loadBase().then(b => { if (alive) setBase(b) }).catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
-  }, [])
-
+  }, [userRole])
   useEffect(() => {
     if (!canSeeMoney) return
     let alive = true
-    const sb = createClient()
-    Promise.all([
-      sb.from('installments').select('match_id, account, amount, currency, fee_equiv, paid, due_date, paid_date'),
-      sb.from('expenses').select('amount, currency, account, expense_date'),
-      sb.from('account_transfers').select('from_account, to_account, amount, currency'),
-    ]).then(([i, e, t]) => {
-      if (!alive) return
-      setMoney({ inst: (i.data ?? []) as Inst[], exp: (e.data ?? []) as Expense[], trs: (t.data ?? []) as Transfer[] })
-    })
+    loadMoney().then(m => { if (alive) setMoney(m) }).catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
   }, [canSeeMoney])
 
-  const range = rangeOf(kind, from, to)
-  const inR = (d: string | null | undefined) => inRange(range, d)
+  // Aracılar genel bakışı görmez; menü onları kendi sayfalarına yönlendirir
+  if (userRole === 'agent') return null
 
+  const t = (tr: string, en: string) => tx(lang, tr, en)
+  const range = rangeOf(kind, from, to), today = todayIso()
+  const inR = (d: string | null | undefined) => inRange(range, d)
+  const locale = lang === 'en' ? 'en-GB' : 'tr-TR'
 
   const missing = new Set<string>()
   const conv = (amount: number, cur: string | null | undefined) => {
     const c = cur || 'TRY'
     if (!amount) return 0
     const a = tryRate(c), b = tryRate(target)
-    if (a == null || b == null) { missing.add(c === target || a != null ? target : c); return 0 }
+    if (a == null || b == null) { missing.add(a == null ? c : target); return 0 }
     return amount * a / b
   }
-  const symbol = (code: string) => lookups.currencies.find(c => c.code === code)?.symbol || ''
-  const locale = lang === 'en' ? 'en-GB' : 'tr-TR'
   const fmt = (v: number, code = target) => {
-    const s = symbol(code)
-    const n = Math.round(Math.abs(v)).toLocaleString(locale)
-    return `${v < 0 ? '−' : ''}${s}${n}${s ? '' : ` ${code}`}`
+    const s = lookups.currencies.find(c => c.code === code)?.symbol || '', r = Math.round(v)
+    return `${r < 0 ? '−' : ''}${s}${Math.abs(r).toLocaleString(locale)}${s ? '' : ` ${code}`}`
   }
-  const currencyChoices = ['TRY', ...new Set([...lookups.currencies.map(c => c.code ?? ''), ...(bulletin?.rates.map(r => r.currency) ?? [])])]
-    .filter((c, i, all) => c && all.indexOf(c) === i && tryRate(c) != null)
+  const currencyChoices = ['TRY', ...lookups.currencies.map(c => c.code ?? ''), ...(bulletin?.rates.map(r => r.currency) ?? [])]
+    .filter((c, i, list) => c && list.indexOf(c) === i && tryRate(c) != null)
+
+  const matches = base?.matches ?? [], orders = base?.orders ?? []
 
   // ── Para ──
-  const fin = useMemo(() => {
-    if (!base || !money) return null
-    const byMatch = new Map<number, Inst[]>()
-    for (const i of money.inst) byMatch.set(i.match_id, [...(byMatch.get(i.match_id) ?? []), i])
-    const feeCur = (m: Match) => m.fee_currency || 'USD'
-    const eq = (i: Inst, cur: string) => Number(i.fee_equiv ?? (i.currency === cur ? i.amount : 0))
-    const receivables = base.matches.filter(m => Number(m.bondlio_fee) > 0).map(m => {
-      const cur = feeCur(m)
-      const mi = byMatch.get(m.id) ?? []
-      const paid = mi.filter(i => i.paid).reduce((s, i) => s + eq(i, cur), 0)
-      const unpaid = mi.filter(i => !i.paid).sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
-      const late = unpaid.filter(i => (daysUntil(i.due_date) ?? 0) < 0).reduce((s, i) => s + eq(i, cur), 0)
-      return { m, cur, remaining: Number(m.bondlio_fee) - paid, late, nextDue: unpaid[0]?.due_date ?? null }
-    }).filter(r => r.remaining > 0.004)
-      .sort((a, b) => Number(b.late > 0) - Number(a.late > 0) || (a.nextDue ?? '9999').localeCompare(b.nextDue ?? '9999') || b.remaining - a.remaining)
-    return { receivables, byMatch, feeCur, eq }
-  }, [base, money])
+  const instOf = new Map<number, Money['inst']>()
+  for (const i of money?.inst ?? []) instOf.set(i.match_id, [...(instOf.get(i.match_id) ?? []), i])
+  const debtors = !money ? [] : matches.filter(m => Number(m.bondlio_fee) > 0 && m.fee_waived_amount == null).map(m => {
+    const mine = instOf.get(m.id) ?? [], cur = feeCur(m)
+    const paid = mine.filter(i => i.paid).reduce((s, i) => s + instEquiv(i, m), 0)
+    const open = mine.filter(i => !i.paid)
+    const late = open.filter(i => (daysUntil(i.due_date) ?? 0) < 0).reduce((s, i) => s + instEquiv(i, m), 0)
+    return { m, cur, left: Number(m.bondlio_fee) - paid, late, due: open.map(i => i.due_date).filter(d => d != null).sort()[0] ?? null }
+  }).filter(r => r.left > 0.004)
+    .sort((a, b) => Number(b.late > 0) - Number(a.late > 0) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || b.left - a.left)
+  const toCollect = debtors.reduce((s, r) => s + conv(r.left, r.cur), 0), late = debtors.reduce((s, r) => s + conv(r.late, r.cur), 0)
 
-  let earned = 0, earnedN = 0, collected = 0, collectedN = 0, spent = 0, spentN = 0, toCollect = 0, late = 0
-  if (base && money && fin) {
-    for (const m of base.matches) {
-      if (Number(m.bondlio_fee) > 0 && inR(m.start_date)) { earned += conv(Number(m.bondlio_fee), fin.feeCur(m)); earnedN++ }
-      for (const i of fin.byMatch.get(m.id) ?? []) {
-        if (i.paid && inR(i.paid_date ?? i.due_date)) { collected += conv(fin.eq(i, fin.feeCur(m)), fin.feeCur(m)); collectedN++ }
+  let revenue = 0, income = 0, spent = 0, sales = 0, feePaid = 0, feeLeft = 0, bank = 0
+  const cashNames = new Set(lookups.accounts.filter(a => /nakit|kasa|cash/i.test(a.name)).map(a => a.name))
+  // Tek aylık dönemde çizgi günlük, uzun dönemde aylık
+  const daily = !!range.from && range.from.slice(0, 7) === (range.to ?? today).slice(0, 7), cut = daily ? 10 : 7
+  const byMonth = new Map<string, { a: number; b: number }>()
+  const addMonth = (d: string | null, k: 'a' | 'b', v: number) => {
+    if (!d) return
+    const row = byMonth.get(d.slice(0, cut)) ?? { a: 0, b: 0 }
+    row[k] += v
+    byMonth.set(d.slice(0, cut), row)
+  }
+  const serviceMoney = new Map<string, { sum: number; n: number }>()
+  if (money) {
+    for (const m of matches) {
+      const fee = Number(m.bondlio_fee ?? 0)
+      if (fee > 0 && inR(m.start_date)) {
+        const v = conv(fee, feeCur(m)), key = m.service_type?.trim() || '', row = serviceMoney.get(key) ?? { sum: 0, n: 0 }
+        revenue += v; sales++
+        if (m.fee_waived_amount == null) {
+          const paid = Math.min(fee, (instOf.get(m.id) ?? []).filter(i => i.paid).reduce((s, i) => s + instEquiv(i, m), 0))
+          feePaid += conv(paid, feeCur(m)); feeLeft += conv(fee - paid, feeCur(m))
+        }
+        serviceMoney.set(key, { sum: row.sum + v, n: row.n + 1 })
+      }
+      for (const i of instOf.get(m.id) ?? []) {
+        const d = i.paid_date ?? i.due_date
+        if (!i.paid || !inR(d)) continue
+        const v = conv(instEquiv(i, m), feeCur(m))
+        income += v; addMonth(d, 'a', v)
+        if (!cashNames.has(i.account ?? '')) bank += v
       }
     }
-    for (const e of money.exp) if (inR(e.expense_date)) { spent += conv(Number(e.amount) || 0, e.currency); spentN++ }
-    for (const r of fin.receivables) { toCollect += conv(r.remaining, r.cur); late += conv(r.late, r.cur) }
+    for (const e of money.exp) if (inR(e.expense_date)) { const v = conv(Number(e.amount) || 0, e.currency); spent += v; addMonth(e.expense_date, 'b', v) }
   }
-  // Borç: kişisel hesaplardan eksiye düşenler (Kasa & Hesaplar ile aynı hesap, tüm zamanlar)
-  let debt = 0
-  const debtors: string[] = []
-  if (money) {
-    const bal = new Map<string, number>()
-    const add = (acc: string | null, cur: string | null, v: number) => {
-      if (!acc) return
-      const key = acc + '|' + (cur || 'TRY')
-      bal.set(key, (bal.get(key) ?? 0) + v)
+  const pointName = new Intl.DateTimeFormat(locale, { day: daily ? 'numeric' : undefined, month: 'short', timeZone: 'UTC' })
+  const months = (() => {
+    const keys = [...byMonth.keys()].sort()
+    if (!keys.length) return []
+    const out = [], end = (range.to ?? today).slice(0, cut), last = keys.at(-1)! > end ? keys.at(-1)! : end
+    for (let d = new Date((daily ? range.from! : keys[0] + '-01') + 'T00:00:00Z'); d.toISOString().slice(0, cut) <= last; daily ? d.setUTCDate(d.getUTCDate() + 1) : d.setUTCMonth(d.getUTCMonth() + 1)) {
+      const key = d.toISOString().slice(0, cut)
+      out.push({ key, label: pointName.format(d), ...(byMonth.get(key) ?? { a: 0, b: 0 }) })
     }
+    return daily ? out : out.slice(-12)
+  })()
+
+  // Borçlarımız (bugün): aracı hakedişleri + kişilerin cebinden ödedikleri + ödenmemiş maaşlar
+  let owedAgents = 0, owedPeople = 0, owedSalaries = 0
+  if (money) {
+    const paidRows = money.inst.filter(i => i.paid)
+    for (const m of matches) for (const side of ['employer', 'candidate'] as const) {
+      if (!m[`${side}_agent_id`] || m[`${side}_agent_paid`] || m.fee_waived_amount != null || !commissionEarned(m, paidRows)) continue
+      const share = Number(m.bondlio_fee ?? 0) * Number(m[`${side}_agent_rate`] ?? 0) / 100
+      const part = money.exp.filter(e => e.match_id === m.id && e.commission_side === side).reduce((s, e) => s + Number(e.debt_amount ?? 0), 0)
+      owedAgents += conv(Math.max(0, share - part), feeCur(m))
+    }
+    const bal = new Map<string, number>()
+    const add = (acc: string | null, cur: string | null, v: number) => { if (acc) bal.set(`${acc}|${cur || 'TRY'}`, (bal.get(`${acc}|${cur || 'TRY'}`) ?? 0) + v) }
     for (const i of money.inst) if (i.paid) add(i.account, i.currency, Number(i.amount))
     for (const e of money.exp) add(e.account, e.currency, -(Number(e.amount) || 0))
-    for (const t of money.trs) { add(t.from_account, t.currency, -Number(t.amount)); add(t.to_account, t.currency, Number(t.amount)) }
+    for (const x of money.trs) { add(x.from_account, x.currency, -Number(x.amount)); add(x.to_account, x.currency, Number(x.amount)) }
     const personal = new Set(lookups.accounts.filter(a => a.code === 'personal').map(a => a.name))
-    for (const [key, v] of bal) {
-      const [acc, cur] = key.split('|')
-      if (personal.has(acc) && v < -0.004) { debt += conv(-v, cur); if (!debtors.includes(acc)) debtors.push(acc) }
+    for (const [key, v] of bal) { const [acc, cur] = key.split('|'); if (personal.has(acc) && v < -0.004) owedPeople += conv(-v, cur) }
+    for (const p of money.payables) {
+      const done = money.exp.filter(e => e.payable_id === p.id).reduce((s, e) => s + Number(e.debt_amount ?? e.amount), 0)
+      owedSalaries += conv(Math.max(0, Number(p.amount) - done), p.currency)
     }
   }
+  const owed = owedAgents + owedPeople + owedSalaries
 
-  // ── Talepler & adaylar ──
-  const openOrders = base?.orders.filter(isOpenRequest) ?? []
-  const newOrders = base?.orders.filter(o => inR(o.created_at)).length ?? 0
-  const placements = base?.matches.filter(m => inR(m.start_date)).length ?? 0
-  const newCands = base?.cands.filter(c => inR(c.apply_date ?? c.created_at)) ?? []
-  const waiting = base?.rcs.filter(r => ['Önerildi', 'Sunuldu', 'Görüşme', 'Görüşme - Olumlu'].includes(r.status)).length ?? 0
-  const unsent = openOrders.filter(o => !o.request_candidates.some(c => c.status !== 'Önerildi')).length
-  const replacements = base?.matches.filter(m => m.replacement_requested) ?? []
-  const activePlacements = base?.matches.filter(m => m.is_active).length ?? 0
-  const endedPlacements = base?.matches.filter(m => m.is_active === false).length ?? 0
-  // Yerleşme oranı: kapanan taleplerden kazanılan (dönemde açılan talepler)
-  const periodOrders = base?.orders.filter(o => inR(o.created_at)) ?? []
-  const won = periodOrders.filter(o => o.stage === 'Yerleşti').length
-  const lost = periodOrders.filter(o => ['Anlaşamadılar', 'Vazgeçti'].includes(o.stage ?? '')).length
-  const winRate = won + lost ? Math.round((won / (won + lost)) * 100) : null
-  // Ortalama yerleştirme süresi: talebin açılışından yerleşmenin başlangıcına (dönemde başlayan yerleşmeler)
-  const orderCreated = new Map((base?.orders ?? []).map(o => [o.id, o.created_at]))
-  const fillDays = (base?.matches ?? []).flatMap(m => {
-    const c = m.request_id != null ? orderCreated.get(m.request_id) : null
+  // ── Talepler, adaylar, müşteriler ──
+  const periodOrders = orders.filter(o => inR(o.created_at))
+  const lostOrders = periodOrders.filter(isMissed)
+  const lostCount = (k: LostAt) => lostOrders.filter(o => lostAt(o) === k).length
+  const rcs = (base?.rcs ?? []).filter(r => inR(r.updated_at ?? r.created_at))
+  const rcCount = (k: string) => rcs.filter(r => r.status === k).length
+  const rcRows = (group?: string) => RC_STATUS.filter(s => !group || s.group === group).map(s => ({ label: t(s.tr, s.en), value: rcCount(s.key), color: s.color }))
+  const groupCount = (g: string) => rcRows(g).reduce((s, r) => s + r.value, 0)
+  const waitingReply = (base?.rcs ?? []).filter(r => ['Önerildi', 'Sunuldu', 'Görüşme', 'Görüşme - Olumlu'].includes(r.status)).length
+  const replacements = matches.filter(m => m.replacement_requested).sort((a, b) => (b.replacement_requested_on ?? '').localeCompare(a.replacement_requested_on ?? ''))
+  const working = matches.filter(m => m.is_active).length
+  const alerts = orders.filter(o => isOpenRequest(o) && o.alert_date && (daysUntil(o.alert_date) ?? -1) >= 0 && daysUntil(o.alert_date)! <= 2)
+    .sort((a, b) => `${a.alert_date}${a.alert_time ?? ''}`.localeCompare(`${b.alert_date}${b.alert_time ?? ''}`))
+  const cands = base?.cands ?? [], pool = cands.filter(c => !c.blacklist), blacklisted = cands.length - pool.length
+  const newCands = cands.filter(c => inR(c.apply_date ?? c.created_at))
+  const openedAt = new Map(orders.map(o => [o.id, o.created_at]))
+  const fillDays = matches.flatMap(m => {
+    const c = m.request_id != null ? openedAt.get(m.request_id) : null
     if (!c || !m.start_date || !inR(m.start_date)) return []
     const d = (new Date(m.start_date).getTime() - new Date(c.slice(0, 10)).getTime()) / 86400000
     return d >= 0 ? [d] : []
   })
   const avgFill = fillDays.length ? Math.round(fillDays.reduce((a, b) => a + b, 0) / fillDays.length) : null
-  const activeEmployers = new Set([...openOrders.map(o => o.employer_id), ...(base?.matches.filter(m => m.is_active).map(m => m.employer_id) ?? [])]
-    .filter(x => x != null)).size
-  const rcInRange = base?.rcs.filter(r => inR(r.updated_at ?? r.created_at)) ?? []
-  const rcCount = (k: string) => rcInRange.filter(r => r.status === k).length
-  const groupCount = (g: 'wait' | 'good' | 'bad') => RC_STATUS.filter(s => s.group === g).reduce((s, x) => s + rcCount(x.key), 0)
-  const pool = base?.cands.filter(c => !c.blacklist) ?? []
-  const poolCount = (k: string) => pool.filter(c => (c.availability ?? '') === k).length
-  const blacklisted = base?.cands.filter(c => c.blacklist).length ?? 0
 
-  const tally = (values: (string | null | undefined)[]) => {
-    const map = new Map<string, number>()
-    for (const v of values) { const k = v?.trim() || '—'; map.set(k, (map.get(k) ?? 0) + 1) }
-    return [...map.entries()].sort((a, b) => (a[0] === '—' ? 1 : 0) - (b[0] === '—' ? 1 : 0) || b[1] - a[1])
+  // Müşteri durumu: her müşteri tek grupta (yukarıdan ilk uyan)
+  const employers = base?.employers ?? []
+  const own = <T extends { employer_id: number | null }>(list: T[]) => {
+    const map = new Map<number, T[]>()
+    for (const x of list) if (x.employer_id != null) map.set(x.employer_id, [...(map.get(x.employer_id) ?? []), x])
+    return map
   }
-  const nations = tally(newCands.map(c => c.origin_country))
-  const services = tally(base?.orders.filter(o => inR(o.created_at)).map(o => o.service) ?? [])
+  const ordersOf = own(orders), matchesOf = own(matches)
+  const employerState = (id: number) => {
+    const os = ordersOf.get(id) ?? [], ms = matchesOf.get(id) ?? []
+    if (ms.some(m => m.replacement_requested)) return 'replace'
+    if (os.some(o => outcomeOf(o) === 'waiting')) return 'open'
+    if (ms.some(m => m.is_active)) return 'working'
+    if (ms.length) return 'past'
+    return os.length ? 'lost' : 'none'
+  }
+  const states = employers.map(e => employerState(e.id))
+  const employerRows = ([
+    ['working', 'Çalışanı var', 'Has a worker', P.sage], ['open', 'Aday bekliyor', 'Waiting for an applicant', P.sand], ['replace', 'Değişim bekliyor', 'Waiting for a replacement', P.peach],
+    ['past', 'Yerleşmesi bitti', 'Placement ended', P.blue], ['lost', 'Talebi kapandı, yerleşmedi', 'Order closed, not placed', P.rose], ['none', 'Talebi yok', 'No order', P.slate],
+  ] as const).map(([k, tr, en, color]) => ({ label: t(tr, en), value: states.filter(s => s === k).length, color }))
 
-  const loading = !base && !failed
-  const orderKpis = (
-    <>
-      <Kpi icon={ClipboardList} color="#87bac8" label={tx(lang, 'Yeni talep', 'New orders')} value={newOrders} sub={tx(lang, 'bu dönemde', 'in this period')} />
-      <Kpi icon={Link2} color="#82bcab" label={tx(lang, 'Yerleşme', 'Placements')} value={placements} sub={tx(lang, 'bu dönemde başlayan', 'started in period')} />
-      <Kpi icon={UserPlus} color="#92b1f5" label={tx(lang, 'Yeni aday', 'New applicants')} value={newCands.length} sub={tx(lang, 'bu dönemde', 'in this period')} />
-      <Kpi icon={Briefcase} color="#87bac8" label={tx(lang, 'Açık talep', 'Open orders')} value={openOrders.length}
-        sub={unsent ? tx(lang, `${unsent} talebe aday sunulmadı`, `${unsent} with no applicant sent`) : tx(lang, 'şu an', 'right now')} subColor={unsent ? C.red : undefined} />
-      <Kpi icon={Hourglass} color="#daa984" label={tx(lang, 'Cevap bekleyen aday', 'Awaiting reply')} value={waiting} sub={tx(lang, 'önerildi · sunuldu · görüşme', 'suggested · presented · interview')} />
-      <Kpi icon={AlertTriangle} color="#d0b183" label={tx(lang, 'Değişim talebi', 'Replacement requests')} value={replacements.length} sub={tx(lang, 'şu an', 'right now')} />
-    </>
-  )
+  // Kaynaklar
+  const newEmployers = employers.filter(e => inR(e.created_at))
+  const wonBy = new Set(orders.filter(o => outcomeOf(o) === 'won').map(o => o.employer_id))
+  const placedCands = new Set((base?.placed ?? []).map(p => p.candidate_id))
+  const missingLabel = t('Girilmemiş', 'Not entered')
+  const named = (rows: [string, number][], items: Parameters<typeof showName>[1], note?: (name: string) => ReactNode) => rows.map(([n, v]) => ({
+    key: n || 'none', label: n ? showName(n, items, lang) : missingLabel, value: v, color: n ? undefined : P.slate, note: note?.(n),
+  }))
+  const leads = (base?.leads ?? []).filter(l => inR(l.created_at)), apps = (base?.apps ?? []).filter(a => inR(a.created_at))
+  const web = [
+    { title: t('Web · İşveren', 'Web · Employer'), href: '/dashboard/leads', color: P.peach, all: leads.length, added: leads.filter(l => l.employer_id != null).length, addedLabel: t('müşteri oldu', 'became clients'), won: leads.filter(l => l.employer_id != null && wonBy.has(l.employer_id)).length },
+    { title: t('Web · Aday', 'Web · Applicant'), href: '/dashboard/applications', color: P.teal, all: apps.length, added: apps.filter(a => a.candidate_id != null).length, addedLabel: t('adaylara eklendi', 'added to applicants'), won: apps.filter(a => a.candidate_id != null && placedCands.has(a.candidate_id)).length },
+  ]
+  const services = [...serviceMoney.entries()].sort((a, b) => b[1].sum - a[1].sum)
+  const serviceRows = services.map(([n, s]) => ({ key: n || 'none', label: n ? showName(n, lookups.services, lang) : missingLabel, value: s.sum, note: t(`${s.n} yerleşme`, `${s.n} placements`) }))
 
-  // Aracılar genel bakışı görmez; menü onları Adaylar sayfasına yönlendirir
-  if (userRole === 'agent') return null
+  const inPeriod = t('bu dönemde', 'in this period'), now = t('şu an', 'right now')
+  const net = income - spent
+  const trend = (pick: (m: { a: number; b: number }) => number) => months.map(m => ({ label: m.label, value: pick(m) }))
+  const placedNote = (n: number) => (n ? t(`${n} yerleşen`, `${n} placed`) : null)
+  const pct = (v: number, all: number) => (all ? v / all : null)
 
   return (
-    <div className="space-y-4">
-      {/* Başlık + dönem + para birimi + kurlar */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-bold mr-auto" style={{ color: C.text }}>{tx(lang, 'Genel Bakış', 'Dashboard')}</h1>
-          {canSeeMoney && currencyChoices.length > 1 && (
-            <div className="flex rounded-xl p-1 bg-white" style={{ border: `1px solid ${C.border}` }} aria-label={tx(lang, 'Para birimi', 'Currency')}>
-              {currencyChoices.map(c => (
-                <button key={c} type="button" onClick={() => setTarget(c)} aria-pressed={target === c}
-                  className="px-2.5 py-1 rounded-lg text-xs font-semibold" style={target === c ? { background: C.brand, color: '#fff' } : { color: 'var(--muted2)' }}>
-                  {c}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
-          {bulletin && (
-            <a href="https://www.tcmb.gov.tr/kurlar/kurlar_tr.html" target="_blank" rel="noreferrer" title={tx(lang, 'TCMB döviz alış kuru', 'CBRT forex buying rate')}
-              className="ml-auto flex flex-wrap items-center gap-1.5 rounded-xl bg-white px-2 py-1 hover:border-orange-300" style={{ border: `1px solid ${C.border}` }}>
-              <span className="text-[10px] font-semibold leading-tight" style={{ color: C.muted }}>TCMB<br />{fmtDate(bulletin.date)}</span>
-              {bulletin.rates.map(r => (
-                <span key={r.currency} className="rounded-lg px-2 py-0.5 text-center leading-tight" style={{ background: 'var(--bg2)' }}>
-                  <span className="block text-[10px] font-semibold" style={{ color: C.muted }}>{r.currency}</span>
-                  <span className="block text-sm font-bold tabular-nums" style={{ color: C.text }}>{r.rate.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
-                </span>
-              ))}
-            </a>
-          )}
-        </div>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl font-bold" style={{ color: C.text }}>{t('Genel Bakış', 'Dashboard')}</h1>
+        {canSeeMoney && currencyChoices.length > 1 && (
+          <div className="flex rounded-xl bg-white p-1" style={{ border: `1px solid ${C.border}` }} role="group" aria-label={t('Para birimi', 'Currency')}>
+            {currencyChoices.map(c => (
+              <button key={c} type="button" onClick={() => setTarget(c)} aria-pressed={target === c}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${target === c ? 'brand-soft' : ''}`} style={target === c ? undefined : { color: 'var(--muted2)' }}>{c}</button>
+            ))}
+          </div>
+        )}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
+        {bulletin && (
+          <a href="https://www.tcmb.gov.tr/kurlar/kurlar_tr.html" target="_blank" rel="noreferrer" title={t('TCMB döviz alış kuru', 'CBRT forex buying rate')}
+            className="flex flex-wrap items-center gap-1.5 rounded-xl bg-white px-2 py-1 sm:ml-auto" style={{ border: `1px solid ${C.border}` }}>
+            <span className="text-[10px] font-semibold leading-tight" style={{ color: C.muted }}>TCMB<br />{fmtDate(bulletin.date)}</span>
+            {bulletin.rates.map(r => (
+              <span key={r.currency} className="rounded-lg px-2 py-0.5 text-center leading-tight" style={{ background: 'var(--bg2)' }}>
+                <span className="block text-[10px] font-semibold" style={{ color: C.muted }}>{r.currency}</span>
+                <span className="block text-xs tabular-nums" style={{ color: C.text }}>{r.rate.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </span>
+            ))}
+          </a>
+        )}
+      </div>
+      {failed && <Card><Empty>{t('Veriler yüklenemedi. Sayfayı yenileyin.', 'Could not load the data. Refresh the page.')}</Empty></Card>}
+      {!base && !failed && <Card><Empty>{t('Yükleniyor…', 'Loading…')}</Empty></Card>}
 
-      {failed && <Card><Empty>{tx(lang, 'Veri yüklenemedi. Sayfayı yenileyin.', 'Could not load data. Refresh the page.')}</Empty></Card>}
-      {loading && <Card><Empty>{tx(lang, 'Yükleniyor…', 'Loading…')}</Empty></Card>}
-
-      {/* Kişiler */}
       {base && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          <Kpi icon={Building2} color="#e1a086" label={tx(lang, 'Müşteri (işveren)', 'Clients (employers)')} value={base.employerCount}
-            sub={tx(lang, `${activeEmployers} aktif`, `${activeEmployers} active`)} tip={tx(lang, 'Aktif = açık talebi ya da süren yerleşmesi olan', 'Active = has an open order or an ongoing placement')} href="/dashboard/employers" />
-          <Kpi icon={Users} color="#92b1f5" label={tx(lang, 'Aday', 'Applicants')} value={pool.length}
-            sub={tx(lang, `${poolCount('Havuzda')} müsait`, `${poolCount('Havuzda')} available`)} href="/dashboard/candidates" />
-          <Kpi icon={Handshake} color="#be9df6" label={tx(lang, 'Aktif aracı', 'Active agents')} value={base.activeAgents}
-            sub={tx(lang, `toplam ${base.agentCount}`, `of ${base.agentCount}`)} href={userRole === 'agent' ? undefined : '/dashboard/agents'} />
-          <Kpi icon={Activity} color="#82bcab" label={tx(lang, 'Çalışan yerleşme', 'Ongoing placements')} value={activePlacements}
-            sub={tx(lang, `${endedPlacements} biten`, `${endedPlacements} ended`)} tip={tx(lang, 'Şu an işverenin yanında çalışan adaylar', 'Applicants working at an employer right now')} />
-          <Kpi icon={Percent} color="#8ac09e" label={tx(lang, 'Kazanma oranı', 'Win rate')} value={winRate == null ? '—' : `%${winRate}`}
-            sub={tx(lang, `${won} kazanılan · ${lost} kaybedilen`, `${won} won · ${lost} lost`)} tip={tx(lang, 'Bu dönemde açılıp sonuçlanan taleplerin kaçı yerleşmeyle bitti', 'Of orders opened in this period and closed, how many ended in a placement')} />
-          <Kpi icon={Timer} color="#87bac8" label={tx(lang, 'Ort. yerleşme süresi', 'Avg. time to place')} value={avgFill == null ? '—' : tx(lang, `${avgFill} gün`, `${avgFill} days`)}
-            sub={tx(lang, `${fillDays.length} yerleşmenin ortalaması`, `average of ${fillDays.length} placements`)} tip={tx(lang, 'Talebin açıldığı günden adayın işe başladığı güne (bu dönemde başlayanlar)', 'From the day the order was opened to the start date (placements started in this period)')} />
-        </div>
-      )}
+        <>
+          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_16rem]">
+            <div className="grid min-w-0 grid-cols-1 content-start gap-3">
+              {/* ── Alacaklar: en önemlisi, en üstte ── */}
+              {canSeeMoney && (
+                <section className="brick-card grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 rounded-2xl p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" style={{ color: 'var(--ink-owe)' }}>
+                  <div className="flex min-w-0 flex-col">
+                    <p className="flex items-center gap-2 text-[13px] font-normal"><HandCoins size={16} />{t('Alacaklarımız', 'Owed to us')}</p>
+                    <Figure size="xl" color="var(--ink-owe)">{money ? fmt(toCollect) : '…'}</Figure>
+                    <p className="text-[11px]">{t(`${debtors.length} müşteri borçlu · bugün itibarıyla`, `${debtors.length} clients owe · as of today`)}</p>
+                    <div className="mt-3 flex h-1.5 gap-1" aria-hidden="true">
+                      {late > 0.5 && <span className="rounded-full" style={{ flexGrow: late, background: 'var(--ink-late)' }} />}
+                      {toCollect - late > 0.5 && <span className="rounded-full" style={{ flexGrow: toCollect - late, background: P.peach }} />}
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      {([[t('Vadesi geçen', 'Overdue'), late, 'var(--ink-late)'], [t('Vadesi gelecek', 'Not due yet'), toCollect - late, undefined]] as const).map(([l, v, c]) => (
+                        <div key={l} className="min-w-0 rounded-xl px-3 py-1.5" style={{ background: 'color-mix(in srgb, var(--tx) 7%, transparent)' }}>
+                          <p className="text-[11px]">{l}</p><p className="truncate text-lg tabular-nums" style={{ fontWeight: 300, color: c }}>{fmt(v)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="mb-2 flex items-center text-[13px] font-normal">{t('Borçlu listesi', 'Debtors')}
+                      <Link href="/dashboard/collections" className="ml-auto inline-flex items-center gap-1 text-[11px] font-normal hover:underline">{t('Tahsilatlar', 'Collections')} <ArrowRight size={12} /></Link></p>
+                    {!money ? <p className="text-xs">{t('Yükleniyor…', 'Loading…')}</p> : !debtors.length ? <p className="text-xs">{t('Alınacak para yok', 'Nothing to collect')}</p> : (
+                      <ul className="max-h-60 space-y-1 overflow-y-auto">{debtors.map(r => {
+                        const days = daysUntil(r.due)
+                        return <Row key={r.m.id} glass href={`/dashboard/employers/${r.m.employer_id}`} title={r.m.employers?.full_name} sub={r.m.candidates?.full_name}
+                          value={fmt(r.left, r.cur)} noteTone={r.late > 0 ? 'var(--ink-late)' : undefined}
+                          note={r.late > 0 ? t(`${fmt(r.late, r.cur)} gecikmiş`, `${fmt(r.late, r.cur)} overdue`) : r.due ? `${t('Vade', 'Due')} ${fmtDate(r.due)}${days != null && days <= 7 ? (days === 0 ? t(' (bugün)', ' (today)') : t(` (${days} gün)`, ` (${days} days)`)) : ''}` : t('Vade girilmemiş', 'No due date')} />
+                      })}</ul>
+                    )}
+                  </div>
+                </section>
+              )}
 
-      {/* Para */}
-      {canSeeMoney && base && (
-        <section className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-            <Kpi icon={TrendingUp} color="var(--tx)" label={tx(lang, 'Ciro', 'Revenue')} value={money ? fmt(earned) : '…'}
-              sub={tx(lang, `${earnedN} yerleşme`, `${earnedN} placements`)} tip={tx(lang, 'Bu dönemde başlayan yerleşmelerin Bondlio ücreti', 'Bondlio fee of placements that started in this period')} />
-            <Kpi icon={Wallet} color="#8ac09e" label={tx(lang, 'Tahsil edilen', 'Collected')} value={money ? fmt(collected) : '…'}
-              sub={tx(lang, `${collectedN} ödeme`, `${collectedN} payments`)} tip={tx(lang, 'Bu dönemde ödenen taksitler', 'Installments paid in this period')} />
-            <Kpi icon={Receipt} color="#dc8e8e" label={tx(lang, 'Giderler', 'Expenses')} value={money ? fmt(spent) : '…'}
-              sub={tx(lang, `${spentN} gider`, `${spentN} expenses`)} />
-            <Kpi icon={HandCoins} color={collected - spent < 0 ? '#dc8e8e' : '#87bbb7'} label={tx(lang, 'Net (tahsil − gider)', 'Net (collected − expenses)')}
-              value={money ? fmt(collected - spent) : '…'} />
-            <Kpi icon={Hourglass} color="#e1a086" highlight label={tx(lang, 'Alacak', 'Receivable')} value={money ? fmt(toCollect) : '…'}
-              sub={late > 0.5 ? tx(lang, `${fmt(late)} gecikmiş`, `${fmt(late)} overdue`) : tx(lang, `${fin?.receivables.length ?? 0} yerleşme · bugün itibarıyla`, `${fin?.receivables.length ?? 0} placements · as of today`)}
-              subColor={late > 0.5 ? C.red : undefined} href="/dashboard/collections" />
-            <Kpi icon={Scale} color="#dc8e8e" label={tx(lang, 'Borç', 'Payable')} value={money ? fmt(debt) : '…'}
-              sub={debtors.length ? tx(lang, `kişilere · ${debtors.length} hesap`, `to people · ${debtors.length} accounts`) : tx(lang, 'borç yok', 'nothing owed')}
-              tip={tx(lang, 'Kişilerin şirket için kendi cebinden ödediği, geri ödenecek para (Kasa & Hesaplar)', 'Company costs people paid themselves, to be paid back (Cash & Accounts)')} href="/dashboard/cash" />
+              {canSeeMoney && money && (
+                <>
+                  {/* ── Gelir, gider, net, borçlarımız ── */}
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <MoneyCard href="/dashboard/collections" icon={<TrendingUp size={15} color={ink(P.sage)} />} label={t('Gelir', 'Income')} sub={t('tahsil edilen', 'collected')} value={fmt(income)}><Trend title={t('Aylara göre gelir', 'Income by month')} points={trend(m => m.a)} color={P.sage} fmt={fmt} /></MoneyCard>
+                    <MoneyCard href="/dashboard/expenses" icon={<TrendingDown size={15} color={ink(P.rose)} />} label={t('Gider', 'Expenses')} sub={inPeriod} value={fmt(spent)}><Trend title={t('Aylara göre gider', 'Expenses by month')} points={trend(m => m.b)} color={P.rose} fmt={fmt} /></MoneyCard>
+                    <MoneyCard href="/dashboard/cash" icon={<Wallet size={15} color={ink(P.blue)} />} label={t('Net', 'Net')} sub={t('gelir − gider', 'income − expenses')} value={fmt(net)}><Trend title={t('Aylara göre net', 'Net by month')} points={trend(m => m.a - m.b)} color={P.blue} fmt={fmt} /></MoneyCard>
+                    <Panel>
+                      <p className="flex items-center gap-1.5 text-[13px] font-normal" style={{ color: C.text }}><Scale size={15} color={ink(P.mauve)} />{t('Borçlarımız', 'We owe')}</p>
+                      <Figure>{fmt(owed)}</Figure>
+                      <ul className="mt-auto space-y-1 pt-2 text-[11px]">
+                        {([[t('Aracılara', 'Agents'), owedAgents, '/dashboard/agents'], [t('Kişilere', 'People'), owedPeople, '/dashboard/cash'], [t('Maaşlar', 'Salaries'), owedSalaries, '/dashboard/salaries']] as const).map(([l, v, href]) => (
+                          <li key={l}><Link href={href} className="flex items-baseline justify-between gap-2 hover:underline"><span style={{ color: C.muted }}>{l}</span><span className="text-[13px] tabular-nums" style={{ color: C.text }}>{fmt(v)}</span></Link></li>
+                        ))}
+                      </ul>
+                    </Panel>
+                  </div>
+
+                  {/* ── İnce yaylar ── */}
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                    <Panel title={t('Kâr / Gider', 'Profit / Expenses')} icon={<Wallet size={15} color={ink(P.peach)} />}>
+                      {net >= 0
+                        ? <Gauge show={fmt} slices={[{ label: t('Net kâr', 'Net profit'), value: net }, { label: t('Gider', 'Expenses'), value: spent }]} share={pct(net, income)} />
+                        : <Gauge show={fmt} slices={[{ label: t('Gelir', 'Income'), value: income }, { label: t('Gider', 'Expenses'), value: spent, color: P.rose }]} share={pct(income, spent)} label={t('karşılanan', 'covered')}
+                          message={t(`Gider gelirden ${fmt(-net)} fazla.`, `Expenses exceed income by ${fmt(-net)}.`)} />}
+                    </Panel>
+                    <Panel title={t('Ödenen / Ödenmeyen', 'Paid / Unpaid')} icon={<Banknote size={15} color={ink(P.sage)} />}>
+                      <Gauge show={fmt} color={P.sage} slices={[{ label: t('Ödenen', 'Paid'), value: feePaid }, { label: t('Ödenmeyen', 'Unpaid'), value: feeLeft, color: P.rose }]}
+                        message={t(`Ciro ${fmt(revenue)} · ${sales} yerleşme`, `Revenue ${fmt(revenue)} · ${sales} placements`)} />
+                    </Panel>
+                    <Panel title={t('Banka / Nakit', 'Bank / Cash')} icon={<CreditCard size={15} color={ink(P.teal)} />}>
+                      <Gauge show={fmt} color={P.teal} slices={[{ label: t('Banka', 'Bank'), value: bank }, { label: t('Nakit', 'Cash'), value: income - bank, color: P.sand }]} message={t('Tahsilat hangi hesaba girdi', 'Where collections were received')} />
+                    </Panel>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* ── Sağ sütun: istatistikler ── */}
+            <Panel className="gap-4">
+              <Trio items={[[t('Müşteri', 'Clients'), employers.length, '/dashboard/employers'], [t('Aday', 'Applicants'), pool.length, '/dashboard/candidates'], [t('Aracı', 'Agents'), base.agents.filter(a => a.active !== false).length, '/dashboard/agents']]} />
+              <div className="grid grid-cols-2 gap-2">
+                {([[working, t('çalışan yerleşme', 'ongoing placements')], [avgFill ?? '—', t('günde yerleşme (ort.)', 'days to place (avg.)')]] as const).map(([v, l]) => (
+                  <div key={l}><p className="text-[2.1rem] leading-tight tabular-nums" style={{ color: C.text, fontWeight: 300, letterSpacing: '-0.03em' }}>{v}</p><p className="text-[11px] leading-tight" style={{ color: C.muted }}>{l}</p></div>
+                ))}
+              </div>
+              <div>
+                <p className="mb-1.5 text-[11px]" style={{ color: C.muted }}>{inPeriod}</p>
+                <Trio items={[[t('Yeni talep', 'New orders'), periodOrders.length], [t('Yeni aday', 'New appl.'), newCands.length], [t('Yerleşme', 'Placements'), matches.filter(m => inR(m.start_date)).length]]} />
+              </div>
+              {([[t('İşveren durumları', 'Employer status'), employerRows], [t('Aday havuzu', 'Applicant pool'), POOL.map(p => ({ label: t(p.tr, p.en), value: pool.filter(c => (c.availability ?? '') === p.key).length, color: p.color }))]] as const).map(([title, rows]) => (
+                <div key={title} className="space-y-2.5">
+                  <p className="text-[13px] font-normal" style={{ color: C.text }}>{title} <span className="text-[11px] font-normal" style={{ color: C.muted }}>· {now}</span></p>
+                  <Segments rows={rows} />
+                  <ul className="space-y-1 text-xs">
+                    {rows.filter(r => r.value > 0).map(r => (
+                      <li key={r.label} className="flex items-center gap-2"><span className="size-1.5 shrink-0 rounded-full" style={{ background: r.color }} /><span className="min-w-0 flex-1 truncate" style={{ color: C.muted }} title={r.label}>{r.label}</span><span className="text-[15px] leading-tight tabular-nums" style={{ color: C.text, fontWeight: 300 }}>{r.value}</span></li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {blacklisted > 0 && <p className="flex items-center gap-1 text-[11px]" style={{ color: C.muted }}><Flag size={12} color={ink(P.rose)} /> {t(`${blacklisted} aday kara listede (sayılmadı)`, `${blacklisted} blacklisted (not counted)`)}</p>}
+            </Panel>
           </div>
           {missing.size > 0 && (
-            <p className="text-xs flex items-center gap-1" style={{ color: C.amber }}>
-              <AlertTriangle size={13} /> {tx(lang, 'Kur bulunamadı, toplama katılmadı:', 'No rate found, left out of totals:')} {[...missing].join(', ')}
+            <p className="flex items-center gap-1 text-xs" style={{ color: 'var(--ink-wait)' }}>
+              <AlertTriangle size={13} /> {t('Kur bulunamadı, toplama katılmadı:', 'No rate found, left out of totals:')} {[...missing].join(', ')}
             </p>
           )}
 
-          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-            <Card title={tx(lang, 'Borçlu listesi', 'Debtors')} icon={<HandCoins size={16} color="#e1a086" />} tint="rgba(255,241,230,0.13)"
-                        action={<Link href="/dashboard/collections" className="text-xs font-semibold inline-flex items-center gap-1" style={{ color: C.brand }}>
-                          {tx(lang, 'Tahsilat', 'Collections')} <ArrowRight size={12} /></Link>}>
-                        {!fin ? <Empty>{tx(lang, 'Yükleniyor…', 'Loading…')}</Empty>
-                          : !fin.receivables.length ? <Empty>{tx(lang, 'Alınacak para yok', 'Nothing to collect')}</Empty> : (
-                            <ul className="divide-y divide-[var(--line)] max-h-80 overflow-y-auto">
-                              {fin.receivables.map(r => {
-                                const days = daysUntil(r.nextDue)
-                                return (
-                                  <li key={r.m.id}>
-                                    <Link href={`/dashboard/employers/${r.m.employer_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm hover:bg-orange-50">
-                                      <span className="min-w-0 flex-1" style={{ color: C.text }}>
-                                        <strong className="font-semibold">{r.m.employers?.full_name ?? '—'}</strong>
-                                        <span className="text-xs" style={{ color: C.muted }}> · {r.m.candidates?.full_name ?? '—'}</span>
-                                      </span>
-                                      <span className="text-xs whitespace-nowrap order-3 w-full sm:order-none sm:w-auto" style={{ color: r.late > 0 ? C.red : C.muted }}>
-                                        {r.late > 0 ? tx(lang, `${fmt(r.late, r.cur)} gecikmiş`, `${fmt(r.late, r.cur)} overdue`)
-                                          : r.nextDue ? `${tx(lang, 'Vade', 'Due')} ${fmtDate(r.nextDue)}${days != null && days <= 7 ? tx(lang, ` (${days} gün)`, ` (${days} days)`) : ''}`
-                                            : tx(lang, 'Taksit girilmemiş', 'No installments set')}
-                                      </span>
-                                      <strong className="tabular-nums whitespace-nowrap sm:w-28 text-right" style={{ color: '#e1a086' }}>{fmt(r.remaining, r.cur)}</strong>
-                                    </Link>
-                                  </li>
-                                )
-                              })}
-                            </ul>
-                          )}
-                      </Card>
-            <DashboardOrders part="tracking" orders={base.orders} today={todayIso()} lang={lang} filter={orderFilter} setFilter={setOrderFilter} />
-          </div>
-        </section>
-      )}
-
-      {/* Talepler & adaylar */}
-      {base && (
-        <>
-          {!canSeeMoney && <DashboardOrders part="tracking" orders={base.orders} today={todayIso()} lang={lang} filter={orderFilter} setFilter={setOrderFilter} />}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{orderKpis}</div>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={tx(lang, 'Taleplerdeki aday durumları', 'Applicant results in orders')} icon={<Users size={16} color="#87bac8" />} tint={TINT.requests}
-                          action={<span className="text-[11px]" style={{ color: C.muted }}>{tx(lang, 'dönemde güncellenen', 'updated in period')}</span>}>
-                          <div className="p-4 space-y-3">
-                            <div className="grid grid-cols-3 gap-2 text-center">
-                              {([['wait', 'Bekleyen', 'Waiting', '#daa984'], ['good', 'Seçilen / yerleşen', 'Selected / placed', '#8ac09e'], ['bad', 'Reddedilen / düşen', 'Rejected / dropped', '#dc8e8e']] as const).map(([g, trL, enL, col]) => (
-                                <div key={g} className="rounded-xl py-2" style={{ background: 'var(--bg2)' }}>
-                                  <p className="text-xl font-bold tabular-nums" style={{ color: col }}>{groupCount(g)}</p>
-                                  <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>{tx(lang, trL, enL)}</p>
-                                </div>
-                              ))}
-                            </div>
-                            <Bars rows={RC_STATUS.map(s => ({ label: tx(lang, s.tr, s.en), value: rcCount(s.key), color: s.color }))} empty={tx(lang, 'Bu dönemde hareket yok.', 'No activity in this period.')} />
-                          </div>
-                        </Card>
-            <DashboardOrders part="performance" orders={base.orders} today={todayIso()} lang={lang} filter={orderFilter} setFilter={setOrderFilter} />
+          {/* ── Talepler ── */}
+          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
+            <OrderTracking orders={orders} inPeriod={inR} lang={lang} className="xl:col-span-8" />
+            <OrderPerformance orders={periodOrders} today={today} lang={lang} className="xl:col-span-4" />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={tx(lang, 'Aday havuzu', 'Applicant pool')} icon={<Users size={16} color="#87bbb7" />} tint={TINT.candidates}
-                          action={<span className="text-[11px]" style={{ color: C.muted }}>{tx(lang, `şu an · ${pool.length} aday`, `now · ${pool.length} applicants`)}</span>}>
-                          <div className="p-4 space-y-2">
-                            <Bars rows={POOL.map(p => ({ label: tx(lang, p.tr, p.en), value: poolCount(p.key), color: p.color }))} empty="—" />
-                            {blacklisted > 0 && (
-                              <p className="text-[11px] flex items-center gap-1" style={{ color: C.muted }}>
-                                <Flag size={12} color={C.red} /> {tx(lang, `${blacklisted} aday kara listede (sayılmadı)`, `${blacklisted} blacklisted (not counted)`)}
-                              </p>
-                            )}
-                          </div>
-                        </Card>
-            <Card title={tx(lang, 'Adayların ülkesi (uyruk)', 'Applicants by country')} icon={<Flag size={16} color="#92b1f5" />} tint="rgba(232,240,254,0.13)"
-                          action={<span className="text-[11px]" style={{ color: C.muted }}>{kind === 'all' ? tx(lang, 'tüm adaylar', 'all applicants') : tx(lang, 'dönemde eklenen', 'added in period')}</span>}>
-                          <div className="p-4">
-                            <Bars rows={nations.map(([n, v], i) => ({ label: n === '—' ? tx(lang, 'Girilmemiş', 'Not entered') : showName(n, lookups.countries, lang), value: v, color: n === '—' ? 'rgba(203,213,225,0.13)' : PALETTE[i % PALETTE.length] }))}
-                              empty={tx(lang, 'Bu dönemde yeni aday yok.', 'No new applicants in this period.')} />
-                          </div>
-                        </Card>
+          <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2 xl:grid-cols-12">
+            <Panel title={t('Değişim talepleri', 'Replacement requests')} icon={<RefreshCw size={15} color={ink(P.sand)} />} className="xl:col-span-4" side={<span className="text-2xl leading-none tabular-nums" style={{ color: ink(P.sand), fontWeight: 300 }}>{replacements.length}</span>}>
+              {!replacements.length ? <p className="text-xs" style={{ color: C.muted }}>{t('Değişim talebi yok.', 'No replacement requests.')}</p> : (
+                <ul className="max-h-64 space-y-1 overflow-y-auto">{replacements.map(m => {
+                  const d = daysUntil(m.replacement_requested_on)
+                  return <Row key={m.id} href={`/dashboard/employers/${m.employer_id}`} title={m.employers?.full_name} sub={m.candidates?.full_name}
+                    value={d == null ? '—' : d === 0 ? t('bugün', 'today') : t(`${-d} gündür`, `${-d} days`)} tone={ink(P.sand)} note={fmtDate(m.replacement_requested_on) || t('tarih yok', 'no date')} />
+                })}</ul>
+              )}
+            </Panel>
+            <Panel title={t('Nereden kaybediyoruz?', 'Where do we lose?')} icon={<TrendingDown size={15} color={ink(P.rose)} />} className="xl:col-span-8" side={inPeriod}>
+              <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+                {([
+                  [t('Talebi kaybettiğimiz yer', 'Where the order was lost'), lostOrders.length, t('talep · kaybedilen + pasif', 'orders · lost + passive'), (Object.keys(LOST_LABEL) as LostAt[]).map(k => ({ label: t(...LOST_LABEL[k]), value: lostCount(k) })), P.rose],
+                  [t('Adayı kaybettiğimiz yer', 'Where the applicant was lost'), groupCount('bad'), t('aday', 'applicants'), rcRows('bad').map(r => ({ ...r, color: undefined })).sort((a, b) => b.value - a.value), P.peach],
+                ] as const).map(([title, n, unit, rows, color]) => (
+                  <div key={title}>
+                    <p className="text-xs" style={{ color: C.text }}>{title}</p>
+                    <p className="mb-2 text-[2rem] leading-tight tabular-nums" style={{ color: ink(color), fontWeight: 300 }}>{n} <span className="text-[11px]" style={{ color: C.muted }}>{unit}</span></p>
+                    <Lines rows={rows} color={color} empty={t('Kayıp yok.', 'Nothing lost.')} />
+                  </div>
+                ))}
+              </div>
+            </Panel>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card title={tx(lang, 'Talep edilen hizmetler', 'Services requested')} icon={<Briefcase size={16} color="#daa984" />} tint="rgba(255,243,196,0.13)"
-                          action={<span className="text-[11px]" style={{ color: C.muted }}>{tx(lang, 'dönemde açılan talepler', 'orders opened in period')}</span>}>
-                          <div className="p-4">
-                            <Bars rows={services.map(([n, v], i) => ({ label: n === '—' ? tx(lang, 'Girilmemiş', 'Not entered') : showName(n, lookups.services, lang), value: v, color: n === '—' ? 'rgba(203,213,225,0.13)' : PALETTE[(i + 3) % PALETTE.length] }))}
-                              empty={tx(lang, 'Bu dönemde talep yok.', 'No orders in this period.')} />
-                          </div>
-                        </Card>
-            <Card title={tx(lang, 'Yaklaşan alarmlar', 'Upcoming alerts')} icon={<Bell size={16} color="#dc8e8e" />}
-                          action={<span className="text-xs tabular-nums" style={{ color: C.muted }}>{base.alerts.length}</span>}>
-                          {!base.alerts.length ? <Empty>{tx(lang, 'Yaklaşan alarm yok.', 'No upcoming alerts.')}</Empty> : (
-                            <ul className="max-h-56 divide-y divide-[var(--line)] overflow-y-auto">
-                              {base.alerts.map(a => (
-                                <li key={a.id}>
-                                  <Link href={`/dashboard/employers/${a.employer_id}#order-${a.id}`} className="flex justify-between gap-2 px-4 py-2.5 text-sm hover:bg-orange-50">
-                                    <span className="font-medium" style={{ color: C.text }}>{a.employers?.full_name ?? '—'}</span>
-                                    <span className="shrink-0 text-xs tabular-nums text-red-700">{fmtDate(a.alert_date)} {a.alert_time?.slice(0, 5)}</span>
-                                  </Link>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </Card>
-            <Card title={tx(lang, 'Değişim talepleri', 'Replacement requests')} icon={<AlertTriangle size={16} color="#daa984" />}
-                          action={<span className="text-xs tabular-nums" style={{ color: C.muted }}>{replacements.length}</span>}>
-                          {!replacements.length ? <Empty>{tx(lang, 'Değişim talebi yok.', 'No replacement requests.')}</Empty> : (
-                            <ul className="max-h-56 divide-y divide-[var(--line)] overflow-y-auto">
-                              {replacements.map(r => (
-                                <li key={r.id}>
-                                  <Link href={`/dashboard/employers/${r.employer_id}`} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm hover:bg-orange-50">
-                                    <span style={{ color: C.text }}><strong className="font-medium">{r.employers?.full_name ?? '—'}</strong> · {r.candidates?.full_name ?? '—'}</span>
-                                    <span className="shrink-0 text-xs tabular-nums" style={{ color: '#daa984' }}>{r.replacement_requested_on ? fmtDate(r.replacement_requested_on) : tx(lang, 'tarih yok', 'no date')}</span>
-                                  </Link>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </Card>
+          {/* ── Hizmetler ── */}
+          <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-3">
+            {canSeeMoney && money && (
+              <Panel title={t('Hangi hizmet para getiriyor?', 'Which services bring in money?')} icon={<Briefcase size={15} color={ink(P.sage)} />} side={inPeriod}>
+                <p className="mb-3 flex items-baseline gap-2"><span className="text-[2rem] leading-tight tabular-nums" style={{ color: C.text, fontWeight: 300 }}>{revenue ? `${percent((services[0]?.[1].sum ?? 0) / revenue, lang)}` : '—'}</span><span className="truncate text-[11px]" style={{ color: C.muted }}>{serviceRows[0]?.label}</span></p>
+                <Lines rows={serviceRows} show={fmt} color={P.sage} empty={t('Bu dönemde yerleşme yok.', 'No placements in this period.')} />
+              </Panel>
+            )}
+            <Panel title={t('Talep edilen hizmetler', 'Services requested')} icon={<Briefcase size={15} color={ink(P.sand)} />} side={t(`${periodOrders.length} talep`, `${periodOrders.length} orders`)}>
+              <Lines rows={named(tally(periodOrders.map(o => o.service)), lookups.services)} color={P.sand} empty={t('Bu dönemde talep yok.', 'No orders in this period.')} />
+            </Panel>
+            <Panel title={t('Taleplerdeki aday durumları', 'Applicants in orders')} icon={<Users size={15} color={ink(P.teal)} />} side={t(`${rcs.length} aday`, `${rcs.length} applicants`)}>
+              <Trio items={[[t('Bekleyen', 'Waiting'), groupCount('wait')], [t('Olumlu', 'Positive'), groupCount('good')], [t('Düşen', 'Dropped'), groupCount('bad')]]} />
+              <div className="mt-3"><Segments rows={rcRows()} /></div>
+              <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                {rcRows().filter(r => r.value > 0).map(r => (
+                  <p key={r.label} className="flex items-center gap-1.5"><span className="size-1.5 shrink-0 rounded-full" style={{ background: r.color }} /><span className="min-w-0 flex-1 truncate" style={{ color: C.muted }} title={r.label}>{r.label}</span><span className="text-[15px] leading-tight tabular-nums" style={{ color: C.text, fontWeight: 300 }}>{r.value}</span></p>
+                ))}
+              </div>
+              <p className="mt-auto pt-3 text-[11px]" style={{ color: C.muted }}>{t(`Şu an cevap bekleyen: ${waitingReply} aday`, `Awaiting reply right now: ${waitingReply} applicants`)}</p>
+            </Panel>
+          </div>
+
+          {/* ── Kaynaklar ve uyruk ── */}
+          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <Panel title={t("Web'den gelenler", 'From the website')} icon={<Globe size={15} color={ink(P.blue)} />} side={inPeriod}>
+              <div className="space-y-5">
+                {web.map(w => (
+                  <Link key={w.title} href={w.href} className="block hover:opacity-85">
+                    <p className="flex items-baseline justify-between text-xs" style={{ color: C.text }}>{w.title}<span><span className="text-[1.7rem] leading-none tabular-nums" style={{ fontWeight: 300 }}>{w.all}</span> <span className="text-[11px]" style={{ color: C.muted }}>{t('geldi', 'received')}</span></span></p>
+                    {([[w.added, w.addedLabel], [w.won, t('yerleşti', 'placed')]] as const).map(([n, l]) => (
+                      <div key={l} className="mt-2">
+                        <p className="flex items-baseline justify-between text-xs" style={{ color: C.muted }}>{l}<span><span className="text-[17px] leading-none tabular-nums" style={{ color: C.text, fontWeight: 300 }}>{n}</span><span className="inline-block w-8 text-right text-[11px]">{percent(w.all ? n / w.all : 0, lang)}</span></span></p>
+                        <div className="mt-1.5 h-1 rounded-full" style={{ background: 'color-mix(in srgb, var(--tx) 13%, transparent)' }}><div className="h-full rounded-full" style={{ width: `${w.all ? n / w.all * 100 : 0}%`, background: w.color }} /></div>
+                      </div>
+                    ))}
+                  </Link>
+                ))}
+              </div>
+            </Panel>
+            <Panel title={t('Müşteri nereden geldi?', 'Where clients came from')} icon={<Megaphone size={15} color={ink(P.peach)} />} side={newEmployers.length}>
+              <Lines rows={named(tally(newEmployers.map(e => e.source)), lookups.sources, n => placedNote(newEmployers.filter(e => (e.source?.trim() || '') === n && wonBy.has(e.id)).length))} color={P.peach} empty={t('Bu dönemde yeni müşteri yok.', 'No new clients in this period.')} />
+            </Panel>
+            <Panel title={t('Aday nereden geldi?', 'Where applicants came from')} icon={<Megaphone size={15} color={ink(P.teal)} />} side={newCands.length}>
+              <Lines rows={named(tally(newCands.map(c => c.source)), lookups.sources, n => placedNote(newCands.filter(c => (c.source?.trim() || '') === n && placedCands.has(c.id)).length))} color={P.teal} empty={t('Bu dönemde yeni aday yok.', 'No new applicants in this period.')} />
+              <div className="mt-auto pt-5">
+                <p className="mb-2 flex items-center gap-2 text-[13px] font-normal" style={{ color: C.text }}><Bell size={15} color={ink(P.rose)} />{t('Yaklaşan alarmlar', 'Upcoming alerts')}</p>
+                {!alerts.length ? <p className="text-xs" style={{ color: C.muted }}>{t('3 gün içinde alarm yok.', 'No alerts in the next 3 days.')}</p>
+                  : <ul className="max-h-48 space-y-1 overflow-y-auto">{alerts.map(o => <Row key={o.id} href={`/dashboard/employers/${o.employer_id}#order-${o.id}`} title={o.employers?.full_name} value={o.alert_time?.slice(0, 5) ?? ''} note={fmtDate(o.alert_date)} />)}</ul>}
+              </div>
+            </Panel>
+            <Panel title={t('Adayların uyruğu', 'Applicants by nationality')} icon={<Building2 size={15} color={ink(P.blue)} />} side={newCands.length}>
+              <Lines rows={named(tally(newCands.map(c => c.origin_country)), lookups.countries)} color={P.blue} className="max-h-80 space-y-2.5 overflow-y-auto pr-1" empty={t('Bu dönemde yeni aday yok.', 'No new applicants in this period.')} />
+            </Panel>
           </div>
         </>
       )}
@@ -458,40 +484,44 @@ export default function DashboardPage() {
   )
 }
 
-const PALETTE = ['#92b1f5', '#8bd1a5', '#F59E0B', '#c5aefb', '#0EA5E9', '#f7a2a2', '#14B8A6', '#F97316', 'var(--muted2)']
-
-function Kpi({ icon: Icon, color, label, value, sub, subColor, tip, highlight, href }: {
-  icon: typeof Users; color: string; label: string; value: ReactNode; sub?: string; subColor?: string; tip?: string; highlight?: boolean; href?: string
-}) {
-  const body = (
-    <div className={`relative h-full min-w-0 rounded-xl px-3 py-2.5 bg-white ${href ? 'hover:border-orange-300' : ''}`}
-      style={{ border: `1px solid ${highlight ? 'rgba(254,215,170,0.13)' : C.border}`, background: highlight ? 'rgba(255,247,237,0.13)' : 'var(--card)' }}>
-      <p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--muted2)' }}><Icon size={14} color={color} className="shrink-0" />{label}</p>
-      <p className="mt-1 text-xl font-bold tabular-nums truncate" style={{ color }}>{value}</p>
-      {sub && <p className="text-[11px] leading-snug" style={{ color: subColor ?? C.muted }}>{sub}</p>}
-    </div>
+function MoneyCard({ href, icon, label, sub, value, children }: { href: string; icon: ReactNode; label: string; sub: string; value: string; children: ReactNode }) {
+  return (
+    <Panel>
+      <Link href={href} className="block min-w-0 hover:opacity-85">
+        <p className="flex items-center gap-1.5 text-[13px] font-normal" style={{ color: C.text }}>{icon}{label}</p>
+        <Figure>{value}</Figure>
+        <p className="text-[11px]" style={{ color: C.muted }}>{sub}</p>
+      </Link>
+      {children}
+    </Panel>
   )
-  const wrapped = href ? <Link href={href} className="block h-full">{body}</Link> : body
-  return tip ? <div title={tip} className="h-full">{wrapped}</div> : wrapped
 }
 
-function Bars({ rows, empty }: { rows: { label: string; value: number; color: string }[]; empty: string }) {
-  const total = rows.reduce((s, r) => s + r.value, 0)
-  if (!total) return <p className="text-xs" style={{ color: C.muted }}>{empty}</p>
-  const max = Math.max(...rows.map(r => r.value))
+/** Yan yana üç küçük sayı */
+function Trio({ items }: { items: [label: string, value: number, href?: string][] }) {
   return (
-    <ul className="space-y-1.5">
-      {rows.filter(r => r.value > 0).map(r => (
-        <li key={r.label} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs">
-          <span className="truncate" style={{ color: C.text }} title={r.label}>{r.label}</span>
-          <span className="h-2.5 rounded-full" style={{ background: 'rgba(241,240,245,0.13)' }}>
-            <span className="block h-full rounded-full" style={{ width: `${Math.max(4, (r.value / max) * 100)}%`, background: r.color }} />
-          </span>
-          <span className="tabular-nums w-16 text-right" style={{ color: C.text }}>
-            <strong>{r.value}</strong> <span style={{ color: C.muted }}>{Math.round((r.value / total) * 100)}%</span>
-          </span>
-        </li>
-      ))}
-    </ul>
+    <dl className="grid grid-cols-3 gap-2 rounded-xl px-2.5 py-2" style={{ background: 'var(--bg2)' }}>
+      {items.map(([label, value, href]) => {
+        const body = <><dt className="truncate text-[11px]" style={{ color: C.muted }} title={label}>{label}</dt><dd className="text-xl leading-tight tabular-nums" style={{ color: C.text, fontWeight: 300 }}>{value}</dd></>
+        return href ? <Link key={label} href={href} className="min-w-0 hover:opacity-80">{body}</Link> : <div key={label} className="min-w-0">{body}</div>
+      })}
+    </dl>
+  )
+}
+
+function Row({ href, title, sub, value, note, tone, noteTone, glass }: { href: string; title?: string | null; sub?: string | null; value: string; note?: string; tone?: string; noteTone?: string; glass?: boolean }) {
+  return (
+    <li>
+      <Link href={href} className="flex items-center gap-3 rounded-xl px-3 py-1.5 hover:bg-orange-50" style={{ background: glass ? 'color-mix(in srgb, var(--tx) 7%, transparent)' : 'var(--bg2)' }}>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px]" style={{ color: C.text }}>{title ?? '—'}</span>
+          {sub && <span className="block truncate text-[11px]" style={{ color: glass ? undefined : C.muted, opacity: glass ? 0.85 : 1 }}>{sub}</span>}
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block text-lg leading-tight tabular-nums" style={{ color: tone ?? (glass ? 'var(--ink-owe)' : C.text), fontWeight: 300 }}>{value}</span>
+          {note && <span className="block text-[11px] tabular-nums" style={{ color: noteTone ?? (glass ? undefined : C.muted) }}>{note}</span>}
+        </span>
+      </Link>
+    </li>
   )
 }
