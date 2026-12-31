@@ -1,7 +1,7 @@
 'use client'
 
 // Yerleşen kişi ayrıldı, aynı talebe yenisi geldi: eski yerleşme bitiş tarihiyle saklanır, yenisi ayrı kayıt olur.
-// Ücret, taksitler ve komisyon ilk yerleşmede kalır; yeni kişi için ikinci kez ücret açılmaz.
+// Tahsil edilmemiş ücret, taksitleriyle yeni kişiye geçer. Para alınmışsa ilk yerleşmede kalır; ikinci kez ücret açılmaz.
 
 import { useState } from 'react'
 import { UserCheck, UserMinus, X } from 'lucide-react'
@@ -13,7 +13,7 @@ import { notify } from '@/components/Dialogs'
 import { showName } from '@/lib/i18n'
 import type { useLookups } from '@/lib/useLookups'
 
-const LEFT_WORKER = 'Ayrıldı - Çalışan Kaynaklı'
+const LEFT_WORKER = 'Ayrıldı - Çalışan Kaynaklı', LEFT_MUTUAL = 'Ayrıldı - Karşılıklı Anlaşma'
 
 export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, onSaved }: {
   old: { id: number; candidateId: number | null; name: string; start: string | null; before: { end_date: string | null; is_active: boolean | null; status: string | null; replacement_requested: boolean | null; replacement_requested_on: string | null } }
@@ -37,25 +37,26 @@ export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, o
     const sb = createClient(), now = new Date().toISOString()
     const { data: was, error: closing } = await sb.from('matches').update({ end_date: end, is_active: false, status, replacement_requested: false, replacement_requested_on: null }).eq('id', old.id).select('id')
     if (closing || !was?.length) { setBusy(false); return notify(closing?.message ?? tx(lang, 'Bunun için yetkiniz yok.', 'You do not have permission for this.')) }
-    const { error } = await sb.from('matches').insert({
+    const { data: made, error } = await sb.from('matches').insert({
       request_id: job.id, employer_id: job.employer_id, candidate_id: next.id, service_type: job.service, work_type: job.work_type,
       start_date: start, status: 'Devam Ediyor', is_active: true, salary: salary ? Number(salary) : null, salary_currency: currency, candidate_agent_id: next.agentId,
-    })
+    }).select('id').single()
     if (error) {
       // Yeni kayıt açılamadı: eski yerleşme olduğu gibi geri gelir
       await sb.from('matches').update(old.before).eq('id', old.id)
       setBusy(false)
       return notify(error.message)
     }
+    const { error: moving } = await sb.rpc('move_open_fee', { p_from: old.id, p_to: made.id })
     const oldRow = rowOf(old.candidateId), newRow = rowOf(next.id)
     const results = await Promise.all([
-      ...(oldRow ? [sb.from('request_candidates').update({ status: status === LEFT_WORKER ? 'Vazgeçti' : 'Reddedildi', updated_at: now }).eq('id', oldRow)] : []),
+      ...(oldRow ? [sb.from('request_candidates').update({ status: status === LEFT_WORKER || status === LEFT_MUTUAL ? 'Vazgeçti' : 'Reddedildi', updated_at: now }).eq('id', oldRow)] : []),
       ...(newRow ? [sb.from('request_candidates').update({ status: 'Yerleşti', updated_at: now }).eq('id', newRow)] : []),
       ...(old.candidateId ? [sb.from('candidates').update({ availability: 'Havuzda' }).eq('id', old.candidateId)] : []),
       sb.from('candidates').update({ availability: 'Yerleşti' }).eq('id', next.id),
     ])
     setBusy(false)
-    const failed = results.find(r => r.error)?.error
+    const failed = moving ?? results.find(r => r.error)?.error
     if (failed) await notify(failed.message)
     onSaved()
   }
@@ -89,7 +90,7 @@ export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, o
                 </div></div>
             </div>
           </Section>
-          <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Ücret ve ödemeler ilk yerleşmede kalır, yeni ücret açılmaz.', 'The fee and payments stay on the first placement; no second fee is opened.')}</p>
+          <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Tahsil edilmemiş ücret yeni kişiye geçer. Ödeme alınmışsa ilk yerleşmede kalır; yeni ücret açılmaz.', 'An uncollected fee moves to the new worker. If a payment was received it stays on the first placement; no second fee is opened.')}</p>
         </div>
         <div className="pop-foot">
           <button type="button" onClick={onClose} className="pop-cancel">{tx(lang, 'İptal', 'Cancel')}</button>

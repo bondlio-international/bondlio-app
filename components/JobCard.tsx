@@ -20,7 +20,7 @@ import { showName } from '@/lib/i18n'
 import { scoreCandidate, isEligible, type MatchCandidate, type CriterionKey, type Score } from '@/lib/matching'
 import type { JobRow } from '@/components/JobForm'
 import {
-  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, YellowCardMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom, ReferringAgentBadge,
+  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, YellowCardMark, Initials, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom, ReferringAgentBadge,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { openMoney, payCommission } from '@/components/MoneyDialog'
@@ -245,7 +245,7 @@ export function JobCard({
   }
 
   // ---------- money ----------
-  // Değişimde ücret ilk yerleşmede durur
+  // Değişimde tahsil edilmemiş ücret yeni kişiye geçer; para alınmışsa ilk yerleşmede durur
   const feeOn = placement && !placement.bondlio_fee && placement.fee_waived_amount == null ? past.find(p => p.bondlio_fee || p.fee_waived_amount != null) ?? placement : placement
   const installments = allInstallments.filter(i => i.match_id === feeOn?.id)
   const feeCur = feeOn?.fee_currency ?? 'USD'
@@ -339,15 +339,17 @@ export function JobCard({
         <div className="divide-y divide-[var(--line2)]">
           {/* ---------- Yerleşme ---------- */}
           {placement && (
-            <div className="px-4 py-3" style={{ background: 'rgba(246,251,253,0.13)' }}>
-              <div className="flex flex-wrap items-center gap-3">
-                <UserCheck size={16} color={C.green} />
+            <div className="p-3 sm:p-4">
+             <div className="rounded-2xl p-3 sm:p-4" style={{ background: `color-mix(in srgb, ${C.green} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${C.green} 38%, transparent)` }}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Initials name={placedCand?.full_name} tone="green" strong />
                 <div className="flex-1 min-w-[180px]">
-                  <p className="text-sm font-semibold" style={{ color: C.text }}>
-                    {placedCand?.full_name ?? '—'}
-                    <span className="font-normal text-xs" style={{ color: C.muted }}> · {fmtDate(placement.start_date) || '—'} → {fmtDate(placement.end_date) || '…'}</span>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-ok)' }}>{tx(lang, 'Yerleşen aday', 'Placed applicant')}</p>
+                  <Link href={`/dashboard/candidates/${placement.candidate_id}`} className="text-base font-semibold leading-tight hover:underline" style={{ color: C.text }}>{placedCand?.full_name ?? '—'}</Link>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>
+                    {fmtDate(placement.start_date) || '—'} → {fmtDate(placement.end_date) || '…'}
+                    {placement.salary != null && <> · {tx(lang, 'Maaş', 'Salary')}: {fmtMoney(placement.salary, placement.salary_currency)}</>}
                   </p>
-                  {placement.salary != null && <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Maaş', 'Salary')}: {fmtMoney(placement.salary, placement.salary_currency)}</p>}
                 </div>
                 <span className="inline-flex items-center gap-1.5">
                   {([['followup_week1', tx(lang, '1. hafta araması', 'Week 1 call')], ['followup_month1', tx(lang, '1. ay araması', 'Month 1 call')], ['followup_month3', tx(lang, '3. ay araması', 'Month 3 call')]] as const).map(([f, label]) => (
@@ -363,7 +365,7 @@ export function JobCard({
                     </span>
                   </Tip>
                 )}
-                {placement.status && <Pill color={statusColor(placement.status)} solid>{showName(placement.status, lookups.matchStatus, lang)}</Pill>}
+                {placement.status && <Pill color={statusColor(placement.status)}>{showName(placement.status, lookups.matchStatus, lang)}</Pill>}
                 {placement.replacement_requested && (
                   <Tip label={canSeeMoney ? tx(lang, 'İşareti kaldırmak için tıkla', 'Click to remove the flag') : tx(lang, 'Garanti değişimi', 'Guarantee replacement')}>
                     <button disabled={!canSeeMoney} onClick={clearReplacement} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
@@ -391,15 +393,19 @@ export function JobCard({
                   remaining={remaining} planned={planned} lang={lang} accounts={lookups.accounts} currencies={lookups.currencies}
                   onEditFee={() => setEditPlacement(feeOn)} onChanged={onChanged} />
               )}
+             </div>
               {past.length > 0 && (
-                <div className="mt-3 space-y-1">
+                <div className="mt-4 space-y-1.5">
                   <p className="text-xs font-semibold" style={{ color: C.muted }}>{tx(lang, 'Önceki yerleşmeler', 'Earlier placements')}</p>
                   {past.map(p => {
+                    const next = [...past, placement].filter(x => x.id > p.id).sort((a, b) => a.id - b.id)[0]
                     const days = p.start_date && p.end_date ? Math.round((Date.parse(p.end_date) - Date.parse(p.start_date)) / 86400000) : null
                     return (
-                      <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-xs" style={{ background: 'var(--card)', color: C.muted }}>
+                      <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-3 py-2 text-xs" style={{ border: `1px solid ${C.border}`, color: 'var(--muted)' }}>
+                        <Initials name={candidates.get(p.candidate_id ?? -1)?.full_name} tone="green" />
                         <Link href={`/dashboard/candidates/${p.candidate_id}`} className="text-sm font-medium hover:underline" style={{ color: C.text }}>{candidates.get(p.candidate_id ?? -1)?.full_name ?? '—'}</Link>
                         <span>{fmtDate(p.start_date) || '—'} → {fmtDate(p.end_date) || '…'}{days != null && days >= 0 ? tx(lang, ` · ${days} gün çalıştı`, ` · worked ${days} days`) : ''}</span>
+                        {next && <Pill color="#87bac8">{tx(lang, 'Değişim', 'Replaced')} → {candidates.get(next.candidate_id ?? -1)?.full_name ?? '—'}</Pill>}
                         {p.status && <Pill color="#e0a3a5">{showName(p.status, lookups.matchStatus, lang)}</Pill>}
                         {canSeeMoney && <button type="button" onClick={() => setEditPlacement(p)} title={tx(lang, 'Düzenle', 'Edit')} className="ml-auto p-1"><Pencil size={13} color="var(--muted2)" /></button>}
                       </div>
@@ -646,7 +652,7 @@ function DateBoxes({ job, lang, onChanged }: { job: JobRow; lang: string; onChan
 
   const st = { background: 'var(--card)', border: `1px solid ${C.border}`, color: C.text }
   return (
-    <div className="flex flex-wrap gap-2 px-4 py-2.5" style={{ background: 'rgba(252,254,255,0.13)', borderTop: `1px solid ${C.border}` }}>
+    <div className="flex flex-wrap gap-2 px-4 py-2.5" style={{ borderTop: `1px solid ${C.border}` }}>
       {boxes.map(b => {
         const d = daysUntil(b.date)
         const isCall = b.key.startsWith('followup')
@@ -852,7 +858,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
   )
 
   return (
-    <div className="mt-3 rounded-xl p-3" style={{ background: 'var(--card)', border: `1px solid ${C.border}` }}>
+    <div className="mt-3 rounded-2xl p-3" style={{ background: 'var(--bg2)', border: `1px solid ${C.border}` }}>
       <div className="flex flex-wrap items-center gap-3">
         <Wallet size={15} color={C.green} />
         {waived == null && <Tip label={tx(lang, 'Ücreti düzenle', 'Edit fee')}>
@@ -899,8 +905,8 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
             const soon = !i.paid && !late && (daysUntil(i.due_date) ?? 99) <= 7
             const color = i.paid ? C.green : late ? C.red : C.text
             return (
-              <div key={i.id} className="flex flex-wrap items-center gap-2 px-2 py-1 rounded-lg text-xs"
-                style={{ background: i.paid ? 'rgba(236,253,245,0.13)' : late ? 'rgba(254,242,242,0.13)' : soon ? 'rgba(255,251,235,0.13)' : C.bg, color }}>
+              <div key={i.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl text-xs"
+                style={{ background: `color-mix(in srgb, ${i.paid ? '#8bd1a5' : late ? '#ee9a9a' : soon ? '#e8c98f' : '#a9b8c0'} 12%, transparent)`, color }}>
                 {waived != null ? <CheckCircle2 size={14} /> : <Tip label={i.paid ? tx(lang, 'Ödendi — tıkla: geri al', 'Paid — click to undo') : tx(lang, 'Tıkla: tahsilat ekle', 'Click: add payment')}>
                   <button onClick={() => togglePaid(i)}>{i.paid ? <CheckCircle2 size={14} /> : <Circle size={14} />}</button>
                 </Tip>}
