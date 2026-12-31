@@ -3,7 +3,7 @@
 // Çıktı kartı (Terapi app'teki Bakiye Kartı gibi): /rapor/araci/9 ve /rapor/musteri/15.
 // Yazdır penceresinde "PDF olarak kaydet" seçilince PDF olur.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import domtoimage from 'dom-to-image-more'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -64,11 +64,16 @@ export default function StatementPage() {
   const [failed, setFailed] = useState('')
   const [saving, setSaving] = useState(false)
   const sheet = useRef<HTMLDivElement>(null)
-  // Tema programla ortak: aynı kayıttan okunur, aynı kayda yazılır
-  const [dark, setDark] = useState(true)
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { const d = localStorage.getItem('bondlio-theme') !== 'light'; setDark(d); document.documentElement.classList.toggle('light', !d) }, [])
-  const switchTheme = () => { setDark(!dark); document.documentElement.classList.toggle('light', dark); localStorage.setItem('bondlio-theme', dark ? 'light' : 'dark') }
+  // Kart çıktı için hep açık temada açılır; buradaki tema geçicidir, karttan çıkınca kullanıcının programdaki tercihi geri gelir
+  const [dark, setDark] = useState(false)
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDark(false)
+    root.classList.add('light')
+    return () => { root.classList.toggle('light', localStorage.getItem('bondlio-theme') === 'light') }
+  }, [])
+  const switchTheme = () => { setDark(!dark); document.documentElement.classList.toggle('light', dark) }
 
   useEffect(() => {
     if (!allowed) return
