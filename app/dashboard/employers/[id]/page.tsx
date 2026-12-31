@@ -5,7 +5,7 @@ import { usePageName } from '@/lib/page-title'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
-  ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarClock, ClipboardList,
+  ArrowLeft, Pencil, Phone, Mail, MapPin, Baby, DoorClosed, Megaphone, CalendarDays, ClipboardList,
   UserCheck, Wallet, Plus, Handshake, Trash2, Flag, Printer, CalendarCheck2, Users,
 } from 'lucide-react'
 import { askConfirm, notify } from '@/components/Dialogs'
@@ -21,7 +21,7 @@ import { JobCard, JobNote, Installments, placementMoney, type FunnelRow, type Pl
 import { gcalSyncSoon } from '@/lib/gcal-client'
 import { CAREGIVER_HISTORY, otherCaregiverText } from '@/lib/web-leads'
 import { MATCH_CANDIDATE_COLUMNS, type MatchCandidate } from '@/lib/matching'
-import { DebtBox, InfoTiles, partsText, placementSpan } from '@/components/DebtBox'
+import { DebtBox, InfoTiles, partsText, placementSpan, spanText } from '@/components/DebtBox'
 import { sumParts, type Parts } from '@/components/MoneyTable'
 import { openMoney } from '@/components/MoneyDialog'
 import { cents, clientLeft, equivOf } from '@/lib/money'
@@ -145,7 +145,12 @@ export default function EmployerCardPage() {
   )
 
   const span = placementSpan(placements)
-  const workers = placements.filter(p => p.is_active).map(p => candidates.get(p.candidate_id ?? -1)?.full_name).filter(Boolean)
+  const workers = placements.filter(p => p.is_active).map(p => candidates.get(p.candidate_id ?? -1)).filter(c => c != null)
+  const agentLinks = (ids: (number | null | undefined)[]) => [...new Set(ids)].filter(x => x != null).map(x => ({ id: x, name: agents.find(a => a.id === x)?.full_name ?? `#${x}`, path: 'agents' }))
+  // Kişi adları kendi kartına gider; aracılar birbirlerinin sayfasına geçmez
+  const names = (list: { id: number; name: string; path: string }[]) => list.length === 0 ? '-' : list.map(x => x.path === 'agents' && !canSeeMoney ? <span key={x.id} className="block">{x.name}</span> : (
+    <Link key={x.id} href={`/dashboard/${x.path}/${x.id}`} className="block underline decoration-dotted underline-offset-2 hover:decoration-solid">{x.name}</Link>
+  ))
   const age = ageFrom(emp.birth_date)
   const whatsappNumber = emp.whatsapp_phone || emp.phone
   const whatsappDigits = whatsappNumber?.replace(/\D/g, '').replace(/^00/, '')
@@ -193,17 +198,18 @@ export default function EmployerCardPage() {
                 <span className="inline-flex items-center gap-1"><UserCheck size={12} color={C.brand} /> {tx(lang, otherCaregiverText(true)!.tr, otherCaregiverText(true)!.en)}</span>
               )}
               <span className="inline-flex items-center gap-1" style={{ color: C.muted }}><Megaphone size={12} /> {showName(emp.source, lookups.sources, lang)}</span>
+              <span title={tx(lang, 'Kayıt tarihi', 'Registered on')} className="inline-flex items-center gap-1" style={{ color: C.muted }}><CalendarDays size={12} /> {fmtDate(emp.created_at)}</span>
               {age != null && age >= 18 && <span style={{ color: C.muted }}>{age} {tx(lang, 'yaş', 'yo')}</span>}
             </div>
             {/* Not bir talepte de aynen yazıyorsa iki kez gösterilmez */}
             <JobNote text={jobs.some(j => j.notes?.trim() === emp.notes?.trim()) ? null : emp.notes} lang={lang} />
             <InfoTiles items={[
-              { icon: UserCheck, color: '#4ade80', label: tx(lang, 'Yerleşme', 'Placements'), value: placements.length, sub: tx(lang, `${activePlacements} çalışan`, `${activePlacements} working`) },
-              { icon: CalendarCheck2, color: '#38bdf8', label: tx(lang, 'Başlama', 'Started'), value: fmtDate(span.first) || '—', sub: `${tx(lang, 'kayıt', 'registered')} ${fmtDate(emp.created_at)}` },
-              { icon: CalendarClock, color: '#fbbf24', label: tx(lang, 'Bitiş', 'Ended'), value: span.active ? tx(lang, 'Devam ediyor', 'Ongoing') : fmtDate(span.end) || '—' },
-              { icon: Users, color: '#5eead4', label: tx(lang, 'Çalışan aday', 'Working applicant'), value: workers.join(', ') || '—' },
-              { icon: ClipboardList, color: '#a78bfa', label: tx(lang, 'Açık talep', 'Open orders'), value: openJobs, sub: tx(lang, `toplam ${jobs.length} talep`, `${jobs.length} in total`) },
-              { icon: Handshake, color: '#f08c5f', label: tx(lang, 'İşveren aracısı', 'Employer agent'), value: emp.agent_id ? agents.find(a => a.id === emp.agent_id)?.full_name ?? `#${emp.agent_id}` : '—', href: emp.agent_id ? `/dashboard/agents/${emp.agent_id}` : undefined },
+              { icon: Handshake, color: '#f08c5f', label: tx(lang, 'İşveren aracısı', 'Employer agent'), value: names(agentLinks([emp.agent_id, ...placements.map(p => p.employer_agent_id)])) },
+              { icon: Users, color: '#5eead4', label: tx(lang, 'Çalışan aday', 'Working applicant'), value: names(workers.map(w => ({ id: w.id, name: w.full_name, path: 'candidates' }))) },
+              { icon: Handshake, color: '#a78bfa', label: tx(lang, 'Çalışan aracısı', 'Applicant agent'), value: names(agentLinks((activePlacements ? placements.filter(p => p.is_active) : placements).map(p => p.candidate_agent_id ?? candidates.get(p.candidate_id ?? -1)?.agent_id))) },
+              { icon: UserCheck, color: '#4ade80', label: tx(lang, `Yerleşme (${placements.length})`, `Placements (${placements.length})`), value: tx(lang, `${activePlacements} çalışan`, `${activePlacements} working`) },
+              { icon: CalendarCheck2, color: '#38bdf8', label: tx(lang, 'Yerleşim Tarihleri', 'Placement dates'), value: spanText(span) },
+              { icon: ClipboardList, color: '#a78bfa', label: tx(lang, `Talep (${jobs.length})`, `Orders (${jobs.length})`), value: tx(lang, `${openJobs} açık`, `${openJobs} open`) },
             ]} />
           </div>
           <div className="w-full sm:w-auto sm:ml-auto flex flex-col sm:items-end gap-2">

@@ -1,13 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState, useMemo } from 'react'
-import { Initials, Pill, fmtDate, fmtMoney, tx } from '@/components/ui'
-import { cents, clientLeft, type Side } from '@/lib/money'
+import { Initials, fmtDate, fmtMoney, tx } from '@/components/ui'
+import { cents, commissionEarned, type Side } from '@/lib/money'
 import { useRates } from '@/lib/useRates'
 import { payCommission } from '@/components/MoneyDialog'
 import { MoneyTable, sumParts, type Parts } from '@/components/MoneyTable'
 
-type Debt = { matchId: number; side: Side; agentId: number; employerId: number | null; employer: string; candidate: string; start: string | null; cur: string; left: number; clientLeft: number }
+type Debt = { matchId: number; side: Side; agentId: number; employerId: number | null; employer: string; candidate: string; start: string | null; cur: string; left: number }
 import { createClient } from '@/lib/supabase/client'
 import { useLookups } from '@/lib/useLookups'
 import { useLang } from '@/lib/LangContext'
@@ -49,12 +49,11 @@ export default function AgentsPage() {
 
   useEffect(() => { fetchAgents() }, [])
 
-  // Ödenmemiş komisyonlar: aracı → [para birimi, kalan]
+  // Hakediş müşterinin ödediği komisyonu karşılayınca doğar. Borcumuz yalnız onlar: aracı → [para birimi, kalan]
   const { sumIn } = useRates()
   const [debts, setDebts] = useState<Debt[]>([])
   const [showAll, setShowAll] = useState(false)
-  const [ready, setReady] = useState<Map<number, Parts>>(new Map())   // müşterisi ödemiş, yani artık ödenebilir komisyon
-  const [waiting, setWaiting] = useState(0)   // komisyonu bekleyen yerleşme sayısı
+  const [waiting, setWaiting] = useState<{ count: number; parts: Parts }>({ count: 0, parts: [] })   // müşterisi henüz ödemediği için borç olmayan kısım
   const [paidOut, setPaidOut] = useState<Parts>([])
   const [owed, setOwed] = useState<Map<number, Parts>>(new Map())
   const loadDebts = useCallback(() => {
@@ -65,7 +64,7 @@ export default function AgentsPage() {
       sb.from('expenses').select('match_id, commission_side, debt_amount').not('commission_side', 'is', null),
       sb.from('installments').select('match_id, amount, currency, fee_equiv').eq('paid', true),
     ]).then(([{ data: ms }, { data: ex }, { data: inst }]) => {
-      const by = new Map<number, Parts>(), done: Parts = [], open = new Set<number>(), ok = new Map<number, Parts>(), list: Debt[] = []
+      const by = new Map<number, Parts>(), done: Parts = [], later: Parts = [], open = new Set<number>(), list: Debt[] = []
       for (const m of ms ?? []) for (const side of ['employer', 'candidate'] as Side[]) {
         const id = m[`${side}_agent_id`]
         const isPaid = m[`${side}_agent_paid`], cur = m.fee_currency ?? 'USD'
@@ -74,21 +73,19 @@ export default function AgentsPage() {
         const part = (ex ?? []).filter(e => e.match_id === m.id && e.commission_side === side).reduce((s, e) => s + Number(e.debt_amount ?? 0), 0)
         const left = isPaid ? 0 : cents(share - part)
         done.push([cur, isPaid ? share : Math.min(part, share)])
-        if (left > 0.004) { by.set(id, [...(by.get(id) ?? []), [cur, left]]); open.add(m.id)
-          const nameOf = (x: unknown) => (x as { full_name: string } | null)?.full_name?.trim() ?? '—'
-          list.push({ matchId: m.id, side, agentId: id, employerId: m.employer_id, employer: nameOf(m.employers), candidate: nameOf(m.candidates), start: m.start_date, cur, left, clientLeft: clientLeft(m, inst ?? []) })
-          if (clientLeft(m, inst ?? []) <= 0.05) ok.set(id, [...(ok.get(id) ?? []), [cur, left]]) }
+        const due = isPaid || !commissionEarned(m, inst ?? []) ? 0 : left
+        if (left - due > 0.004) { later.push([cur, cents(left - due)]); open.add(m.id) }
+        if (due <= 0.004) continue
+        by.set(id, [...(by.get(id) ?? []), [cur, due]])
+        const nameOf = (x: unknown) => (x as { full_name: string } | null)?.full_name?.trim() ?? '—'
+        list.push({ matchId: m.id, side, agentId: id, employerId: m.employer_id, employer: nameOf(m.employers), candidate: nameOf(m.candidates), start: m.start_date, cur, left: due })
       }
-      setDebts(list); setReady(new Map([...ok].map(([id, p]) => [id, sumParts(p)]))); setWaiting(open.size); setPaidOut(sumParts(done))
+      setDebts(list); setWaiting({ count: open.size, parts: sumParts(later) }); setPaidOut(sumParts(done))
       setOwed(new Map([...by].map(([id, p]) => [id, sumParts(p)])))
     })
   }, [canSeeMoney])
   useEffect(() => { loadDebts() }, [loadDebts])
   const owedTotal = sumParts([...owed.values()].flat())
-  // Borcun müşteriden gelen ve hâlâ beklenen kısmı
-  const minus = (p: Parts, q: Parts) => sumParts([...p, ...q.map(([c, v]) => [c, -v] as [string, number])])
-  const readyTotal = sumParts([...ready.values()].flat())
-  const waitTotal = minus(owedTotal, readyTotal)
   const inTry = (p: Parts) => sumIn(p, 'TRY').total
   // Borçlu olduğumuz aracılar listenin başında
   const rows = useMemo(() => {
@@ -97,10 +94,7 @@ export default function AgentsPage() {
   }, [agents, owed, sumIn])
   const amounts = (p: Parts) => p.map(([c, v]) => fmtMoney(v, c)).join(' + ')
   const agentName = (id: number) => agents.find(a => a.id === id)?.full_name ?? `#${id}`
-  const debtRows = [...debts].sort((a, b) => Number(a.clientLeft > 0.05) - Number(b.clientLeft > 0.05) || agentName(a.agentId).localeCompare(agentName(b.agentId), 'tr'))
-  const clientState = (d: Debt) => d.clientLeft <= 0.05
-    ? <Pill color="#8bd1a5">{tx(lang, 'Müşteri ödedi', 'Client paid')}</Pill>
-    : <Pill color="#e3c27a">{tx(lang, `${fmtMoney(d.clientLeft, d.cur)} bekliyoruz`, `${fmtMoney(d.clientLeft, d.cur)} still due`)}</Pill>
+  const debtRows = [...debts].sort((a, b) => agentName(a.agentId).localeCompare(agentName(b.agentId), 'tr'))
   const payButton = (d: Debt) => (
     <button type="button" onClick={async e => { e.stopPropagation(); if (await payCommission({ matchId: d.matchId, side: d.side, agentName: agentName(d.agentId), currency: d.cur, about: `${d.employer} → ${d.candidate}`, lang })) loadDebts() }}
       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold brand-btn whitespace-nowrap"><Wallet size={13} /> {tx(lang, 'Öde', 'Pay')}</button>
@@ -175,13 +169,13 @@ export default function AgentsPage() {
     },
     ...(canSeeMoney ? [{
       id: 'owed',
-      header: tx(lang, 'Borcumuz', 'We owe'),
+      header: tx(lang, 'Hakediş', 'Due'),
       accessorFn: a => (owed.get(a.id) ?? []).reduce((s, [, v]) => s + v, 0),
       sortDescFirst: true,
       cell: ({ row }) => {
         const parts = owed.get(row.original.id)
         return parts
-          ? <span className="text-sm font-bold tabular-nums whitespace-nowrap" style={{ color: '#e1a086' }}><span className="md:hidden font-normal text-xs">{tx(lang, 'Borcumuz', 'We owe')} </span>{parts.map(([c, v]) => fmtMoney(v, c)).join(' + ')}</span>
+          ? <span className="text-sm font-bold tabular-nums whitespace-nowrap" style={{ color: '#e1a086' }}><span className="md:hidden font-normal text-xs">{tx(lang, 'Hakediş', 'Due')} </span>{parts.map(([c, v]) => fmtMoney(v, c)).join(' + ')}</span>
           : <span className="hidden md:inline text-sm" style={{ color: 'var(--muted)' }}>—</span>
       },
     } as ColumnDef<Agent>] : []),
@@ -263,21 +257,12 @@ export default function AgentsPage() {
       {canSeeMoney && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-3">
           <div className="col-span-2 brick-card rounded-2xl p-3.5">
-            <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--tx)' }}><Wallet size={14} color="var(--ink-owe)" /> {tx(lang, 'Aracılara borcumuz', 'We owe agents')}</p>
+            <p className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--tx)' }}><Wallet size={14} color="var(--ink-owe)" /> {tx(lang, 'Aracı Hakedişleri', 'Agent earnings due')}</p>
             <p className="mt-1.5 text-lg font-bold tabular-nums" style={{ color: 'var(--ink-owe)' }}>{amounts(owedTotal) || '0'} {owedTotal.length > 0 && <span className="text-xs font-normal" style={{ color: 'var(--tx)' }}>≈ {fmtMoney(Math.round(inTry(owedTotal)), 'TRY')}</span>}</p>
-            {owedTotal.length > 0 && (
-              <div className="mt-2 space-y-1.5 text-sm">
-                {([
-                  [tx(lang, 'Müşteri ödedi, aracıya ödenebilir', 'Client paid, can be paid out'), readyTotal, 'var(--ink-ok)', CheckCircle2],
-                  [tx(lang, 'Müşteri henüz ödemedi', 'Client has not paid yet'), waitTotal, 'var(--ink-wait)', Hourglass],
-                ] as const).map(([label, p, color, Icon]) => (
-                  <p key={label} className="flex items-center gap-1.5"><Icon size={13} color={color} className="shrink-0" /><span className="flex-1 text-xs" style={{ color: 'var(--tx)' }}>{label}</span><b className="tabular-nums whitespace-nowrap" style={{ color }}>{amounts(p) || '0'}</b></p>
-                ))}
-              </div>
-            )}
+            <p className="text-xs" style={{ color: 'var(--tx)' }}>{tx(lang, 'Müşterisi ödeme yapan komisyonlar', 'Commissions covered by client payments')}{waiting.count > 0 && <> · {tx(lang, 'doğacaklarla birlikte', 'with upcoming')} <b>{amounts(sumParts([...owedTotal, ...waiting.parts]))}</b></>}</p>
           </div>
           {([
-            { label: tx(lang, 'Komisyonu bekleyen yerleşme', 'Placements awaiting commission'), icon: Hourglass, color: 'var(--ink-wait)', value: String(waiting), hint: tx(lang, 'Aracıya ödenmedi', 'Agent not paid yet') },
+            { label: tx(lang, 'Müşteri ödeyince doğacak', 'Due once client pays'), icon: Hourglass, color: 'var(--ink-wait)', value: amounts(waiting.parts) || '0', hint: tx(lang, `${waiting.count} yerleşme, henüz borç değil`, `${waiting.count} placements, not owed yet`) },
             { label: tx(lang, 'Ödenen komisyon', 'Commission paid'), icon: CheckCircle2, color: 'var(--ink-ok)', value: amounts(paidOut) || '0', hint: tx(lang, 'Bugüne kadar', 'To date') },
           ]).map(x => (
             <div key={x.label} className="brick-card rounded-2xl p-3.5">
@@ -289,17 +274,17 @@ export default function AgentsPage() {
         </div>
       )}
 
-      {/* Borçlu olduğumuz aracılar: her komisyon bir satır, müşterisi ödeyenler üstte */}
+      {/* Borçlu olduğumuz aracılar: müşterisi ödeyen her komisyon bir satır */}
       {debts.length > 0 && (
         <div className="mb-4">
-          <MoneyTable title={tx(lang, 'Aracılara borçlarımız', 'What we owe agents')} count={tx(lang, `${debts.length} komisyon`, `${debts.length} commissions`)} rows={showAll ? debtRows : debtRows.slice(0, 10)} rowKey={d => `${d.matchId}-${d.side}`} empty=""
+          <MoneyTable title={tx(lang, 'Ödenecek hakedişler', 'Earnings to pay')} count={tx(lang, `${debts.length} komisyon`, `${debts.length} commissions`)} rows={showAll ? debtRows : debtRows.slice(0, 10)} rowKey={d => `${d.matchId}-${d.side}`} empty=""
             onRow={d => router.push(`/dashboard/agents/${d.agentId}#odeme`)} columns={[
               { key: 'agent', label: tx(lang, 'Aracı', 'Agent'), sort: d => agentName(d.agentId), cell: d => (
                 <div className="flex items-start md:items-center gap-2.5">
                   <Initials name={agentName(d.agentId)} tone="purple" />
                   <div className="min-w-0">
                     <p className="font-semibold" style={{ color: 'var(--tx)' }}>{agentName(d.agentId)}</p>
-                    <div className="md:hidden text-xs" style={{ color: 'var(--muted2)' }}><p>{d.employer} → {d.candidate}</p>{clientState(d)}</div>
+                    <div className="md:hidden text-xs" style={{ color: 'var(--muted2)' }}><p>{d.employer} → {d.candidate}</p></div>
                   </div>
                 </div>
               ) },
@@ -310,8 +295,7 @@ export default function AgentsPage() {
                 </>
               ) },
               { key: 'start', label: tx(lang, 'Yerleşme', 'Placed on'), wide: true, sort: d => d.start, cell: d => fmtDate(d.start) || '—' },
-              { key: 'client', label: tx(lang, 'Müşteri ödemesi', 'Client payment'), wide: true, sort: d => d.clientLeft, cell: clientState },
-              { key: 'left', label: tx(lang, 'Borcumuz', 'We owe'), right: true, sort: d => inTry([[d.cur, d.left]]), cell: d => <><b className="whitespace-nowrap" style={{ color: '#e1a086' }}>{fmtMoney(d.left, d.cur)}</b><div className="md:hidden mt-1">{payButton(d)}</div></> },
+              { key: 'left', label: tx(lang, 'Hakediş', 'Due'), right: true, sort: d => inTry([[d.cur, d.left]]), cell: d => <><b className="whitespace-nowrap" style={{ color: '#e1a086' }}>{fmtMoney(d.left, d.cur)}</b><div className="md:hidden mt-1">{payButton(d)}</div></> },
               { key: 'pay', label: '', right: true, wide: true, cell: payButton },
             ]} />
           {debts.length > 10 && <button type="button" onClick={() => setShowAll(v => !v)} className="px-2 py-1 text-xs font-semibold" style={{ color: 'var(--brand)' }}>{showAll ? tx(lang, 'Daha az göster', 'Show less') : tx(lang, `Tümünü göster (${debts.length})`, `Show all (${debts.length})`)}</button>}

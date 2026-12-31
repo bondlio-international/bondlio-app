@@ -96,7 +96,7 @@ export default function SalariesPage() {
             <button type="button" onClick={() => (x.p ? setMonthForm(x.p) : setStaffForm(x.s))} className="inline-flex items-center gap-1.5 hover:underline" style={{ color: C.text }}>{x.amount ? fmtMoney(x.amount, x.cur) : '—'} <Pencil size={12} color="var(--muted2)" /></button>
           ) },
           { key: 'paid', label: tx(lang, 'Ödenen', 'Paid'), right: true, wide: true, cell: x => <span style={{ color: x.amount - x.left > 0.004 ? C.green : C.muted }}>{x.amount - x.left > 0.004 ? fmtMoney(cents(x.amount - x.left), x.cur) : '—'}</span> },
-          { key: 'left', label: tx(lang, 'Kalan', 'Left'), right: true, cell: x => x.amount > 0 ? <b style={{ color: x.left > 0.004 ? '#e1a086' : C.green }}>{fmtMoney(x.left, x.cur)}</b> : '—' },
+          { key: 'left', label: tx(lang, 'Kalan', 'Remaining'), right: true, cell: x => x.amount > 0 ? <b style={{ color: x.left > 0.004 ? '#e1a086' : C.green }}>{fmtMoney(x.left, x.cur)}</b> : '—' },
           { key: 'do', label: '', right: true, cell: x => x.amount <= 0
             ? <button type="button" onClick={() => setStaffForm(x.s)} className={`${btn} text-white`} style={{ background: C.brand }}><Pencil size={13} /> {tx(lang, 'Maaşını gir', 'Set salary')}</button>
             : x.left > 0.004 ? payBtn(() => pay(x.s, x.p)) : <Pill color={C.green}>{tx(lang, 'Ödendi', 'Paid')}</Pill> },

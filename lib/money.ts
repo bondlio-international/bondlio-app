@@ -51,6 +51,13 @@ type AgentSides = {
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
 }
+/** Hakediş, müşterinin ödediği para yerleşmenin aracı komisyonlarını (iki aracı varsa ikisini) karşılayınca doğar. */
+export function commissionEarned(m: AgentSides, paid: Parameters<typeof clientLeft>[1]) {
+  const fee = Number(m.bondlio_fee ?? 0), left = clientLeft(m, paid)
+  const rates = (['employer', 'candidate'] as Side[]).reduce((s, side) => s + (m[`${side}_agent_id`] ? Number(m[`${side}_agent_rate`] ?? 0) : 0), 0)
+  return left <= 0.05 || fee - left >= fee * rates / 100 - 0.05
+}
+
 /** Aracının komisyon satırları: her yerleşme 1 veya 2 satır doğurabilir (iki tarafta da olabilir). */
 export const agentCommissions = <P extends AgentSides>(placements: P[], agentId: number, expenses: { match_id: number | null; commission_side: Side | null; debt_amount: number | null }[]) =>
   placements.flatMap(p => (['employer', 'candidate'] as Side[])

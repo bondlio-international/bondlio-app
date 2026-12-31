@@ -12,10 +12,10 @@ import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
-import { agentCommissions, cents, clientLeft, equivOf, type Side } from '@/lib/money'
+import { agentCommissions, cents, clientLeft, commissionEarned, equivOf, type Side } from '@/lib/money'
 import { DialogHost, notify } from '@/components/Dialogs'
 import { sumParts, type Parts } from '@/components/MoneyTable'
-import { partsText, placementSpan } from '@/components/DebtBox'
+import { partsText, placedCounts, placementSpan, spanText } from '@/components/DebtBox'
 import { fmtDate, fmtMoney, tx } from '@/components/ui'
 
 // Renkler theme-light.css'te: ekranda temaya uyar, kâğıtta ve JPG'de hep açık
@@ -23,7 +23,7 @@ const INK = 'var(--r-ink)', SOFT = 'var(--r-soft)', LINE = 'var(--r-line)', ORAN
 
 type Person = { full_name: string; phone: string | null; email: string | null; city: string | null; country: string | null; created_at: string }
 type Match = {
-  id: number; candidate_id: number | null; start_date: string | null; end_date: string | null; status: string | null; is_active: boolean | null; service_type: string | null
+  id: number; employer_id: number | null; candidate_id: number | null; start_date: string | null; end_date: string | null; status: string | null; is_active: boolean | null; service_type: string | null
   bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount: number | null
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
@@ -71,7 +71,7 @@ export default function StatementPage() {
     if (!canSeeMoney) return
     let live = true
     const sb = createClient(), n = Number(id)
-    const columns = 'id, candidate_id, start_date, end_date, status, is_active, service_type, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'
+    const columns = 'id, employer_id, candidate_id, start_date, end_date, status, is_active, service_type, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'
     const load = async () => {
       const matches = sb.from('matches').select(columns).order('start_date', { ascending: false })
       const [p, m, e, be, bc] = await Promise.all([
@@ -155,11 +155,15 @@ function Body({ data, isAgent, id, lang, title, today, lookups }: { data: Data; 
   const curOf = (i: Inst) => matches.find(m => m.id === i.match_id)?.fee_currency ?? 'USD'
   const place = [showName(p.city ?? '', lookups.cities, lang), showName(p.country ?? '', lookups.countries, lang)].filter(x => x && x !== '—').join(', ')
   const service = (m: Match) => { const s = showName(m.service_type ?? '', lookups.services, lang); return s === '—' ? '' : s }
-  const endOf = (m: Match) => fmtDate(m.end_date) || (m.is_active ? tx(lang, 'Devam ediyor', 'Ongoing') : '—')
+  const endOf = (m: Match) => fmtDate(m.end_date) || (m.is_active ? tx(lang, 'Devam', 'Ongoing') : '—')
   const sum = (rows: Parts) => partsText(sumParts(rows)) || '—'
   const dash = (n: number, cur: string) => n > 0.004 ? fmtMoney(n, cur) : '—'
 
-  const comm = agentCommissions(matches, id, expenses).map(c => ({ ...c, left: c.paid ? 0 : cents(c.share - c.part), client: clientLeft(c.p, paidInst) }))
+  // Hakedişi doğmamış komisyon kalana yazılmaz
+  const comm = agentCommissions(matches, id, expenses).map(c => {
+    const left = c.paid || !commissionEarned(c.p, paidInst) ? 0 : cents(c.share - c.part)
+    return { ...c, left, waiting: !c.paid && c.share - c.part - left > 0.004 }
+  })
   // Tahsilatından vazgeçilen yerleşmenin komisyonu doğmaz, ama sayıda var: listede de görünsün
   const noComm = matches.filter(m => !comm.some(c => c.p.id === m.id))
   const fees = matches.map(m => {
@@ -171,12 +175,17 @@ function Body({ data, isAgent, id, lang, title, today, lookups }: { data: Data; 
   const plan = inst.filter(i => i.paid || fees.some(f => f.m.id === i.match_id && f.left > 0.004))
     .sort((a, b) => String(a.paid_date ?? a.due_date ?? '9').localeCompare(String(b.paid_date ?? b.due_date ?? '9')))
 
-  const facts: [string, ReactNode][] = [
+  const placed = placedCounts(matches, id)
+  const facts: [string, ReactNode][] = isAgent ? [
+    [tx(lang, 'Getirdiği aday', 'Applicants referred'), data.applicants],
+    [tx(lang, 'Yerleşen aday', 'Applicants placed'), placed.applicants],
+    [tx(lang, 'Getirdiği işveren', 'Employers referred'), data.employers],
+    [tx(lang, 'Yerleşen işveren', 'Employers placed'), placed.employers],
+  ] : [
     [tx(lang, 'Yerleşme', 'Placements'), matches.length],
-    [tx(lang, 'Başlama', 'Started'), fmtDate(span.first) || '—'],
-    [tx(lang, 'Bitiş', 'Ended'), span.active ? tx(lang, 'Devam ediyor', 'Ongoing') : fmtDate(span.end) || '—'],
-    ...(isAgent ? [[tx(lang, 'Getirdiği aday', 'Applicants referred'), data.applicants], [tx(lang, 'Getirdiği işveren', 'Employers referred'), data.employers]] as [string, ReactNode][]
-      : [[tx(lang, 'Çalışan', 'Working'), span.active], [tx(lang, 'Kayıt', 'Registered'), fmtDate(p.created_at)]] as [string, ReactNode][]),
+    [tx(lang, 'Çalışan', 'Working'), span.active],
+    [tx(lang, 'Yerleşim Tarihleri', 'Placement dates'), spanText(span)],
+    [tx(lang, 'Kayıt', 'Registered'), fmtDate(p.created_at)],
   ]
 
   return (
@@ -205,7 +214,7 @@ function Body({ data, isAgent, id, lang, title, today, lookups }: { data: Data; 
         </div>
       </div>
 
-      <div className="grid grid-cols-5 gap-2 mt-5">
+      <div className="grid grid-cols-4 gap-2 mt-5">
         {facts.map(([k, v]) => <div key={k} className="rounded-xl px-3 py-2" style={{ border: `1px solid ${LINE}` }}><p className="text-[11px]" style={{ color: SOFT }}>{k}</p><p className="text-sm font-bold">{v}</p></div>)}
       </div>
 
@@ -216,7 +225,7 @@ function Body({ data, isAgent, id, lang, title, today, lookups }: { data: Data; 
             rows={[...comm.map(c => ({ key: `${c.p.id}-${c.side}`, cells: [
               <b key="a">{c.p.candidates?.full_name ?? '—'}</b>, c.p.employers?.full_name ?? '—', fmtDate(c.p.start_date) || '—', endOf(c.p), `%${c.rate}`,
               dash(c.share, c.cur), <span key="p" style={{ color: GREEN }}>{dash(c.part, c.cur)}</span>, <b key="l" style={{ color: c.left > 0.004 ? ORANGE : SOFT }}>{dash(c.left, c.cur)}</b>,
-              c.left <= 0.004 ? <span key="s" style={{ color: GREEN }}>{c.share > 0 ? tx(lang, 'Ödendi', 'Paid') : '—'}</span> : c.client <= 0.05 ? <span key="s" style={{ color: GREEN }}>{tx(lang, 'Müşteri ödedi, ödenebilir', 'Client paid, payable')}</span> : <span key="s" style={{ color: AMBER }}>{tx(lang, 'Müşteri ödemesi bekleniyor', 'Awaiting client payment')}</span>,
+              c.waiting ? <span key="s" style={{ color: AMBER }}>{tx(lang, 'Müşteri ödemesi bekleniyor', 'Awaiting client payment')}</span> : c.left <= 0.004 ? <span key="s" style={{ color: GREEN }}>{c.share > 0 ? tx(lang, 'Ödendi', 'Paid') : '—'}</span> : <span key="s" style={{ color: GREEN }}>{tx(lang, 'Ödenebilir', 'Ready to pay')}</span>,
             ] })), ...noComm.map(m => ({ key: m.id, cells: [<b key="a">{m.candidates?.full_name ?? '—'}</b>, m.employers?.full_name ?? '—', fmtDate(m.start_date) || '—', endOf(m), '—', '—', '—', '—', <span key="s" style={{ color: SOFT }}>{tx(lang, 'Komisyon yok', 'No commission')}</span>] }))]}
             foot={[tx(lang, 'Toplam', 'Total'), '', '', '', '', sum(comm.map(c => [c.cur, c.share])), sum(comm.map(c => [c.cur, c.part])), sum(comm.map(c => [c.cur, c.left])), '']} />
           <Sheet title={tx(lang, 'Yapılan ödemeler', 'Payments made')} empty={tx(lang, 'Ödeme kaydı yok.', 'No payment records.')}

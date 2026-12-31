@@ -217,7 +217,7 @@ function MoneyDialog({ req, lang, onDone }: { req: Req; lang: string; onDone: (r
       {debt && (
         <div className="rounded-xl p-3 grid grid-cols-2 gap-3" style={{ border: `1px solid ${C.border}`, background: C.bg }} aria-live="polite">
           <div>
-            <p className="text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Ödemeden sonra kalan', 'Left after this payment')}</p>
+            <p className="text-xs font-semibold" style={{ color: C.text }}>{tx(lang, 'Ödemeden sonra kalan', 'Remaining after this payment')}</p>
             <p className="text-2xl font-bold tabular-nums" style={{ color: after <= 0.004 ? C.green : '#e1a086' }}>{fmtMoney(after, cur)}</p>
             <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Şu anki borç', 'Debt now')}: {fmtMoney(left, cur)}</p>
           </div>

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Pencil, Phone, Mail, MapPin, ClipboardList, UserCheck, Wallet, StickyNote,
-  Building2, User, CheckCircle2, Percent, Receipt, CalendarCheck2, CalendarClock, Printer,
+  Building2, User, CheckCircle2, Percent, Receipt, Printer,
 } from 'lucide-react'
 import { WhatsAppIcon } from '@/components/WhatsAppIcon'
 import { createClient } from '@/lib/supabase/client'
@@ -16,11 +16,12 @@ import { showName } from '@/lib/i18n'
 import { AgentModal, type Agent } from '@/components/AgentForm'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { payCommission } from '@/components/MoneyDialog'
-import { DebtBox, InfoTiles, partsText, placementSpan } from '@/components/DebtBox'
+import { DebtBox, StatCards, partsText, placedCounts } from '@/components/DebtBox'
+import { FUNNEL, FUNNEL_LOST } from '@/components/JobCard'
 import { sumParts } from '@/components/MoneyTable'
 import { openMoney } from '@/components/MoneyDialog'
-import { agentCommissions, cents, clientLeft, hasCommissionPayment } from '@/lib/money'
-import { Initials, C, TINT, tx, Card, Pill, StageProgress, Tip, BlacklistMark, fmtDate, fmtMoney, REQ_LOST, isOpenRequest } from '@/components/ui'
+import { agentCommissions, cents, clientLeft, commissionEarned, hasCommissionPayment } from '@/lib/money'
+import { Initials, C, TINT, tx, Card, Pill, StageProgress, Tip, BlacklistMark, fmtDate, fmtMoney, REQ_DONE, REQ_LOST, isOpenRequest } from '@/components/ui'
 
 type Side = 'employer' | 'candidate'
 type Order = {
@@ -41,6 +42,16 @@ type Expense = { id: number; amount: number | null; currency: string | null; exp
 type Tab = 'brought' | 'orders' | 'placements' | 'payments' | 'notes'
 type Brought = { id: number; full_name: string; blacklist: boolean | null; city: string | null; origin_country?: string | null; availability?: string | null }
 
+type Offer = { candidate_id: number; status: string; updated_at: string }
+const NOT_OFFERED = 'Henüz önerilmedi'
+
+/** Adayın son durumu: yerleştiyse Yerleşti, yoksa en son güncellenen talepteki durumu (aynı gün ise süren ve ileri olan). */
+function stageOf(rows: Offer[], placed: boolean) {
+  if (placed || rows.some(r => r.status === REQ_DONE)) return REQ_DONE
+  const rank = (r: Offer) => (FUNNEL_LOST.includes(r.status) ? -100 : 0) + FUNNEL.findIndex(x => x.name === r.status)
+  return [...rows].sort((a, b) => b.updated_at.localeCompare(a.updated_at) || rank(b) - rank(a))[0]?.status ?? NOT_OFFERED
+}
+
 export default function AgentCardPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
@@ -55,6 +66,8 @@ export default function AgentCardPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [broughtEmp, setBroughtEmp] = useState<Brought[]>([])
   const [broughtCand, setBroughtCand] = useState<Brought[]>([])
+  const [offers, setOffers] = useState<Offer[]>([])   // adaylarının taleplerdeki durumları
+  const [stage, setStage] = useState('')              // seçilen aşama: aday listesini süzer
   const [loading, setLoading] = useState(true)
   const [clientPaid, setClientPaid] = useState<{ match_id: number; amount: number; currency: string; fee_equiv: number | null }[]>([])   // müşterilerden gelen ödemeler
   const [tab, setTab] = useState<Tab>('brought')
@@ -63,7 +76,7 @@ export default function AgentCardPage() {
   const load = useCallback(async () => {
     const aid = Number(id)
     const either = `employer_agent_id.eq.${aid},candidate_agent_id.eq.${aid}`
-    const [{ data: a }, { data: o }, { data: p }, { data: e }, { data: be }, { data: bc }] = await Promise.all([
+    const [{ data: a }, { data: o }, { data: p }, { data: e }, { data: be }, { data: bc }, { data: sent }] = await Promise.all([
       supabase.from('agents').select('*').eq('id', aid).single(),
       supabase.from('requests').select('id, employer_id, stage, service, work_type, city, max_salary, salary_currency, is_active, created_at, employer_agent_id, candidate_agent_id, employers(id, full_name, blacklist)').or(either).order('created_at', { ascending: false }),
       supabase.from('matches').select('id, employer_id, candidate_id, request_id, start_date, end_date, status, is_active, service_type, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(id, full_name)').or(either).order('start_date', { ascending: false }),
@@ -71,6 +84,7 @@ export default function AgentCardPage() {
       supabase.from('expenses').select('id, amount, currency, expense_date, description, category, match_id, commission_side, debt_amount').eq('agent_id', aid).order('expense_date', { ascending: false }),
       supabase.from('employers').select('id, full_name, blacklist, city').eq('agent_id', aid).order('full_name'),
       supabase.from('candidates').select('id, full_name, blacklist, current_city, origin_country, availability').eq('agent_id', aid).order('full_name'),
+      supabase.from('request_candidates').select('candidate_id, status, updated_at, candidates!inner(agent_id)').eq('candidates.agent_id', aid),
     ])
     // agent rolü için boş döner (RLS)
     const ids = (p ?? []).map(x => x.id)
@@ -82,6 +96,7 @@ export default function AgentCardPage() {
     setExpenses((e ?? []) as Expense[])
     setBroughtEmp((be ?? []) as Brought[])
     setBroughtCand(((bc ?? []) as (Brought & { current_city: string | null })[]).map(c => ({ ...c, city: c.current_city })))
+    setOffers((sent ?? []) as unknown as Offer[])
     setLoading(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
@@ -105,11 +120,6 @@ export default function AgentCardPage() {
     return [...by.entries()]
   }, [commissions])
 
-  const sideCount = (side: Side) => ({
-    orders: orders.filter(o => o[`${side}_agent_id`] === aid).length,
-    placements: placements.filter(p => p[`${side}_agent_id`] === aid).length,
-  })
-
   async function togglePaid(p: Placement, side: Side, cur: string) {
     const f = `${side}_agent_paid` as const
     if (!p[f]) {
@@ -124,15 +134,15 @@ export default function AgentCardPage() {
     load()
   }
 
-  // Ödenecek komisyonlar ve müşterisi ödemiş olan kısmı
-  const open = commissions.map(c => ({ ...c, left: cents(c.share - c.part) })).filter(c => !c.paid && c.left > 0.004)
+  // Borç yalnız hakedişi doğmuş komisyonlardır; gerisi müşteri ödeyince doğar
+  const dueOf = (c: (typeof commissions)[number]) => c.paid || !commissionEarned(c.p, clientPaid) ? 0 : cents(c.share - c.part)
+  const open = commissions.map(c => ({ ...c, left: dueOf(c) })).filter(c => c.left > 0.004)
   const due = sumParts(open.map(c => [c.cur, c.left]))
-  const isReady = (c: (typeof open)[number]) => clientLeft(c.p, clientPaid) <= 0.05
-  const payable = sumParts(open.filter(isReady).map(c => [c.cur, c.left])), waiting = sumParts(open.filter(c => !isReady(c)).map(c => [c.cur, c.left]))
+  const waiting = sumParts(commissions.filter(c => !c.paid).map(c => [c.cur, cents(c.share - c.part - dueOf(c))]))
   async function pay() {
-    const debts = [...open].sort((a, b) => Number(isReady(b)) - Number(isReady(a))).map(c => ({
+    const debts = open.map(c => ({
       key: `${c.p.id}-${c.side}`, label: [c.p.employers?.full_name, c.p.candidates?.full_name].filter(Boolean).join(' → '),
-      sub: isReady(c) ? tx(lang, 'müşteri ödedi', 'client paid') : tx(lang, 'müşteri ödemedi', 'client not paid'), remaining: c.left, currency: c.cur, matchId: c.p.id, side: c.side,
+      remaining: c.left, currency: c.cur, matchId: c.p.id, side: c.side,
     }))
     if (await openMoney({ dir: 'out', debts, pick: debts.length === 1 ? debts[0].key : undefined })) load()
   }
@@ -145,10 +155,14 @@ export default function AgentCardPage() {
   )
 
   const waPhone = agent.phone?.replace(/[^\d]/g, '')
-  const emp = sideCount('employer'), cand = sideCount('candidate')
-  const span = placementSpan(placements)
-  const placedCands = broughtCand.filter(c => placements.some(p => p.candidate_id === c.id)).length
-  const sides = (c: number, e: number) => <><span className="block">{tx(lang, 'aday tarafı', 'applicant side')} {c}</span><span className="block">{tx(lang, 'işveren tarafı', 'employer side')} {e}</span></>
+  const placed = placedCounts(placements, aid)
+  // Ücretinden vazgeçilen yerleşmenin komisyonu doğmaz; listede yine de görünür
+  const lines = placements.flatMap(p => (['employer', 'candidate'] as Side[]).filter(side => p[`${side}_agent_id`] === aid)
+    .map(side => ({ p, side, c: commissions.find(c => c.p.id === p.id && c.side === side) })))
+  const openOrders = orders.filter(isOpenRequest).length
+  const stages = new Map(broughtCand.map(c => [c.id, stageOf(offers.filter(o => o.candidate_id === c.id), placements.some(p => p.candidate_id === c.id))]))
+  const stageCount = (name: string) => [...stages.values()].filter(x => x === name).length
+  const stageList = [{ name: NOT_OFFERED, name_en: 'Not suggested yet', color: 'var(--muted2)' }, ...FUNNEL].map(x => ({ ...x, n: stageCount(x.name) })).filter(x => x.n > 0)
   const SideBadge = ({ side }: { side: Side }) => side === 'employer'
     ? <Pill color="#cd9a89"><Building2 size={11} className="inline -mt-0.5 mr-1" />{tx(lang, 'İşveren tarafı', 'Employer side')}</Pill>
     : <Pill color="#87bbb7"><User size={11} className="inline -mt-0.5 mr-1" />{tx(lang, 'Aday tarafı', 'Applicant side')}</Pill>
@@ -156,7 +170,7 @@ export default function AgentCardPage() {
 
   const tabs: { key: Tab; label: string; icon: typeof ClipboardList; count: number; hidden?: boolean }[] = [
     { key: 'brought', label: tx(lang, 'Getirdikleri', 'Referred'), icon: UserCheck, count: broughtEmp.length + broughtCand.length },
-    { key: 'placements', label: canSeeMoney ? tx(lang, 'Yerleşmeler & Komisyon', 'Placements & Commission') : tx(lang, 'Yerleşmeler', 'Placements'), icon: UserCheck, count: placements.length },
+    { key: 'placements', label: canSeeMoney ? tx(lang, 'Yerleşmeler & Komisyon', 'Placements & Commission') : tx(lang, 'Yerleşmeler', 'Placements'), icon: UserCheck, count: lines.length },
     { key: 'orders', label: tx(lang, 'Talepler', 'Orders'), icon: ClipboardList, count: orders.length },
     { key: 'payments', label: tx(lang, 'Yapılan ödemeler', 'Payments made'), icon: Receipt, count: expenses.length, hidden: !canSeeMoney },
     { key: 'notes', label: tx(lang, 'Notlar', 'Notes'), icon: StickyNote, count: agent.notes ? 1 : 0 },
@@ -192,14 +206,22 @@ export default function AgentCardPage() {
               </span>
               {agent.nationality && <span style={{ color: C.muted }}>{showName(agent.nationality, lookups.nationalities, lang)}</span>}
             </div>
-            <InfoTiles items={[
-              { icon: UserCheck, color: '#4ade80', label: tx(lang, 'Yerleşme', 'Placements'), value: placements.length, sub: sides(cand.placements, emp.placements) },
-              { icon: CalendarCheck2, color: '#38bdf8', label: tx(lang, 'Başlama', 'Started'), value: fmtDate(span.first) || '—', sub: tx(lang, 'ilk yerleşme', 'first placement') },
-              { icon: CalendarClock, color: '#fbbf24', label: tx(lang, 'Bitiş', 'Ended'), value: span.active ? tx(lang, 'Devam ediyor', 'Ongoing') : fmtDate(span.end) || '—', sub: span.active ? tx(lang, `${span.active} yerleşme sürüyor`, `${span.active} active`) : undefined },
-              { icon: User, color: '#5eead4', label: tx(lang, 'Getirdiği aday', 'Applicants referred'), value: broughtCand.length, sub: tx(lang, `${placedCands} tanesi yerleşti`, `${placedCands} placed`) },
-              { icon: Building2, color: '#f08c5f', label: tx(lang, 'Getirdiği işveren', 'Employers referred'), value: broughtEmp.length },
-              { icon: ClipboardList, color: '#a78bfa', label: tx(lang, 'Talep', 'Orders'), value: orders.length, sub: sides(cand.orders, emp.orders) },
+            <StatCards items={[
+              { icon: User, color: '#5eead4', title: tx(lang, 'Adaylar', 'Applicants'), stats: [{ n: broughtCand.length, text: tx(lang, 'getirdi', 'referred') }, { n: stageCount(REQ_DONE), text: tx(lang, 'yerleşti', 'placed') }] },
+              { icon: Building2, color: '#f08c5f', title: tx(lang, 'İşverenler', 'Employers'), stats: [{ n: broughtEmp.length, text: tx(lang, 'getirdi', 'referred') }, { n: placed.employers, text: tx(lang, 'yerleşti', 'placed') }] },
+              { icon: ClipboardList, color: '#a78bfa', title: tx(lang, 'Talepler', 'Orders'), stats: [{ n: openOrders, text: tx(lang, 'açık', 'open') }, { n: orders.filter(o => o.stage === REQ_DONE).length, text: tx(lang, 'yerleşti', 'placed') }] },
             ]} />
+            {stageList.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                  {stageList.map(x => (
+                    <button key={x.name} type="button" aria-pressed={stage === x.name} onClick={() => { setStage(stage === x.name ? '' : x.name); setTab('brought') }}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] hover:opacity-80"
+                      style={{ color: C.text, background: `color-mix(in srgb, ${x.color} ${stage === x.name ? 32 : 12}%, transparent)`, border: `1px solid color-mix(in srgb, ${x.color} ${stage === x.name ? 80 : 30}%, transparent)` }}>
+                      <b className="text-[13px] tabular-nums">{x.n}</b> {lang === 'en' ? x.name_en : x.name}
+                    </button>
+                  ))}
+                </div>
+            )}
           </div>
           <div className="w-full sm:w-auto sm:ml-auto flex flex-col sm:items-end gap-2">
           <div className="flex flex-wrap sm:justify-end gap-2">
@@ -220,10 +242,10 @@ export default function AgentCardPage() {
           )}
           </div>
           {canSeeMoney && commissions.length > 0 && (
-            <DebtBox label={tx(lang, 'Aracıya borcumuz', 'We owe the agent')} parts={due} clear={tx(lang, 'Borcumuz yok', 'Nothing due')} lines={[
-              ...(payable.length ? [{ label: tx(lang, 'Müşteri ödedi, ödenebilir', 'Client paid, can be paid'), value: partsText(payable), tone: 'ok' as const }] : []),
-              ...(waiting.length ? [{ label: tx(lang, 'Müşteri henüz ödemedi', 'Client has not paid'), value: partsText(waiting), tone: 'wait' as const }] : []),
+            <DebtBox label={tx(lang, 'Aracı Hakedişi', 'Agent earnings due')} parts={due} clear={tx(lang, 'Ödenecek yok', 'Nothing due')} lines={[
+              ...(waiting.length ? [{ label: tx(lang, 'Müşteri ödeyince doğacak', 'Due once client pays'), value: partsText(waiting), tone: 'wait' as const }] : []),
               ...(totals.some(([, g]) => g.paid > 0.004) ? [{ label: tx(lang, 'Bugüne kadar ödenen', 'Paid to date'), value: partsText(sumParts(totals.map(([c, g]) => [c, g.paid]))) }] : []),
+              { label: tx(lang, 'Toplam komisyon', 'Total commission'), value: partsText(sumParts(commissions.map(c => [c.cur, c.share]))) || '0' },
             ]} />
           )}
           </div>
@@ -247,9 +269,9 @@ export default function AgentCardPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {([
             ['employers', tx(lang, 'İşverenler', 'Employers'), broughtEmp, TINT.employers, Building2, '#cd9a89'],
-            ['candidates', tx(lang, 'Adaylar', 'Applicants'), broughtCand, TINT.candidates, User, '#87bbb7'],
+            ['candidates', tx(lang, 'Adaylar', 'Applicants'), stage ? broughtCand.filter(c => stages.get(c.id) === stage) : broughtCand, TINT.candidates, User, '#87bbb7'],
           ] as const).map(([path, title, list, tint, Icon, fg]) => (
-            <Card key={path} title={<>{title} <span style={{ color: C.muted }}>({list.length})</span></>} icon={<Icon size={15} color={fg} />} tint={tint}>
+            <Card key={path} title={<>{title} <span style={{ color: C.muted }}>({list.length})</span>{path === 'candidates' && stage && <button type="button" onClick={() => setStage('')} className="ml-2 text-xs font-medium underline underline-offset-2" style={{ color: C.muted }}>{tx(lang, 'Tümünü göster', 'Show all')}</button>}</>} icon={<Icon size={15} color={fg} />} tint={tint}>
               {list.length === 0 ? <p className="p-4 text-sm" style={{ color: C.muted }}>{tx(lang, 'Yok.', 'None.')}</p> : list.map(x => (
                 <Link key={x.id} href={`/dashboard/${path}/${x.id}`} className="flex items-center gap-2 px-4 py-2.5 hover:bg-orange-50" style={{ borderTop: `1px solid ${C.border}` }}>
                   <BlacklistMark on={x.blacklist} lang={lang} size={13} />
@@ -271,27 +293,28 @@ export default function AgentCardPage() {
           ? <Card><p className="p-6 text-sm text-center" style={{ color: C.muted }}>{tx(lang, 'Bu aracının yerleşmesi yok.', 'No placements for this agent.')}</p></Card>
           : (
             <div className="bg-white rounded-2xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
-              {commissions.map(c => (
-                <div key={`${c.p.id}-${c.side}`} className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
+              {lines.map(({ p, side, c }) => (
+                <div key={`${p.id}-${side}`} className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ borderTop: `1px solid ${C.border}` }}>
                   <div className="flex-1 min-w-[220px]">
                     <p className="text-sm font-semibold flex flex-wrap items-center gap-1.5" style={{ color: C.text }}>
-                      {c.p.employer_id ? <Link href={`/dashboard/employers/${c.p.employer_id}`} className="hover:underline">{c.p.employers?.full_name ?? '—'}</Link> : '—'}
+                      {p.employer_id ? <Link href={`/dashboard/employers/${p.employer_id}`} className="hover:underline">{p.employers?.full_name ?? '—'}</Link> : '—'}
                       <span style={{ color: C.muted }}>→</span>
-                      {c.p.candidates ? <Link href={`/dashboard/candidates/${c.p.candidates.id}`} className="hover:underline">{c.p.candidates.full_name}</Link> : '—'}
+                      {p.candidates ? <Link href={`/dashboard/candidates/${p.candidates.id}`} className="hover:underline">{p.candidates.full_name}</Link> : '—'}
                     </p>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--muted2)' }}>
-                      {[showName(c.p.service_type ?? '', lookups.services, lang), `${fmtDate(c.p.start_date) || '—'} → ${fmtDate(c.p.end_date) || '…'}`].filter(x => x && x !== '—').join(' · ')}
+                      {[showName(p.service_type ?? '', lookups.services, lang), `${fmtDate(p.start_date) || '—'} → ${fmtDate(p.end_date) || '…'}`].filter(x => x && x !== '—').join(' · ')}
                     </p>
                   </div>
-                  {canSeeMoney && !c.paid && (clientLeft(c.p, clientPaid) <= 0.05
+                  {canSeeMoney && !c && <Pill color={C.muted}>{tx(lang, 'Ücret alınmadı, komisyon yok', 'Fee waived, no commission')}</Pill>}
+                  {canSeeMoney && c && !c.paid && (clientLeft(c.p, clientPaid) <= 0.05
                     ? <Pill color={C.green}>{tx(lang, 'Müşteri ödedi', 'Client paid')}</Pill>
                     : <Pill color={C.amber}>{tx(lang, `Müşteriden ${fmtMoney(clientLeft(c.p, clientPaid), c.cur)} bekliyoruz`, `Client still owes ${fmtMoney(clientLeft(c.p, clientPaid), c.cur)}`)}</Pill>)}
-                  <SideBadge side={c.side} />
-                  {c.p.status && <Pill color={statusColor(c.p.status)}>{showName(c.p.status, lookups.matchStatus, lang)}</Pill>}
-                  {canSeeMoney && (
+                  <SideBadge side={side} />
+                  {p.status && <Pill color={statusColor(p.status)}>{showName(p.status, lookups.matchStatus, lang)}</Pill>}
+                  {canSeeMoney && c && (
                     <>
                       <Tip label={`${tx(lang, 'Ücret', 'Fee')} ${fmtMoney(c.fee, c.cur)} × %${c.rate}`}>
-                        <span className="text-sm font-bold min-w-[90px] text-right" style={{ color: c.paid ? C.green : '#e1a086' }}>{fmtMoney(c.paid ? c.share : c.share - c.part, c.cur)}</span>
+                        <span className="text-sm font-bold min-w-[90px] text-right" style={{ color: c.paid ? C.green : dueOf(c) > 0.004 ? '#e1a086' : C.muted }}>{fmtMoney(c.paid ? c.share : cents(c.share - c.part), c.cur)}</span>
                       </Tip>
                       {c.paid ? (
                         <Tip label={tx(lang, 'Aracıya ödendi — tıkla: geri al', 'Paid to agent — click to undo')}>
@@ -299,7 +322,7 @@ export default function AgentCardPage() {
                             <CheckCircle2 size={13} /> {tx(lang, 'Ödendi', 'Paid')}
                           </button>
                         </Tip>
-                      ) : (
+                      ) : dueOf(c) > 0.004 && (
                         <button onClick={() => togglePaid(c.p, c.side, c.cur)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold brand-btn">
                           <Wallet size={13} /> {tx(lang, 'Ödeme Yap', 'Pay')}
                         </button>

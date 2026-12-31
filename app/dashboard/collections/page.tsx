@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation'
 import { Pencil, Plus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { useLang } from '@/lib/LangContext'
-import { cents, equivOf } from '@/lib/money'
+import { cents, commissionEarned, equivOf } from '@/lib/money'
 import { gcalSyncSoon } from '@/lib/gcal-client'
 import { openMoney } from '@/components/MoneyDialog'
 import { PlanDialog } from '@/components/PlanDialog'
@@ -84,10 +84,11 @@ export default function CollectionsPage() {
   const agentCell = (m?: M) => {
     const list = agentsOf(m)
     if (!m || !list.length) return <span style={{ color: C.muted }}>—</span>
+    const earned = commissionEarned(m, inst.filter(i => i.paid))
     return <div className="space-y-1">{list.map(a => (
       <div key={a.side}>
         <Link href={`/dashboard/agents/${a.id}#odeme`} onClick={e => e.stopPropagation()} className="hover:underline" style={{ color: '#b694ec' }}>{a.name}</Link>
-        {a.share > 0 && (a.paid || m.fee_waived_amount == null) && <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Komisyon', 'Commission')} {fmtMoney(a.share, m.fee_currency ?? 'USD')} · <span style={{ color: a.paid ? C.green : '#e1a086' }}>{a.paid ? tx(lang, 'ödendi', 'paid') : tx(lang, 'bekliyor', 'due')}</span></p>}
+        {a.share > 0 && (a.paid || m.fee_waived_amount == null) && <p className="text-xs" style={{ color: C.muted }}>{tx(lang, 'Komisyon', 'Commission')} {fmtMoney(a.share, m.fee_currency ?? 'USD')} · <span style={{ color: a.paid ? C.green : earned ? '#e1a086' : C.muted }}>{a.paid ? tx(lang, 'ödendi', 'paid') : earned ? tx(lang, 'ödenecek', 'to pay')  : tx(lang, 'müşteri ödeyince', 'once client pays')}</span></p>}
       </div>
     ))}</div>
   }
@@ -136,7 +137,7 @@ export default function CollectionsPage() {
             { key: 'next', label: tx(lang, 'Vade', 'Due date'), wide: true, sort: b => b.next, cell: due },
             { key: 'fee', label: tx(lang, 'Ücret', 'Fee'), right: true, wide: true, sort: b => worth(b.fee, b.cur), cell: b => fmtMoney(b.fee, b.cur) },
             { key: 'paid', label: tx(lang, 'Ödenen', 'Paid'), right: true, wide: true, sort: b => worth(b.paid, b.cur), cell: b => <span style={{ color: b.paid ? C.green : C.muted }}>{b.paid ? fmtMoney(cents(b.paid), b.cur) : '—'}</span> },
-            { key: 'left', label: tx(lang, 'Kalan', 'Left'), right: true, sort: b => worth(b.left, b.cur), cell: b => <><b style={{ color: '#e1a086' }}>{fmtMoney(b.left, b.cur)}</b><div className="md:hidden text-xs">{due(b)}</div></> },
+            { key: 'left', label: tx(lang, 'Kalan', 'Remaining'), right: true, sort: b => worth(b.left, b.cur), cell: b => <><b style={{ color: '#e1a086' }}>{fmtMoney(b.left, b.cur)}</b><div className="md:hidden text-xs">{due(b)}</div></> },
           ]} />
           <MoneyTable title={tx(lang, 'Gelen ödemeler', 'Payments received')} rows={received} rowKey={i => i.id} onRow={i => router.push(card(byMatch.get(i.match_id)))} empty={tx(lang, 'Henüz ödeme yok.', 'No payments yet.')} columns={[
             { key: 'who', label: tx(lang, 'Müşteri', 'Customer'), sort: i => name(byMatch.get(i.match_id)), cell: i => who(byMatch.get(i.match_id)) },
