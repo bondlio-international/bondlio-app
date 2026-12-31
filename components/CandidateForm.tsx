@@ -198,7 +198,6 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
     { field: 'married', trueLabel: L.married, falseLabel: L.single, icon: Star },
     { field: 'pet_ok', trueLabel: L.petOk, falseLabel: L.petNotOk, icon: PawPrint },
     { field: 'ok_to_relocate', trueLabel: L.okToRelocate, falseLabel: L.notOkToRelocate, icon: ArrowRightFromLine },
-    { field: 'blacklist', trueLabel: L.blacklist, falseLabel: L.notBlacklist, icon: AlertCircle },
   ]
 
   return (
@@ -207,11 +206,14 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
       <div className="pop pop-wide w-full max-w-3xl">
 
         {/* Sabit Header */}
-        <div className="pop-head">
-          <h3>
+        <div className="pop-head flex-wrap gap-y-3 sm:flex-nowrap">
+          <h3 className="order-1 !flex-none">
             {candidate ? L.editTitle : L.newTitle}
           </h3>
-          <button type="button" onClick={onClose} aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={18} strokeWidth={1.5} color="var(--muted)" />
+          <div className="order-3 flex w-full whitespace-nowrap [&>button]:w-[10.25rem] sm:order-2 sm:ml-2 sm:w-auto">
+            <Toggle on={!!form.blacklist} onChange={v => set('blacklist', v)} icon={AlertCircle} solid={BLACK_TAG} label={form.blacklist ? L.blacklist : L.notBlacklist} />
+          </div>
+          <button type="button" onClick={onClose} className="order-2 ml-auto shrink-0 sm:order-3" aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={18} strokeWidth={1.5} color="var(--muted)" />
           </button>
         </div>
 
@@ -470,7 +472,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
               <div className="flex flex-wrap gap-2">
                 {traits.map(t => {
                   const on = !!form[t.field as keyof typeof form]
-                  return <Toggle key={t.field} on={on} onChange={v => set(t.field, v)} icon={t.icon} solid={t.field === 'blacklist' ? BLACK_TAG : undefined} label={on ? t.trueLabel : t.falseLabel} />
+                  return <Toggle key={t.field} on={on} onChange={v => set(t.field, v)} icon={t.icon} label={on ? t.trueLabel : t.falseLabel} />
                 })}
               </div>
             </Section>
