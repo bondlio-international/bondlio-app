@@ -179,11 +179,15 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
       >
         {/* Logo */}
         <div className={`${HEADER_HEIGHT} flex items-center gap-3 flex-shrink-0 ${sidebarOpen ? "px-4" : "justify-center"}`}>
-          {sidebarOpen ? (
-            <img src={dark ? "/bondlio-logo-light.png" : "/bondlio-logo.png"} alt="Bondlio" className="h-10 w-auto" />
-          ) : (
-            !isMobile && <img src={dark ? "/bondlio-icon-light.png" : "/bondlio-icon.png"} alt="Bondlio" className="h-8 w-8 object-contain max-w-none" />
-          )}
+          {/* Aracı kendi sayfasına, yönetim anasayfaya döner */}
+          <Link href={agentId != null ? `/dashboard/agents/${agentId}` : userRole === 'agent' ? '/dashboard/plan' : '/dashboard'}
+            onClick={() => { if (isMobile) setSidebarOpen(false) }} aria-label={agentId != null ? (lang === 'en' ? 'My Page' : 'Benim Sayfam') : (lang === 'en' ? 'Home' : 'Anasayfa')}>
+            {sidebarOpen ? (
+              <img src={dark ? "/bondlio-logo-light.png" : "/bondlio-logo.png"} alt="Bondlio" className="h-10 w-auto" />
+            ) : (
+              !isMobile && <img src={dark ? "/bondlio-icon-light.png" : "/bondlio-icon.png"} alt="Bondlio" className="h-8 w-8 object-contain max-w-none" />
+            )}
+          </Link>
         </div>
 
         {/* Menu */}
