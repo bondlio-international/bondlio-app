@@ -20,7 +20,7 @@ import { showName } from '@/lib/i18n'
 import { scoreCandidate, isEligible, type MatchCandidate, type CriterionKey, type Score } from '@/lib/matching'
 import type { JobRow } from '@/components/JobForm'
 import {
-  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom, ReferringAgentBadge,
+  C, TINT, tx, Tip, Pill, StageProgress, BlacklistMark, YellowCardMark, LegalDot, fmtDate, fmtMoney, daysUntil, REQ_LOST, ageFrom, ReferringAgentBadge,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { openMoney, payCommission } from '@/components/MoneyDialog'
@@ -484,7 +484,7 @@ export function JobCard({
                       {/* aday */}
                       <div className="min-w-0 w-full md:w-auto">
                         <p className="text-sm font-semibold flex items-center gap-1.5 truncate" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
-                          <BlacklistMark on={c?.blacklist} lang={lang} size={13} />
+                          {c?.blacklist ? <BlacklistMark on lang={lang} size={13} /> : c?.yellow_card && <YellowCardMark lang={lang} size={13} />}
                           <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline truncate">{c?.full_name ?? `#${row.candidate_id}`}</Link>
                         </p>
 
@@ -1236,7 +1236,7 @@ function CandidatePicker({ options, countryName, cityName, lang, disabled, onPic
           ) : list.map(({ c, country }, k) => (
             <button key={c.id} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(c.id)} onMouseEnter={() => setHi(k)}
               className="w-full text-left px-3 py-1.5 text-xs flex items-center gap-2" style={{ background: k === hi ? 'var(--color-orange-50)' : undefined, color: C.text }}>
-              {c.blacklist && <BlacklistMark on lang={lang} size={12} />}
+              {c.blacklist ? <BlacklistMark on lang={lang} size={12} /> : c.yellow_card && <YellowCardMark lang={lang} size={12} />}
               <span className="font-medium truncate">{c.full_name}</span>
               <span className="ml-auto shrink-0" style={{ color: 'var(--muted2)' }}>
                 {[country, c.current_city ? cityName(c.current_city) : '', ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : ''].filter(x => x && x !== '—').join(' · ')}

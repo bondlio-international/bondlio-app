@@ -25,11 +25,12 @@ export type MatchCandidate = {
   current_city: string | null
   ok_to_relocate: boolean | null
   blacklist: boolean | null
+  yellow_card?: boolean | null
   agent_id?: number | null
 }
 
 export const MATCH_CANDIDATE_COLUMNS =
-  'id, full_name, phone, origin_country, religion, languages, birth_date, legal_status, work_type, skills, smokes, drinks, pet_ok, can_swim, expected_salary, salary_currency, availability, current_city, ok_to_relocate, blacklist, agent_id'
+  'id, full_name, phone, origin_country, religion, languages, birth_date, legal_status, work_type, skills, smokes, drinks, pet_ok, can_swim, expected_salary, salary_currency, availability, current_city, ok_to_relocate, blacklist, yellow_card, agent_id'
 
 export type MatchJob = {
   service: string | null

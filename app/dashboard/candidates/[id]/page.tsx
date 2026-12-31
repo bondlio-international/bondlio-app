@@ -20,7 +20,7 @@ import { FUNNEL, FUNNEL_LOST, JobNote, ScoreBadge, ScoreLamps } from '@/componen
 import { scoreCandidate, type MatchCandidate } from '@/lib/matching'
 import { notify } from '@/components/Dialogs'
 import {
-  Initials, C, TINT, tx, Card, Stars, BlacklistMark, CardTag, LegalDot, Lamp, Pill, StageProgress, Tip, fmtDate, fmtMoney, ageFrom, daysUntil,
+  Initials, C, TINT, tx, Card, Stars, BlacklistMark, YellowCardMark, CardTag, LegalDot, Lamp, Pill, StageProgress, Tip, fmtDate, fmtMoney, ageFrom, daysUntil,
   REQ_LOST, CAND_LOST, isOpenRequest, AgentChips,
 } from '@/components/ui'
 
@@ -132,8 +132,8 @@ export default function CandidateCardPage() {
   return (
     <div className="space-y-3">
       {/* ---------- Kimlik ---------- */}
-      <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${cand.blacklist ? '#FCA5A5' : C.border}` }}>
-        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: cand.blacklist ? 'rgba(255,241,241,0.13)' : TINT.candidates }}>
+      <div className="rounded-2xl overflow-hidden bg-white" style={{ border: `1px solid ${cand.blacklist ? '#FCA5A5' : cand.yellow_card ? 'rgba(239,215,139,0.13)' : C.border}` }}>
+        <div className="px-4 py-3 flex flex-wrap items-center gap-3" style={{ background: cand.blacklist ? 'rgba(255,241,241,0.13)' : cand.yellow_card ? TINT.yellowCard : TINT.candidates }}>
           <button onClick={() => router.push('/dashboard/candidates')} className="p-1 rounded-lg hover:bg-white/70" title={tx(lang, 'Geri', 'Back')}>
             <ArrowLeft size={18} color={C.text} />
           </button>
@@ -142,6 +142,8 @@ export default function CandidateCardPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-bold" style={{ color: C.text }}>{cand.full_name}</h2>
               <BlacklistMark on={cand.blacklist} lang={lang} size={16} />
+              {!cand.blacklist && cand.yellow_card && <YellowCardMark lang={lang} size={16} />}
+              {!cand.blacklist && cand.yellow_card && <CardTag kind="yellow">{tx(lang, 'SARI KART', 'YELLOW CARD')}</CardTag>}
               {cand.blacklist && <CardTag kind="black">{tx(lang, 'KARA LİSTE', 'BLACKLIST')}</CardTag>}
               <Stars value={cand.rank} size={12} />
               {isPlaced && <Pill color={C.green} solid>{tx(lang, 'Çalışıyor', 'Working')}</Pill>}

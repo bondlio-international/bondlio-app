@@ -170,7 +170,7 @@ export function NotesTip({ notes }: { notes?: string | null }) {
 export const PASSIVE = '#ee9a9a'
 /** Kara liste: siyah üstüne beyaz. Sarı kart: pastel sarı üstüne siyah. */
 export const BLACK_TAG = { background: '#0c0c0c', color: '#fff', border: '1px solid rgba(255,255,255,0.35)' }
-export const YELLOW_TAG = { background: '#ddd0a4', color: '#1b1b1b', border: '1px solid #ddd0a4' }
+export const YELLOW_TAG = { background: '#f2dfa0', color: '#1b1b1b', border: '1px solid #f2dfa0' }
 /** Kara liste / sarı kart yazılı etiketi */
 export function CardTag({ kind, children }: { kind: 'black' | 'yellow'; children: ReactNode }) {
   return <span className="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={kind === 'black' ? BLACK_TAG : YELLOW_TAG}>{children}</span>

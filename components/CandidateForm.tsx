@@ -5,9 +5,9 @@ import { DateInput } from '@/components/DateInput'
 import { SearchSelect } from '@/components/SearchSelect'
 import { createClient } from '@/lib/supabase/client'
 import { useLookups, citiesFor } from '@/lib/useLookups'
-import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowRightFromLine, AlertCircle, UserRound, MapPin, Briefcase, SlidersHorizontal, Handshake, Link2, StickyNote } from 'lucide-react'
+import { Star, X, FolderOpen, Cigarette, Wine, Waves, Sparkles, PawPrint, ArrowRightFromLine, AlertCircle, TriangleAlert, UserRound, MapPin, Briefcase, SlidersHorizontal, Handshake, Link2, StickyNote } from 'lucide-react'
 import { CHIP, chipStyle, Section, Toggle } from '@/components/FormParts'
-import { BLACK_TAG } from '@/components/ui'
+import { BLACK_TAG, YELLOW_TAG } from '@/components/ui'
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
 import { countryFromNationality } from '@/lib/candidate-origin'
@@ -35,6 +35,7 @@ export type Candidate = {
   skills: string[]
   rank: number
   blacklist: boolean
+  yellow_card: boolean
   origin_city: string
   origin_country: string
   source?: string | null
@@ -98,6 +99,7 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
     salary_currency: candidate?.salary_currency ?? 'USD',
     rank: candidate?.rank ?? 3,
     blacklist: candidate?.blacklist ?? false,
+    yellow_card: candidate?.yellow_card ?? false,
     can_swim: candidate?.can_swim ?? false,
     smokes: candidate?.smokes ?? false,
     drinks: candidate?.drinks ?? false,
@@ -210,7 +212,8 @@ export function CandidateModal({ candidate, lookups, onClose, onSave }: {
           <h3 className="order-1 !flex-none">
             {candidate ? L.editTitle : L.newTitle}
           </h3>
-          <div className="order-3 flex w-full whitespace-nowrap [&>button]:w-[10.25rem] sm:order-2 sm:ml-2 sm:w-auto">
+          <div className="order-3 flex w-full gap-2 whitespace-nowrap [&>button:first-child]:w-[8.75rem] [&>button:last-child]:w-[10.25rem] sm:order-2 sm:ml-2 sm:w-auto">
+            <Toggle on={!!form.yellow_card} onChange={v => set('yellow_card', v)} icon={TriangleAlert} solid={YELLOW_TAG} label={form.yellow_card ? (lang === 'en' ? 'Yellow Card' : 'Sarı Kart') : (lang === 'en' ? 'No Yellow Card' : 'Sarı Kart Yok')} />
             <Toggle on={!!form.blacklist} onChange={v => set('blacklist', v)} icon={AlertCircle} solid={BLACK_TAG} label={form.blacklist ? L.blacklist : L.notBlacklist} />
           </div>
           <button type="button" onClick={onClose} className="order-2 ml-auto shrink-0 sm:order-3" aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={18} strokeWidth={1.5} color="var(--muted)" />

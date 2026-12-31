@@ -22,7 +22,7 @@ import {
 
 import { useLang } from '@/lib/LangContext'
 import { showName, getLabels } from '@/lib/i18n'
-import { Initials, BLACK_TAG, BlacklistMark, C, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell, NotesTip } from '@/components/ui'
+import { Initials, BLACK_TAG, YELLOW_TAG, BlacklistMark, YellowCardMark, C, TINT, tx, LegalDot, StageProgress, CAND_LOST, ReferringAgentBadge, DateTimeCell, NotesTip } from '@/components/ui'
 import { askConfirm } from '@/components/Dialogs'
 import { countryFromNationality } from '@/lib/candidate-origin'
 import { CandidateModal, type Candidate } from '@/components/CandidateForm'
@@ -33,7 +33,7 @@ import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCo
 type MatchLite = { candidate_id: number | null; is_active: boolean | null; replacement_requested: boolean | null }
 /** Kaynağı girilmemiş adaylar; anasayfa bu süzgeçle açar (#kaynak-yok) */
 const NO_SOURCE = '-'
-type CStatus = '' | 'placed' | 'replacement' | 'past' | 'never' | 'blacklist'
+type CStatus = '' | 'placed' | 'replacement' | 'past' | 'never' | 'yellow' | 'blacklist'
 
 
 
@@ -122,7 +122,7 @@ export default function CandidatesPage() {
       cell: ({ row }) => (
         <div className="flex items-start gap-2">
           <Initials name={row.original.full_name} tone={row.original.blacklist ? 'red' : 'green'} />
-          <BlacklistMark on={row.original.blacklist} lang={lang} size={12} />
+          {row.original.blacklist ? <BlacklistMark on lang={lang} size={12} /> : row.original.yellow_card && <YellowCardMark lang={lang} size={12} />}
           <div className="min-w-0 md:max-w-[7.75rem]">
             <p className="text-sm font-medium leading-tight break-words" style={{ color: 'var(--tx)' }}>{row.original.full_name}</p>
             <ContactLine phone={row.original.phone} whatsapp={row.original.whatsapp_phone} email={row.original.email} lang={lang} />
@@ -333,6 +333,7 @@ export default function CandidatesPage() {
     replacement: c => (byCand.get(c.id) ?? []).some(m => m.is_active && m.replacement_requested),
     past: c => { const ms = byCand.get(c.id) ?? []; return ms.length > 0 && !ms.some(m => m.is_active) },
     never: c => !(byCand.get(c.id) ?? []).length,
+    yellow: c => !!c.yellow_card && !c.blacklist,
     blacklist: c => !!c.blacklist,
   }
   const VALUES: Record<keyof typeof EMPTY, (c: Candidate) => (string | null | undefined)[]> = {
@@ -385,7 +386,7 @@ export default function CandidatesPage() {
           style={{ background: 'var(--brand)' }}>
           <Plus size={16} /> {L.addNew}
         </button>
-        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-52">
+        <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-32">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             value={globalFilter}
@@ -407,9 +408,10 @@ export default function CandidatesPage() {
             ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#ed93bb'],
             ['past', tx(lang, 'Eskiden çalıştı', 'Worked before'), 'var(--muted2)'],
             ['never', tx(lang, 'Hiç yerleşmedi', 'Never placed'), '#87bac8'],
+            ['yellow', tx(lang, 'Sarı kart', 'Yellow card'), '#ead9a0'],
             ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#f7a2a2'],
           ] as [Exclude<CStatus, ''>, string, string][]).map(([k, label, color]) => (
-            <FilterChip key={k} tag={k === 'blacklist' ? BLACK_TAG : undefined} on={status === k} label={label} color={color} count={statusCount(k)}
+            <FilterChip key={k} tag={k === 'blacklist' ? BLACK_TAG : k === 'yellow' ? YELLOW_TAG : undefined} on={status === k} label={label} color={color} count={statusCount(k)}
               onClick={() => setStatus(status === k ? '' : k)} />
           ))}
         </div>
@@ -482,6 +484,7 @@ export default function CandidatesPage() {
                     table.getRowModel().rows.map(row => (
                       <tr key={row.id}
                         className={`cursor-pointer ${row.original.blacklist ? 'row-blacklist' : ''}`}
+                        style={!row.original.blacklist && row.original.yellow_card ? { '--row-card': TINT.yellowCard } as React.CSSProperties : undefined}
                         onClick={() => router.push(`/dashboard/candidates/${row.original.id}`)}>
                         {row.getVisibleCells().map(cell => (
                           <td key={cell.id} className="px-1.5 py-3">
@@ -494,7 +497,7 @@ export default function CandidatesPage() {
                 </tbody>
               </table>
               {/* Telefonda kart görünümü */}
-              <MobileCards boxed summary={['nationality', 'location', 'details', 'availability']} table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? 'rgba(255,245,245,0.13)' : undefined} empty={L.notFound} />
+              <MobileCards boxed summary={['nationality', 'location', 'details', 'availability']} table={table} mainId="full_name" onRowClick={row => router.push(`/dashboard/candidates/${row.original.id}`)} rowBackground={row => row.original.blacklist ? 'rgba(255,245,245,0.13)' : row.original.yellow_card ? TINT.yellowCard : undefined} empty={L.notFound} />
 
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-2">
