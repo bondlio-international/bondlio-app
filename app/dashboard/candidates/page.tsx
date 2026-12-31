@@ -31,6 +31,8 @@ import { MobileCards } from '@/components/MobileCards'
 import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCombo'
 
 type MatchLite = { candidate_id: number | null; is_active: boolean | null; replacement_requested: boolean | null }
+/** Kaynağı girilmemiş adaylar; anasayfa bu süzgeçle açar (#kaynak-yok) */
+const NO_SOURCE = '-'
 type CStatus = '' | 'placed' | 'replacement' | 'past' | 'never' | 'blacklist'
 
 
@@ -53,7 +55,7 @@ export default function CandidatesPage() {
   const [editingCandidate, setEditingCandidate] = useState<Candidate | null>(null)
   const [matches, setMatches] = useState<MatchLite[]>([])
   const [status, setStatus] = useState<CStatus>('')
-  const EMPTY = { nationality: '', availability: '', legal: '', skill: '', work: '', country: '', city: '', district: '', religion: '', language: '', agent: '' }
+  const EMPTY = { nationality: '', availability: '', legal: '', skill: '', work: '', country: '', city: '', district: '', religion: '', language: '', agent: '', source: '' }
   const [f, setF] = useState(EMPTY)
   const setFilter = (k: keyof typeof EMPTY, v: string) => setF(x => ({ ...x, [k]: v }))
   const anyFilter = !!status || Object.values(f).some(Boolean)
@@ -61,7 +63,10 @@ export default function CandidatesPage() {
   const agentNames = useMemo(() => new Map(agents.map(agent => [String(agent.id), agent.full_name])), [agents])
 
 
-  useEffect(() => { fetchCandidates() }, [])
+  useEffect(() => {
+    fetchCandidates()
+    if (window.location.hash === '#kaynak-yok') setF(x => ({ ...x, source: NO_SOURCE }))
+  }, [])
 
   const fetchCandidates = async () => {
     setLoading(true)
@@ -333,7 +338,7 @@ export default function CandidatesPage() {
   const VALUES: Record<keyof typeof EMPTY, (c: Candidate) => (string | null | undefined)[]> = {
     nationality: c => [c.nationality], availability: c => [c.availability], legal: c => [c.legal_status],
     skill: c => c.skills ?? [], work: c => [c.work_type], country: c => [c.current_country], city: c => [c.current_city], district: c => [c.current_district], religion: c => [c.religion],
-    language: c => c.languages ?? [], agent: c => [c.agent_id != null ? String(c.agent_id) : null],
+    language: c => c.languages ?? [], agent: c => [c.agent_id != null ? String(c.agent_id) : null], source: c => [c.source?.trim() || NO_SOURCE],
   }
   const passes = (c: Candidate, skip?: keyof typeof EMPTY | 'status') =>
     (skip === 'status' || !status || STATUS_TEST[status](c)) &&
@@ -431,6 +436,8 @@ export default function CandidatesPage() {
             options={optionsFor('language', v => v)} />
           <FilterCombo label={tx(lang, 'Aracı', 'Agent')} value={f.agent} onChange={v => setFilter('agent', v)} width="w-[5.5rem]"
             options={optionsFor('agent', v => agents.find(a => String(a.id) === v)?.full_name ?? '#' + v)} />
+          <FilterCombo label={tx(lang, 'Kaynak', 'Source')} value={f.source} onChange={v => setFilter('source', v)} width="w-[5.5rem]"
+            options={optionsFor('source', v => (v === NO_SOURCE ? tx(lang, 'Girilmemiş', 'Not entered') : showName(v, lookups.sources, lang)))} />
         </div>
       </div>
 

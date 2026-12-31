@@ -6,8 +6,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
-  AlertTriangle, ArrowRight, Banknote, Bell, Briefcase, Building2, CreditCard, Flag, Globe, HandCoins, Megaphone, RefreshCw, Scale, TrendingDown, TrendingUp, Users, Wallet,
+  AlertTriangle, ArrowRight, Banknote, Bell, Briefcase, Building2, CreditCard, Flag, Globe, HandCoins, Megaphone, ReceiptText, RefreshCw, Scale, TrendingDown, TrendingUp, Users, Wallet,
 } from 'lucide-react'
+import { INVOICE } from '@/lib/invoice'
 import { useLang } from '@/lib/LangContext'
 import { useLookups } from '@/lib/useLookups'
 import { showName } from '@/lib/i18n'
@@ -18,7 +19,7 @@ import { PeriodPicker } from '@/components/PeriodPicker'
 import { rangeOf, inRange, todayIso, type PeriodKind } from '@/lib/period'
 import { LOST_LABEL, OrderPerformance, OrderTracking } from '@/components/dashboard/Orders'
 import { Figure, Gauge, Lines, P, Panel, Segments, Trend, ink, percent } from '@/components/dashboard/charts'
-import { C, Card, Empty, daysUntil, fmtDate, isOpenRequest, tx } from '@/components/ui'
+import { C, Card, Empty, clientResult, daysUntil, fmtDate, isOpenRequest, tx } from '@/components/ui'
 
 
 // Taleplerdeki aday durumları: bekleyen / olumlu / olumsuz
@@ -115,6 +116,8 @@ export default function DashboardPage() {
   const toCollect = debtors.reduce((s, r) => s + conv(r.left, r.cur), 0), late = debtors.reduce((s, r) => s + conv(r.late, r.cur), 0)
 
   let revenue = 0, income = 0, spent = 0, sales = 0, feePaid = 0, feeLeft = 0, bank = 0
+  const invoice = { faturali: 0, tevkifatli: 0, faturasiz: 0, none: 0 }
+  let invoiceUnset = 0
   const cashNames = new Set(lookups.accounts.filter(a => /nakit|kasa|cash/i.test(a.name)).map(a => a.name))
   // Tek aylık dönemde çizgi günlük, uzun dönemde aylık
   const daily = !!range.from && range.from.slice(0, 7) === (range.to ?? today).slice(0, 7), cut = daily ? 10 : 7
@@ -132,6 +135,8 @@ export default function DashboardPage() {
       if (fee > 0 && inR(m.start_date)) {
         const v = conv(fee, feeCur(m)), key = m.service_type?.trim() || '', row = serviceMoney.get(key) ?? { sum: 0, n: 0 }
         revenue += v; sales++
+        if (m.invoice_type && m.invoice_type in invoice) invoice[m.invoice_type as keyof typeof invoice] += v
+        else { invoice.none += v; invoiceUnset++ }
         if (m.fee_waived_amount == null) {
           const paid = Math.min(fee, (instOf.get(m.id) ?? []).filter(i => i.paid).reduce((s, i) => s + instEquiv(i, m), 0))
           feePaid += conv(paid, feeCur(m)); feeLeft += conv(fee - paid, feeCur(m))
@@ -222,12 +227,13 @@ export default function DashboardPage() {
     if (os.some(o => outcomeOf(o) === 'waiting')) return 'open'
     if (ms.some(m => m.is_active)) return 'working'
     if (ms.length) return 'past'
-    return os.length ? 'lost' : 'none'
+    return os.some(o => outcomeOf(o) === 'won') ? 'past' : os.length ? 'lost' : 'none'
   }
+  const results = employers.map(e => clientResult(ordersOf.get(e.id) ?? [], matchesOf.has(e.id)))
   const states = employers.map(e => employerState(e.id))
   const employerRows = ([
     ['working', 'Çalışanı var', 'Has a worker', P.sage], ['open', 'Aday bekliyor', 'Waiting for an applicant', P.sand], ['replace', 'Değişim bekliyor', 'Waiting for a replacement', P.peach],
-    ['past', 'Yerleşmesi bitti', 'Placement ended', P.blue], ['lost', 'Talebi kapandı, yerleşmedi', 'Order closed, not placed', P.rose], ['none', 'Talebi yok', 'No order', P.slate],
+    ['past', 'Yerleşmesi bitti', 'Placement ended', P.blue], ['lost', 'Kaybedildi', 'Closed Lost', P.rose], ['none', 'Talebi yok', 'No order', P.slate],
   ] as const).map(([k, tr, en, color]) => ({ label: t(tr, en), value: states.filter(s => s === k).length, color }))
 
   // Kaynaklar
@@ -325,10 +331,10 @@ export default function DashboardPage() {
                 <>
                   {/* ── Gelir, gider, net, borçlarımız ── */}
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <MoneyCard href="/dashboard/collections" icon={<TrendingUp size={15} color={ink(P.sage)} />} label={t('Gelir', 'Income')} sub={t('tahsil edilen', 'collected')} value={fmt(income)}><Trend title={t('Aylara göre gelir', 'Income by month')} points={trend(m => m.a)} color={P.sage} fmt={fmt} /></MoneyCard>
-                    <MoneyCard href="/dashboard/expenses" icon={<TrendingDown size={15} color={ink(P.rose)} />} label={t('Gider', 'Expenses')} sub={inPeriod} value={fmt(spent)}><Trend title={t('Aylara göre gider', 'Expenses by month')} points={trend(m => m.b)} color={P.rose} fmt={fmt} /></MoneyCard>
-                    <MoneyCard href="/dashboard/cash" icon={<Wallet size={15} color={ink(P.blue)} />} label={t('Net', 'Net')} sub={t('gelir − gider', 'income − expenses')} value={fmt(net)}><Trend title={t('Aylara göre net', 'Net by month')} points={trend(m => m.a - m.b)} color={P.blue} fmt={fmt} /></MoneyCard>
-                    <Panel>
+                    <MoneyCard tone={P.sage} href="/dashboard/collections" icon={<TrendingUp size={15} color={ink(P.sage)} />} label={t('Gelir', 'Income')} sub={t('tahsil edilen', 'collected')} value={fmt(income)}><Trend title={t('Aylara göre gelir', 'Income by month')} points={trend(m => m.a)} color={P.sage} fmt={fmt} /></MoneyCard>
+                    <MoneyCard tone={P.rose} href="/dashboard/expenses" icon={<TrendingDown size={15} color={ink(P.rose)} />} label={t('Gider', 'Expenses')} sub={inPeriod} value={fmt(spent)}><Trend title={t('Aylara göre gider', 'Expenses by month')} points={trend(m => m.b)} color={P.rose} fmt={fmt} /></MoneyCard>
+                    <MoneyCard tone={P.blue} href="/dashboard/cash" icon={<Wallet size={15} color={ink(P.blue)} />} label={t('Net', 'Net')} sub={t('gelir − gider', 'income − expenses')} value={fmt(net)}><Trend title={t('Aylara göre net', 'Net by month')} points={trend(m => m.a - m.b)} color={P.blue} fmt={fmt} /></MoneyCard>
+                    <Panel tone={P.mauve}>
                       <p className="flex items-center gap-1.5 text-[13px] font-normal" style={{ color: C.text }}><Scale size={15} color={ink(P.mauve)} />{t('Borçlarımız', 'We owe')}</p>
                       <Figure>{fmt(owed)}</Figure>
                       <ul className="mt-auto space-y-1 pt-2 text-[11px]">
@@ -340,7 +346,7 @@ export default function DashboardPage() {
                   </div>
 
                   {/* ── İnce yaylar ── */}
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                     <Panel title={t('Kâr / Gider', 'Profit / Expenses')} icon={<Wallet size={15} color={ink(P.peach)} />}>
                       {net >= 0
                         ? <Gauge show={fmt} slices={[{ label: t('Net kâr', 'Net profit'), value: net }, { label: t('Gider', 'Expenses'), value: spent }]} share={pct(net, income)} />
@@ -351,6 +357,11 @@ export default function DashboardPage() {
                       <Gauge show={fmt} color={P.sage} slices={[{ label: t('Ödenen', 'Paid'), value: feePaid }, { label: t('Ödenmeyen', 'Unpaid'), value: feeLeft, color: P.rose }]}
                         message={t(`Ciro ${fmt(revenue)} · ${sales} yerleşme`, `Revenue ${fmt(revenue)} · ${sales} placements`)} />
                     </Panel>
+                    <Panel title={t('Faturalı / Faturasız', 'Invoiced / Non-invoiced')} icon={<ReceiptText size={15} color={ink(P.mauve)} />}>
+                      <Gauge show={fmt} color={P.mauve} share={pct(invoice.faturali + invoice.tevkifatli, revenue - invoice.none)} label={t('Faturalı', 'Invoiced')}
+                        slices={[...INVOICE.map((i, n) => ({ label: t(i.tr, i.en), value: invoice[i.key], color: [P.mauve, P.blue, P.sand][n] })), ...(invoiceUnset ? [{ label: t('Seçilmedi', 'Not set'), value: invoice.none, color: P.slate }] : [])]}
+                        message={invoiceUnset ? t(`${invoiceUnset} yerleşmede fatura seçilmedi`, `${invoiceUnset} placements without an invoice choice`) : undefined} />
+                    </Panel>
                     <Panel title={t('Banka / Nakit', 'Bank / Cash')} icon={<CreditCard size={15} color={ink(P.teal)} />}>
                       <Gauge show={fmt} color={P.teal} slices={[{ label: t('Banka', 'Bank'), value: bank }, { label: t('Nakit', 'Cash'), value: income - bank, color: P.sand }]} message={t('Tahsilat hangi hesaba girdi', 'Where collections were received')} />
                     </Panel>
@@ -360,7 +371,7 @@ export default function DashboardPage() {
             </div>
 
             {/* ── Sağ sütun: istatistikler ── */}
-            <Panel className="gap-4">
+            <Panel tone={P.teal} strength={9} className="gap-4">
               <Trio items={[[t('Müşteri', 'Clients'), employers.length, '/dashboard/employers'], [t('Aday', 'Applicants'), pool.length, '/dashboard/candidates'], [t('Aracı', 'Agents'), base.agents.filter(a => a.active !== false).length, '/dashboard/agents']]} />
               <div className="grid grid-cols-2 gap-2">
                 {([[working, t('çalışan yerleşme', 'ongoing placements')], [avgFill ?? '—', t('günde yerleşme (ort.)', 'days to place (avg.)')]] as const).map(([v, l]) => (
@@ -370,6 +381,10 @@ export default function DashboardPage() {
               <div>
                 <p className="mb-1.5 text-[11px]" style={{ color: C.muted }}>{inPeriod}</p>
                 <Trio items={[[t('Yeni talep', 'New orders'), periodOrders.length], [t('Yeni aday', 'New appl.'), newCands.length], [t('Yerleşme', 'Placements'), matches.filter(m => inR(m.start_date)).length]]} />
+              </div>
+              <div>
+                <p className="mb-1.5 text-[11px]" style={{ color: C.muted }}>{t('Müşteri sonucu', 'Client result')}</p>
+                <Trio items={[[t('Kazanıldı', 'Won'), results.filter(r => r === 'won').length], [t('Kaybedildi', 'Lost'), results.filter(r => r === 'lost').length], [t('Sürüyor', 'Open'), results.filter(r => !r).length]]} />
               </div>
               {([[t('İşveren durumları', 'Employer status'), employerRows], [t('Aday havuzu', 'Applicant pool'), POOL.map(p => ({ label: t(p.tr, p.en), value: pool.filter(c => (c.availability ?? '') === p.key).length, color: p.color }))]] as const).map(([title, rows]) => (
                 <div key={title} className="space-y-2.5">
@@ -398,7 +413,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2 xl:grid-cols-12">
-            <Panel title={t('Değişim talepleri', 'Replacement requests')} icon={<RefreshCw size={15} color={ink(P.sand)} />} className="xl:col-span-4" side={<span className="text-2xl leading-none tabular-nums" style={{ color: ink(P.sand), fontWeight: 300 }}>{replacements.length}</span>}>
+            <Panel tone={P.sand} strength={15} title={t('Değişim talepleri', 'Replacement requests')} icon={<RefreshCw size={15} color={ink(P.sand)} />} className="xl:col-span-4" side={<span className="text-2xl leading-none tabular-nums" style={{ color: ink(P.sand), fontWeight: 300 }}>{replacements.length}</span>}>
               {!replacements.length ? <p className="text-xs" style={{ color: C.muted }}>{t('Değişim talebi yok.', 'No replacement requests.')}</p> : (
                 <ul className="max-h-64 space-y-1 overflow-y-auto">{replacements.map(m => {
                   const d = daysUntil(m.replacement_requested_on)
@@ -407,7 +422,7 @@ export default function DashboardPage() {
                 })}</ul>
               )}
             </Panel>
-            <Panel title={t('Nereden kaybediyoruz?', 'Where do we lose?')} icon={<TrendingDown size={15} color={ink(P.rose)} />} className="xl:col-span-8" side={inPeriod}>
+            <Panel tone={P.rose} strength={20} title={t('Nereden kaybediyoruz?', 'Where do we lose?')} icon={<TrendingDown size={15} color={ink(P.rose)} />} className="xl:col-span-8" side={inPeriod}>
               <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
                 {([
                   [t('Talebi kaybettiğimiz yer', 'Where the order was lost'), lostOrders.length, t('talep · kaybedilen + pasif', 'orders · lost + passive'), (Object.keys(LOST_LABEL) as LostAt[]).map(k => ({ label: t(...LOST_LABEL[k]), value: lostCount(k) })), P.rose],
@@ -426,7 +441,7 @@ export default function DashboardPage() {
           {/* ── Hizmetler ── */}
           <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-3">
             {canSeeMoney && money && (
-              <Panel title={t('Hangi hizmet para getiriyor?', 'Which services bring in money?')} icon={<Briefcase size={15} color={ink(P.sage)} />} side={inPeriod}>
+              <Panel tone={P.sage} title={t('Hangi hizmet para getiriyor?', 'Which services bring in money?')} icon={<Briefcase size={15} color={ink(P.sage)} />} side={inPeriod}>
                 <p className="mb-3 flex items-baseline gap-2"><span className="text-[2rem] leading-tight tabular-nums" style={{ color: C.text, fontWeight: 300 }}>{revenue ? `${percent((services[0]?.[1].sum ?? 0) / revenue, lang)}` : '—'}</span><span className="truncate text-[11px]" style={{ color: C.muted }}>{serviceRows[0]?.label}</span></p>
                 <Lines rows={serviceRows} show={fmt} color={P.sage} empty={t('Bu dönemde yerleşme yok.', 'No placements in this period.')} />
               </Panel>
@@ -448,7 +463,7 @@ export default function DashboardPage() {
 
           {/* ── Kaynaklar ve uyruk ── */}
           <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <Panel title={t("Web'den gelenler", 'From the website')} icon={<Globe size={15} color={ink(P.blue)} />} side={inPeriod}>
+            <Panel tone={P.blue} title={t("Web'den gelenler", 'From the website')} icon={<Globe size={15} color={ink(P.blue)} />} side={inPeriod}>
               <div className="space-y-5">
                 {web.map(w => (
                   <Link key={w.title} href={w.href} className="block hover:opacity-85">
@@ -468,6 +483,7 @@ export default function DashboardPage() {
             </Panel>
             <Panel title={t('Aday nereden geldi?', 'Where applicants came from')} icon={<Megaphone size={15} color={ink(P.teal)} />} side={newCands.length}>
               <Lines rows={named(tally(newCands.map(c => c.source)), lookups.sources, n => placedNote(newCands.filter(c => (c.source?.trim() || '') === n && placedCands.has(c.id)).length))} color={P.teal} empty={t('Bu dönemde yeni aday yok.', 'No new applicants in this period.')} />
+              {newCands.some(c => !c.source?.trim()) && <Link href="/dashboard/candidates#kaynak-yok" className="mt-3 inline-flex items-center gap-1 text-[11px] hover:underline" style={{ color: ink(P.peach) }}>{t('Kaynağı girilmemiş adayları aç', 'Open applicants without a source')} <ArrowRight size={12} /></Link>}
               <div className="mt-auto pt-5">
                 <p className="mb-2 flex items-center gap-2 text-[13px] font-normal" style={{ color: C.text }}><Bell size={15} color={ink(P.rose)} />{t('Yaklaşan alarmlar', 'Upcoming alerts')}</p>
                 {!alerts.length ? <p className="text-xs" style={{ color: C.muted }}>{t('3 gün içinde alarm yok.', 'No alerts in the next 3 days.')}</p>
@@ -484,9 +500,9 @@ export default function DashboardPage() {
   )
 }
 
-function MoneyCard({ href, icon, label, sub, value, children }: { href: string; icon: ReactNode; label: string; sub: string; value: string; children: ReactNode }) {
+function MoneyCard({ href, icon, label, sub, value, tone, children }: { tone: string; href: string; icon: ReactNode; label: string; sub: string; value: string; children: ReactNode }) {
   return (
-    <Panel>
+    <Panel tone={tone}>
       <Link href={href} className="block min-w-0 hover:opacity-85">
         <p className="flex items-center gap-1.5 text-[13px] font-normal" style={{ color: C.text }}>{icon}{label}</p>
         <Figure>{value}</Figure>

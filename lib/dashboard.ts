@@ -12,7 +12,7 @@ export type Order = {
 export type Match = {
   id: number; employer_id: number | null; request_id: number | null; start_date: string | null; is_active: boolean | null; service_type: string | null
   replacement_requested: boolean | null; replacement_requested_on: string | null; employers: Named; candidates: Named
-  bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount: number | null
+  bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount: number | null; invoice_type?: string | null
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
 }
@@ -43,7 +43,7 @@ async function all<T>(table: string, columns: string): Promise<T[]> {
   }
 }
 
-const MATCH = 'id, employer_id, candidate_id, request_id, start_date, is_active, service_type, replacement_requested, replacement_requested_on, bondlio_fee, fee_currency, fee_waived_amount, employer_agent_id, employer_agent_rate, employer_agent_paid, candidate_agent_id, candidate_agent_rate, candidate_agent_paid, employers(full_name), candidates(full_name)'
+const MATCH = '*, employers(full_name), candidates(full_name)'
 
 export async function loadBase(): Promise<Base> {
   const [orders, matches, rcs, cands, employers, agents, leads, apps] = await Promise.all([

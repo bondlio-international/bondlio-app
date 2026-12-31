@@ -36,6 +36,13 @@ export const TINT = {
 /** Request stages that mean the request fell out of the funnel, and the "placed" stage. */
 export const REQ_LOST = ['Anlaşamadılar', 'Vazgeçti']
 export const REQ_DONE = 'Yerleşti'
+/** Müşterinin sonucu: yerleşmesi olduysa kazanıldı; talepleri yerleşmeden kapandıysa kaybedildi; açık talebi varsa ya da hiç talebi yoksa boş. */
+export const clientResult = (requests: { stage: string | null; is_active?: boolean | null }[], placed: boolean): 'won' | 'lost' | null =>
+  placed || requests.some(r => r.stage === REQ_DONE) ? 'won' : requests.length > 0 && !requests.some(isOpenRequest) ? 'lost' : null
+export function ResultPill({ result, lang }: { result: 'won' | 'lost' | null; lang: string }) {
+  if (!result) return null
+  return result === 'won' ? <Pill color="#8bd1a5">{tx(lang, 'Kazanıldı', 'Closed Won')}</Pill> : <Pill color="#e0a3a5">{tx(lang, 'Kaybedildi', 'Closed Lost')}</Pill>
+}
 export const isOpenRequest = (r: { stage: string | null; is_active?: boolean | null }) =>
   r.is_active !== false && !REQ_LOST.includes(r.stage ?? '') && r.stage !== REQ_DONE
 

@@ -96,7 +96,7 @@ export function OrderPerformance({ orders, today, lang, className }: { orders: O
     return { key, label: month.format(d), total: list.length, values: items(list) }
   }).filter(t => t.total)
   return (
-    <Panel title={tx(lang, 'Talep performansı', 'Order performance')} icon={<ChartPie size={16} color={ink(P.sage)} />} className={className}>
+    <Panel tone={P.sage} strength={14} title={tx(lang, 'Talep performansı', 'Order performance')} icon={<ChartPie size={16} color={ink(P.sage)} />} className={className}>
       <Gauge slices={all} share={done ? all[0].value / done : null} label={tx(lang, 'kazanma', 'win rate')} color={P.sage} />
       <div className="mt-4 space-y-2">
         <p className="text-[11px]" style={{ color: C.muted }}>{tx(lang, 'Açıldığı aya göre', 'By month opened')}</p>

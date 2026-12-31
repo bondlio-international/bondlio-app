@@ -1,5 +1,6 @@
 'use client'
 
+import { INVOICE, vatSplit } from '@/lib/invoice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput } from '@/components/DateInput'
 import Link from 'next/link'
@@ -32,7 +33,7 @@ export type Placement = {
   service_type: string | null; work_type: string | null
   followup_week1: boolean | null; followup_month1: boolean | null; followup_month3: boolean | null
   replacement_requested: boolean | null; replacement_requested_on?: string | null; salary: number | null; salary_currency: string | null
-  bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount?: number | null
+  bondlio_fee: number | null; fee_currency: string | null; fee_waived_amount?: number | null; invoice_type?: string | null
   employer_agent_id: number | null; employer_agent_rate: number | null; employer_agent_paid: boolean | null
   candidate_agent_id: number | null; candidate_agent_rate: number | null; candidate_agent_paid: boolean | null
   notes: string | null
@@ -129,6 +130,11 @@ export function JobCard({
     return () => cancelAnimationFrame(frame)
   }, [job.id])
   const [showSuggest, setShowSuggest] = useState(false)
+  // Yerleşme varsa aday listesi onun altında; istenirse kapatılır
+  const [showFunnel, setShowFunnel] = useState(true)
+  const listOpen = !placement || showFunnel
+  const rank = (s: string) => (s === 'Yerleşti' ? 0 : s === 'Seçildi' ? 1 : FUNNEL_LOST.includes(s) ? 3 : 2)
+  const people = [...funnel].sort((a, b) => rank(a.status) - rank(b.status))
   const [editingNote, setEditingNote] = useState<number | null>(null)
   const [noteText, setNoteText] = useState('')
   const [placing, setPlacing] = useState<number | null>(null)   // candidate id being placed
@@ -319,126 +325,7 @@ export function JobCard({
       <DateBoxes job={job} lang={lang} onChanged={onChanged} />
 
       {open && (
-        <div className="divide-y" style={{ borderColor: 'var(--line2)' }}>
-          {/* ---------- Adaylar ---------- */}
-          <div className="px-4 py-3">
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.muted }}>
-                {tx(lang, 'Adaylar', 'Applicants')} ({funnel.length})
-              </p>
-              <span className="flex-1" />
-              <CandidatePicker
-                options={[...candidates.values()].filter(c => !inFunnel.has(c.id) && !placedIds.has(c.id) && c.availability !== 'Yerleşti')}
-                countryName={code => showName(code, lookups.countries, lang)} cityName={name => showName(name, lookups.cities, lang)} lang={lang} disabled={busy}
-                onPick={id => addCandidate(id, 'Sunuldu')} />
-              <button onClick={() => setShowSuggest(s => !s)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold"
-                style={showSuggest ? { background: C.brand, color: '#fff' } : tinted('#be9df6')}>
-                <Sparkles size={12} /> {tx(lang, 'Öneriler', 'Suggestions')}
-              </button>
-            </div>
-
-            {/* 🤖 Öneriler */}
-            {showSuggest && (
-              <div className="mb-3 rounded-xl p-2" style={{ background: 'var(--menu-bg)', border: `1px solid ${C.border}` }}>
-                {suggestions.length === 0 ? (
-                  <p className="text-xs p-2" style={{ color: C.muted }}>{tx(lang, 'Uygun aday bulunamadı.', 'No eligible applicants.')}</p>
-                ) : suggestions.map(({ c, score }) => (
-                  <div key={c.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-orange-50">
-                    <ScoreBadge percent={score.percent} />
-                    <span className="text-sm font-medium min-w-[150px]" style={{ color: C.text }}>{c.full_name}</span>
-                    <span className="text-xs" style={{ color: 'var(--muted2)' }}>
-                      {[showName(c.origin_country ?? '', lookups.countries, lang), showName(c.current_city ?? '', lookups.cities, lang), ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
-                    </span>
-                    <span className="flex-1" />
-                    <ScoreLamps score={score} lang={lang} />
-                    <button onClick={() => addCandidate(c.id)} disabled={busy}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: 'rgba(237,233,254,0.13)', color: '#b694ec' }}>
-                      <Plus size={11} /> {tx(lang, 'Ekle', 'Add')}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Huni: satır satır, aralarında çizgi */}
-            {funnel.length === 0 ? (
-              <p className="text-xs py-1" style={{ color: C.muted }}>{tx(lang, 'Henüz aday yok. "Öneriler" ile uygun adayları görün.', 'No applicants yet. Use "Suggestions".')}</p>
-            ) : (
-              <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
-                <div className={`${FUNNEL_HEAD} px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide`} style={{ background: C.bg, color: C.muted }}>
-                  <span>{tx(lang, 'Aday', 'Applicant')}</span>
-                  <span>{tx(lang, 'Legal', 'Legal')}</span>
-                  <span>{tx(lang, 'Uyum', 'Fit')}</span>
-                  <span>{tx(lang, 'Notlar', 'Notes')}</span>
-                  <span>{tx(lang, 'Durum', 'Status')}</span>
-                  <span />
-                </div>
-                {funnel.map(row => {
-                  const c = candidates.get(row.candidate_id)
-                  const score = c ? scoreCandidate(job, c, legalColor(c.legal_status)) : null
-                  const unavailable = c?.availability === 'Müsait Değil' && row.status !== 'Yerleşti'
-                  const lost = FUNNEL_LOST.includes(row.status) || unavailable
-                  const age = ageFrom(c?.birth_date ?? null)
-                  const referringAgentId = c?.agent_id
-                  const referringAgent = agentName(referringAgentId)
-                  return (
-                    <div key={row.id} className={`${FUNNEL_GRID} px-3 py-2 items-center`}
-                      style={{ borderTop: `1px solid ${C.border}`, background: lost ? 'rgba(250,250,250,0.13)' : 'var(--card)', opacity: lost ? 0.7 : 1 }}>
-                      {/* aday */}
-                      <div className="min-w-0 w-full md:w-auto">
-                        <p className="text-sm font-semibold flex items-center gap-1.5 truncate" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
-                          <BlacklistMark on={c?.blacklist} lang={lang} size={13} />
-                          <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline truncate">{c?.full_name ?? `#${row.candidate_id}`}</Link>
-                        </p>
-
-                        {unavailable && (
-                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold" style={{ background: 'var(--line)', color: 'var(--muted2)' }}>
-                            {tx(lang, 'Müsait değil', 'Unavailable')}
-                          </span>
-                        )}
-                        <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>
-                          {[showName(c?.origin_country ?? '', lookups.countries, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
-                        </p>
-                        {referringAgent && referringAgentId != null && (
-                          <ReferringAgentBadge agentId={referringAgentId} name={referringAgent} />
-                        )}
-                      </div>
-                      {/* legal */}
-                      <span className="inline-flex items-center gap-1.5 text-[11px] min-w-0" style={{ color: C.text }}>
-                        {c?.legal_status ? <><LegalDot color={legalColor(c.legal_status)} label={c.legal_status} /><span className="truncate">{showName(c.legal_status, lookups.legalStatus, lang)}</span></> : <span style={{ color: C.faint }}>—</span>}
-                      </span>
-                      {/* uyum */}
-                      <span>{score && <Tip label={<ScoreLamps score={score} lang={lang} />}><ScoreBadge percent={score.percent} /></Tip>}</span>
-                      {/* not */}
-                      {editingNote === row.id ? (
-                        <span className="flex items-center gap-1 min-w-0 w-full md:w-auto order-last md:order-none">
-                          <input autoFocus value={noteText} onChange={e => setNoteText(e.target.value)}
-                            onKeyDown={e => { if (e.key === 'Enter') saveNote(row); if (e.key === 'Escape') setEditingNote(null) }}
-                            className="flex-1 min-w-0 px-2 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.brand}` }}
-                            placeholder={tx(lang, 'Notlar (ör. işveren reddetti: Türkçe bilmiyor)', 'Notes')} />
-                          <button onClick={() => saveNote(row)}><CheckCircle2 size={15} color={C.green} /></button>
-                        </span>
-                      ) : (
-                        <button onClick={() => { setEditingNote(row.id); setNoteText(row.note ?? '') }}
-                          className="text-left text-xs inline-flex items-start gap-1 min-w-0 w-full md:w-auto order-last md:order-none" style={{ color: row.note ? C.text : C.muted }}>
-                          <MessageSquare size={12} className="flex-shrink-0 mt-0.5" /> <span className="line-clamp-2">{row.note || tx(lang, 'notlar ekle', 'add notes')}</span>
-                        </button>
-                      )}
-                      {/* durum */}
-                      <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy || (!canSeeMoney && row.status === 'Yerleşti')}
-                        className="w-auto md:w-full ml-auto md:ml-0 px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
-                        style={tinted(funnelColor(row.status))}>
-                        {FUNNEL.filter(f => canSeeMoney || f.name !== 'Yerleşti' || row.status === f.name).map(f => <option key={f.name} value={f.name}>{lang === 'en' ? f.name_en : f.name}</option>)}
-                      </select>
-                      {!canSeeMoney && row.status === 'Yerleşti' ? <span /> : <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-
+        <div className="divide-y divide-[var(--line2)]">
           {/* ---------- Yerleşme ---------- */}
           {placement && (
             <div className="px-4 py-3" style={{ background: 'rgba(246,251,253,0.13)' }}>
@@ -495,6 +382,131 @@ export function JobCard({
               )}
             </div>
           )}
+
+          {/* ---------- Adaylar ---------- */}
+          <div className="px-4 py-3">
+            <div className={`flex flex-wrap items-center gap-2 ${listOpen ? 'mb-2' : ''}`}>
+              {placement ? (
+                <button type="button" aria-expanded={listOpen} onClick={() => setShowFunnel(o => !o)} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline" style={{ color: C.muted }}>
+                  {listOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} {tx(lang, 'Sunulan adaylar', 'Applicants sent')} ({funnel.length})
+                </button>
+              ) : (
+                <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.muted }}>
+                  {tx(lang, 'Adaylar', 'Applicants')} ({funnel.length})
+                </p>
+              )}
+              <span className="flex-1" />
+              {listOpen && <><CandidatePicker
+                options={[...candidates.values()].filter(c => !inFunnel.has(c.id) && !placedIds.has(c.id) && c.availability !== 'Yerleşti')}
+                countryName={code => showName(code, lookups.countries, lang)} cityName={name => showName(name, lookups.cities, lang)} lang={lang} disabled={busy}
+                onPick={id => addCandidate(id, 'Sunuldu')} />
+              <button onClick={() => setShowSuggest(s => !s)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold"
+                style={showSuggest ? { background: C.brand, color: '#fff' } : tinted('#be9df6')}>
+                <Sparkles size={12} /> {tx(lang, 'Öneriler', 'Suggestions')}
+              </button></>}
+            </div>
+
+            {/* 🤖 Öneriler */}
+            {listOpen && showSuggest && (
+              <div className="mb-3 rounded-xl p-2" style={{ background: 'var(--menu-bg)', border: `1px solid ${C.border}` }}>
+                {suggestions.length === 0 ? (
+                  <p className="text-xs p-2" style={{ color: C.muted }}>{tx(lang, 'Uygun aday bulunamadı.', 'No eligible applicants.')}</p>
+                ) : suggestions.map(({ c, score }) => (
+                  <div key={c.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-orange-50">
+                    <ScoreBadge percent={score.percent} />
+                    <span className="text-sm font-medium min-w-[150px]" style={{ color: C.text }}>{c.full_name}</span>
+                    <span className="text-xs" style={{ color: 'var(--muted2)' }}>
+                      {[showName(c.origin_country ?? '', lookups.countries, lang), showName(c.current_city ?? '', lookups.cities, lang), ageFrom(c.birth_date) != null ? `${ageFrom(c.birth_date)} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+                    </span>
+                    <span className="flex-1" />
+                    <ScoreLamps score={score} lang={lang} />
+                    <button onClick={() => addCandidate(c.id)} disabled={busy}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold" style={{ background: 'rgba(237,233,254,0.13)', color: '#b694ec' }}>
+                      <Plus size={11} /> {tx(lang, 'Ekle', 'Add')}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Huni: satır satır, aralarında çizgi */}
+            {!listOpen ? null : funnel.length === 0 ? (
+              <p className="text-xs py-1" style={{ color: C.muted }}>{tx(lang, 'Henüz aday yok. "Öneriler" ile uygun adayları görün.', 'No applicants yet. Use "Suggestions".')}</p>
+            ) : (
+              <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${C.border}` }}>
+                <div className={`${FUNNEL_HEAD} px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide`} style={{ background: C.bg, color: C.muted }}>
+                  <span>{tx(lang, 'Aday', 'Applicant')}</span>
+                  <span>{tx(lang, 'Legal', 'Legal')}</span>
+                  <span>{tx(lang, 'Uyum', 'Fit')}</span>
+                  <span>{tx(lang, 'Notlar', 'Notes')}</span>
+                  <span>{tx(lang, 'Durum', 'Status')}</span>
+                  <span />
+                </div>
+                {people.map(row => {
+                  const c = candidates.get(row.candidate_id)
+                  const score = c ? scoreCandidate(job, c, legalColor(c.legal_status)) : null
+                  const unavailable = c?.availability === 'Müsait Değil' && row.status !== 'Yerleşti'
+                  const lost = FUNNEL_LOST.includes(row.status) || unavailable
+                  const age = ageFrom(c?.birth_date ?? null)
+                  const referringAgentId = c?.agent_id
+                  const referringAgent = agentName(referringAgentId)
+                  return (
+                    <div key={row.id} className={`${FUNNEL_GRID} px-3 py-2 items-center`}
+                      style={{ borderTop: `1px solid ${C.border}`, background: lost ? 'rgba(250,250,250,0.13)' : rank(row.status) < 2 ? `color-mix(in srgb, ${funnelColor(row.status)} 20%, transparent)` : 'var(--card)', opacity: lost ? 0.7 : 1 }}>
+                      {/* aday */}
+                      <div className="min-w-0 w-full md:w-auto">
+                        <p className="text-sm font-semibold flex items-center gap-1.5 truncate" style={{ color: C.text, textDecoration: lost ? 'line-through' : undefined }}>
+                          <BlacklistMark on={c?.blacklist} lang={lang} size={13} />
+                          <Link href={`/dashboard/candidates/${row.candidate_id}`} className="hover:underline truncate">{c?.full_name ?? `#${row.candidate_id}`}</Link>
+                        </p>
+
+                        {unavailable && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold" style={{ background: 'var(--line)', color: 'var(--muted2)' }}>
+                            {tx(lang, 'Müsait değil', 'Unavailable')}
+                          </span>
+                        )}
+                        <p className="text-[11px]" style={{ color: 'var(--muted2)' }}>
+                          {[showName(c?.origin_country ?? '', lookups.countries, lang), age != null ? `${age} ${tx(lang, 'yaş', 'yo')}` : null].filter(x => x && x !== '—').join(' · ')}
+                        </p>
+                        {referringAgent && referringAgentId != null && (
+                          <ReferringAgentBadge agentId={referringAgentId} name={referringAgent} />
+                        )}
+                      </div>
+                      {/* legal */}
+                      <span className="inline-flex items-center gap-1.5 text-[11px] min-w-0" style={{ color: C.text }}>
+                        {c?.legal_status ? <><LegalDot color={legalColor(c.legal_status)} label={c.legal_status} /><span className="truncate">{showName(c.legal_status, lookups.legalStatus, lang)}</span></> : <span style={{ color: C.faint }}>—</span>}
+                      </span>
+                      {/* uyum */}
+                      <span>{score && <Tip label={<ScoreLamps score={score} lang={lang} />}><ScoreBadge percent={score.percent} /></Tip>}</span>
+                      {/* not */}
+                      {editingNote === row.id ? (
+                        <span className="flex items-center gap-1 min-w-0 w-full md:w-auto order-last md:order-none">
+                          <input autoFocus value={noteText} onChange={e => setNoteText(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') saveNote(row); if (e.key === 'Escape') setEditingNote(null) }}
+                            className="flex-1 min-w-0 px-2 py-1 rounded text-xs outline-none" style={{ border: `1px solid ${C.brand}` }}
+                            placeholder={tx(lang, 'Notlar (ör. işveren reddetti: Türkçe bilmiyor)', 'Notes')} />
+                          <button onClick={() => saveNote(row)}><CheckCircle2 size={15} color={C.green} /></button>
+                        </span>
+                      ) : (
+                        <button onClick={() => { setEditingNote(row.id); setNoteText(row.note ?? '') }}
+                          className="text-left text-xs inline-flex items-start gap-1 min-w-0 w-full md:w-auto order-last md:order-none" style={{ color: row.note ? C.text : C.muted }}>
+                          <MessageSquare size={12} className="flex-shrink-0 mt-0.5" /> <span className="line-clamp-2">{row.note || tx(lang, 'notlar ekle', 'add notes')}</span>
+                        </button>
+                      )}
+                      {/* durum */}
+                      <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy || (!canSeeMoney && row.status === 'Yerleşti')}
+                        className="w-auto md:w-full ml-auto md:ml-0 px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
+                        style={tinted(funnelColor(row.status))}>
+                        {FUNNEL.filter(f => canSeeMoney || f.name !== 'Yerleşti' || row.status === f.name).map(f => <option key={f.name} value={f.name}>{lang === 'en' ? f.name_en : f.name}</option>)}
+                      </select>
+                      {!canSeeMoney && row.status === 'Yerleşti' ? <span /> : <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -647,6 +659,21 @@ function DateBoxes({ job, lang, onChanged }: { job: JobRow; lang: string; onChan
 }
 
 
+/** Fatura türü ve ücretin içindeki KDV. Ücret müşterinin ödediği toplamdır. */
+function InvoiceSelect({ value, onChange, fee, cur, lang, big }: { big?: boolean; value: string; onChange: (v: string | null) => void; fee: number; cur: string; lang: string }) {
+  const split = vatSplit(fee, value)
+  return (
+    <span className={big ? 'contents' : 'inline-flex flex-wrap items-center gap-2 text-xs'}>
+      <select value={value} onChange={e => onChange(e.target.value || null)} aria-label={tx(lang, 'Fatura', 'Invoice')} className={big ? 'w-[7.4rem] rounded-lg px-2 py-2 text-sm outline-none sm:w-36' : 'rounded-lg px-2 py-1 text-xs outline-none'}
+        style={{ background: 'var(--card)', border: `1px solid ${value ? C.border : 'var(--ink-wait)'}`, color: value ? C.text : 'var(--ink-wait)' }}>
+        <option value="">{tx(lang, 'Fatura seç', 'Set invoice')}</option>
+        {INVOICE.map(i => <option key={i.key} value={i.key}>{tx(lang, i.tr, i.en)}</option>)}
+      </select>
+      {split && <span className={big ? 'basis-full text-xs' : ''} style={{ color: C.muted }}>{tx(lang, `${fmtMoney(split.net, cur)} + KDV ${fmtMoney(split.vat, cur)}`, `${fmtMoney(split.net, cur)} + VAT ${fmtMoney(split.vat, cur)}`)}</span>}
+    </span>
+  )
+}
+
 /** Fee, collected (in fee currency), remaining and scheduled for one placement. */
 export function placementMoney(p: Placement, inst: Installment[]) {
   const feeCur = p.fee_currency ?? 'USD'
@@ -691,6 +718,12 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
       ...(i ? { amount: Math.min(equivOf(i, feeCur), remaining), first: i.id } : {}),
     })
     if (r) onChanged()
+  }
+
+  async function setInvoice(v: string | null) {
+    const { error } = await supabase.from('matches').update({ invoice_type: v }).eq('id', placement.id)
+    if (error) return notify(error.message)
+    onChanged()
   }
 
   async function waiveBalance() {
@@ -804,6 +837,7 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
             </button>
           </>
         )}
+        <InvoiceSelect value={placement.invoice_type ?? ''} onChange={setInvoice} fee={fee} cur={feeCur} lang={lang} />
         {fee > 0 && (
           <>
             <span className="text-xs" style={{ color: C.green }}>{tx(lang, 'Tahsil', 'Collected')} {fmtMoney(fee - remaining, feeCur)}</span>
@@ -903,6 +937,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
     candidate_agent_id: String((placement ? placement.candidate_agent_id : candidateAgentId) ?? ''),
     candidate_agent_rate: String((placement ? placement.candidate_agent_rate : rateOf(candidateAgentId)) ?? ''),
     candidate_agent_paid: placement?.candidate_agent_paid ?? false,
+    invoice_type: placement?.invoice_type ?? '',
     notes: placement?.notes ?? '',
   })
   const [saving, setSaving] = useState(false)
@@ -919,6 +954,7 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
       replacement_requested_on: f.replacement_requested ? (f.replacement_requested_on || today()) : null, notes: f.notes || null,
     }
     const money = canSeeMoney ? {
+      invoice_type: f.invoice_type || null,
       ...(placement?.fee_waived_amount == null ? { bondlio_fee: num(feeAmount), fee_currency: feeCurrency } : {}),
       employer_agent_id: num(f.employer_agent_id), employer_agent_rate: num(f.employer_agent_rate), employer_agent_paid: f.employer_agent_paid,
       candidate_agent_id: num(f.candidate_agent_id), candidate_agent_rate: num(f.candidate_agent_rate), candidate_agent_paid: f.candidate_agent_paid,
@@ -984,11 +1020,12 @@ function PlacementForm({ job, placement, candidateId, candidate, agents, employe
           {canSeeMoney && (
             <div className="rounded-xl p-3 space-y-3" style={{ background: 'rgba(240,253,244,0.13)', border: '1px solid rgba(187,247,208,0.13)' }}>
               <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: C.green }}>{tx(lang, 'Ücret (bir kez girilir)', 'Fee (entered once)')}</p>
-              <div className="flex gap-2">
-                <input type="number" disabled={placement?.fee_waived_amount != null} value={feeAmount} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className={input} style={st} />
+              <div className="flex flex-wrap gap-2">
+                <input type="number" disabled={placement?.fee_waived_amount != null} value={feeAmount} onChange={e => set('bondlio_fee', e.target.value)} placeholder={tx(lang, 'Bondlio ücreti', 'Bondlio fee')} className="w-16 min-w-0 flex-1 rounded-lg px-2 py-2 text-sm outline-none sm:px-3" style={st} />
                 <select disabled={placement?.fee_waived_amount != null} value={feeCurrency} onChange={e => set('fee_currency', e.target.value)} className="px-2 rounded-lg text-sm outline-none" style={st}>
                   {lookups.currencies.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
                 </select>
+                <InvoiceSelect big value={f.invoice_type} onChange={v => set('invoice_type', v ?? '')} fee={fee} cur={feeCurrency} lang={lang} />
               </div>
               {(['employer', 'candidate'] as const).map(side => {
                 const agentId = f[`${side}_agent_id`]

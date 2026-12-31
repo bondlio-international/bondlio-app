@@ -33,6 +33,7 @@ export type Candidate = {
   blacklist: boolean
   origin_city: string
   origin_country: string
+  source?: string | null
   current_country: string
   current_city: string
   current_district: string | null

@@ -16,7 +16,7 @@ import { showName, getLabels } from '@/lib/i18n'
 import { EmployerModal, type Employer } from '@/components/EmployerForm'
 import { formatChildAges } from '@/lib/child-ages'
 import {
-  C, TINT, tx, IdCell, DateTimeCell, ReferringAgentBadge, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, YellowCardMark,
+  C, TINT, tx, IdCell, DateTimeCell, ReferringAgentBadge, NotesTip, BlacklistMark, Lamp, Stars, StageProgress, Tip, ageFrom, REQ_LOST, isOpenRequest, clientResult, ResultPill, YellowCardMark,
   Initials,
 } from '@/components/ui'
 import { askConfirm, notify } from '@/components/Dialogs'
@@ -26,7 +26,7 @@ import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCo
 
 /** Henüz aday sunulmamış talep aşamaları */
 const PRE_PRESENT = ['Yeni Talep', 'Konuşuldu', 'İstek Alındı', 'Aday Aranıyor']
-type Status = '' | 'open' | 'noCandidate' | 'inProgress' | 'placed' | 'replacement' | 'pastPlaced' | 'noRequest' | 'lost' | 'yellow' | 'blacklist'
+type Status = '' | 'open' | 'noCandidate' | 'inProgress' | 'placed' | 'replacement' | 'pastPlaced' | 'noRequest' | 'won' | 'lost' | 'yellow' | 'blacklist'
 const STATUS_TEST: Record<Exclude<Status, ''>, (r: Row) => boolean> = {
   open: r => r.requests.some(isOpenRequest),
   noCandidate: r => r.requests.some(q => isOpenRequest(q) && PRE_PRESENT.includes(q.stage ?? 'Yeni Talep')),
@@ -35,7 +35,8 @@ const STATUS_TEST: Record<Exclude<Status, ''>, (r: Row) => boolean> = {
   replacement: r => r.matches.some(m => m.is_active && m.replacement_requested),
   pastPlaced: r => r.matches.length > 0 && !r.matches.some(m => m.is_active),
   noRequest: r => r.requests.length === 0,
-  lost: r => r.requests.length > 0 && r.requests.every(q => REQ_LOST.includes(q.stage ?? '')),
+  won: r => clientResult(r.requests, r.matches.length > 0) === 'won',
+  lost: r => clientResult(r.requests, r.matches.length > 0) === 'lost',
   yellow: r => !!r.yellow_card && !r.blacklist,
   blacklist: r => !!r.blacklist,
 }
@@ -157,7 +158,7 @@ export default function EmployersPage() {
             </div>
             <Initials name={r.full_name} tone={r.blacklist ? 'red' : 'orange'} />
             <div>
-              <p className="text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name}</p>
+              <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold" style={{ color: r.blacklist ? C.red : C.text }}>{r.full_name} <ResultPill result={clientResult(r.requests, r.matches.length > 0)} lang={lang} /></p>
               {r.origin_country && r.origin_country !== 'Türkiye' && (
                 <p className="my-0.5 flex items-center gap-1 text-xs font-medium" style={{ color: '#87bac8' }} title={tx(lang, 'Uyruk / Memleket', 'Country of origin')}>
                   <Flag size={11} /> {showName(r.origin_country, lookups.countries, lang)}
@@ -373,7 +374,8 @@ export default function EmployersPage() {
             ['replacement', tx(lang, 'Değişim talebi', 'Replacement'), '#ed93bb'],
             ['pastPlaced', tx(lang, 'Eski yerleşme', 'Past placement'), 'var(--muted2)'],
             ['noRequest', tx(lang, 'Talebi yok', 'No order'), 'var(--muted)'],
-            ['lost', tx(lang, 'Kaybedildi', 'Lost'), '#daa984'],
+            ['won', tx(lang, 'Kazanıldı', 'Closed Won'), '#8bd1a5'],
+            ['lost', tx(lang, 'Kaybedildi', 'Closed Lost'), '#e0a3a5'],
             ['yellow', tx(lang, 'Sarı kart', 'Yellow card'), '#d0b183'],
             ['blacklist', tx(lang, 'Kara liste', 'Blacklist'), '#f7a2a2'],
           ] as [Exclude<Status, ''>, string, string][]).map(([k, label, color]) => (

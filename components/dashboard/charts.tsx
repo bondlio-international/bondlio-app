@@ -16,10 +16,12 @@ export const percent = (share: number, lang: string) => (lang === 'en' ? `${Math
 const TRACK = 'color-mix(in srgb, var(--tx) 13%, transparent)'
 const THIN = { fontWeight: 300, letterSpacing: '-0.035em' } as const
 
-/** Başlığı çizgisiz, sade kutu. */
-export function Panel({ title, icon, side, children, className = '' }: { title?: ReactNode; icon?: ReactNode; side?: ReactNode; children: ReactNode; className?: string }) {
+/** Başlığı çizgisiz, sade kutu. `tone` verilirse zemini o pastel tona çalar. */
+export function Panel({ title, icon, side, children, className = '', tone, strength = 10 }: { tone?: string; strength?: number; title?: ReactNode; icon?: ReactNode; side?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-2xl bg-white p-4 ${className}`} style={{ border: `1px solid ${C.border}` }}>
+    <section className={`flex min-w-0 flex-col rounded-2xl p-4 ${tone ? '' : 'bg-white'} ${className}`} style={tone
+      ? { background: `linear-gradient(150deg, color-mix(in srgb, ${tone} ${strength * 1.6}%, var(--card)), color-mix(in srgb, ${tone} ${strength * 0.6}%, var(--card)))`, border: `1px solid color-mix(in srgb, ${tone} ${strength * 2}%, ${C.border})` }
+      : { border: `1px solid ${C.border}` }}>
       {title && (
         <div className="mb-3 flex items-center gap-2">
           {icon}<h2 className="min-w-0 flex-1 text-[13px] font-normal" style={{ color: C.text }}>{title}</h2>
@@ -69,8 +71,8 @@ export function Gauge({ slices, share, label, show, message, color = P.peach }: 
         <ul className="min-w-0 flex-1 space-y-2.5">
           {slices.map((s, i) => (
             <li key={s.key ?? s.label}>
-              <p className="flex items-baseline justify-between gap-2 text-xs" style={{ color: C.muted }}><span className="truncate" title={s.label}>{s.label}</span>{!show && <span className="text-lg leading-none tabular-nums" style={{ ...THIN, color: C.text }}>{s.value}</span>}</p>
-              {show && <p className="text-lg leading-tight tabular-nums" style={{ ...THIN, color: C.text }}>{show(s.value)}</p>}
+              <p className="flex items-baseline justify-between gap-2 text-xs" style={{ color: C.muted }}><span className="truncate" title={s.label}>{s.label}</span>{(!show || slices.length > 2) && <span className="shrink-0 text-lg leading-none tabular-nums" style={{ ...THIN, color: C.text }}>{show ? show(s.value) : s.value}</span>}</p>
+              {show && slices.length < 3 && <p className="text-lg leading-tight tabular-nums" style={{ ...THIN, color: C.text }}>{show(s.value)}</p>}
               <Groove share={total ? Math.max(0, s.value) / total * 100 : 0} color={s.color ?? (i ? P.slate : color)} />
             </li>
           ))}
