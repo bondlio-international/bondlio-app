@@ -15,7 +15,7 @@ export const partsText = (p: Parts) => p.map(([c, v]) => fmtMoney(v, c)).join(' 
 type Tone = 'ok' | 'wait' | 'late'
 
 /** Kalan borcun günün kuruyla karşılığı (borç yoksa 0); borcun kendi para birimi seçeneklerde çıkmaz. */
-function Worth({ parts }: { parts: Parts }) {
+function Worth({ parts, label }: { parts: Parts; label?: string }) {
   const { lang } = useLang()
   const { bulletin, sumIn } = useRates()
   const choices = ['TRY', 'EUR', 'USD'].filter(c => !(parts.length === 1 && parts[0][0] === c))
@@ -31,7 +31,7 @@ function Worth({ parts }: { parts: Parts }) {
             style={c === cur ? { background: 'color-mix(in srgb, var(--tx) 14%, transparent)' } : { opacity: 0.65 }}>{c}</button>
         ))}
       </span>
-      <span className="tabular-nums whitespace-nowrap">{missing.length ? tx(lang, 'kur yok', 'no rate') : `${tx(lang, 'kalan', 'remaining')} ${parts.length ? '≈ ' : ''}${fmtMoney(Math.round(total), cur)}`}</span>
+      <span className="tabular-nums whitespace-nowrap">{missing.length ? tx(lang, 'kur yok', 'no rate') : `${label ?? tx(lang, 'kalan', 'remaining')} ${parts.length ? '≈ ' : ''}${fmtMoney(Math.round(total), cur)}`}</span>
     </div>
   )
 }
@@ -48,7 +48,7 @@ export function DebtBox({ label, parts, clear, lines }: {
       <p className="sm:text-right text-xs font-semibold" style={{ color: C.text }}>{label}</p>
       <p className="sm:text-right text-2xl leading-tight font-semibold tabular-nums" style={{ color: due ? 'var(--ink-owe)' : 'var(--ink-ok)' }}>{due ? partsText(parts) : clear}</p>
       {!!lines?.length && (
-        <div className="mt-2 pt-2 space-y-1" style={{ borderTop: '1px solid var(--line)' }}>
+        <div className="mt-1.5 space-y-1">
           {lines.map(l => (
             <p key={l.label} className="flex items-baseline justify-between gap-3 text-xs" style={{ color: C.text }}>
               <span>{l.label}</span>
@@ -58,6 +58,41 @@ export function DebtBox({ label, parts, clear, lines }: {
         </div>
       )}
       <Worth parts={parts} />
+    </div>
+  )
+}
+
+/** Aracının kazancı: toplam komisyon, altında neye bölündüğü. Satırların toplamı üstteki tutarı verir. */
+export function EarningsBox({ total, paid, ready, waiting }: { total: Parts; paid: Parts; ready: Parts; waiting: Parts }) {
+  const { lang } = useLang()
+  const rows = [
+    { key: 'paid', label: tx(lang, 'Ödendi', 'Paid out'), parts: paid, ink: 'var(--muted2)' },
+    { key: 'ready', label: tx(lang, 'Hakediş oldu', 'Earned, ready to pay'), parts: ready, ink: 'var(--ink-ok)' },
+    { key: 'wait', label: tx(lang, 'Müşteri ödeyince', 'Once client pays'), parts: waiting, ink: 'var(--ink-wait)' },
+  ].filter(r => r.parts.length > 0 || (r.key === 'ready' && waiting.length > 0))
+  const open = ready.length > 0 || waiting.length > 0
+  const sum = total.length === 1 ? total[0][1] : 0   // çubuk yalnız tek para biriminde anlamlı
+  return (
+    <div className="w-full sm:w-[270px] rounded-2xl px-4 py-3" style={{ color: C.text, background: open ? 'var(--debt-bg)' : 'color-mix(in srgb, var(--ink-ok) 14%, var(--soft-base))', border: `1px solid color-mix(in srgb, ${open ? 'var(--brand)' : 'var(--ink-ok)'} 45%, transparent)` }}>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="text-xs font-semibold">{tx(lang, 'Toplam komisyon', 'Total commission')}</span>
+        <b className="text-xl leading-tight font-semibold tabular-nums">{total.length ? partsText(total) : '0'}</b>
+      </p>
+      {sum > 0 && (
+        <div className="mt-2 flex gap-0.5 h-1.5 rounded-full overflow-hidden" aria-hidden>
+          {rows.filter(r => r.parts.length > 0).map(r => <span key={r.key} style={{ width: `${r.parts[0][1] / sum * 100}%`, background: r.ink, opacity: r.key === 'wait' ? 0.45 : 1 }} />)}
+        </div>
+      )}
+      <div className="mt-2 space-y-1">
+        {rows.map(r => (
+          <p key={r.key} className={`flex items-center justify-between gap-3 text-xs ${r.key === 'ready' && ready.length ? '-mx-2 px-2 py-1 rounded-lg' : ''}`}
+            style={r.key === 'ready' && ready.length ? { background: 'linear-gradient(90deg, color-mix(in srgb, var(--ink-ok) 5%, transparent), color-mix(in srgb, var(--ink-ok) 16%, transparent))' } : undefined}>
+            <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full shrink-0" style={{ background: r.ink, opacity: r.key === 'wait' ? 0.6 : 1 }} />{r.label}</span>
+            <b className={`text-right font-semibold tabular-nums ${r.key === 'ready' && ready.length ? 'text-lg leading-tight' : ''}`} style={{ color: r.ink }}>{r.parts.length ? partsText(r.parts) : '0'}</b>
+          </p>
+        ))}
+      </div>
+      {ready.length > 0 && <Worth parts={ready} label={tx(lang, 'hakediş', 'earned')} />}
     </div>
   )
 }

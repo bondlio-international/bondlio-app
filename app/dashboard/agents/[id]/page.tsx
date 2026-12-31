@@ -16,7 +16,7 @@ import { showName } from '@/lib/i18n'
 import { AgentModal, type Agent } from '@/components/AgentForm'
 import { askConfirm, notify } from '@/components/Dialogs'
 import { payCommission } from '@/components/MoneyDialog'
-import { DebtBox, StatCards, partsText, placedCounts } from '@/components/DebtBox'
+import { EarningsBox, StatCards, placedCounts } from '@/components/DebtBox'
 import { FUNNEL, FUNNEL_LOST } from '@/components/JobCard'
 import { sumParts } from '@/components/MoneyTable'
 import { openMoney } from '@/components/MoneyDialog'
@@ -109,16 +109,6 @@ export default function AgentCardPage() {
 
   const aid = Number(id)
   const commissions = useMemo(() => agentCommissions(placements, aid, expenses), [placements, aid, expenses])
-
-  const totals = useMemo(() => {
-    const by = new Map<string, { owed: number; paid: number }>()
-    for (const c of commissions) {
-      const g = by.get(c.cur) ?? { owed: 0, paid: 0 }
-      g.paid += c.part; g.owed += c.share - c.part
-      by.set(c.cur, g)
-    }
-    return [...by.entries()]
-  }, [commissions])
 
   async function togglePaid(p: Placement, side: Side, cur: string) {
     const f = `${side}_agent_paid` as const
@@ -242,11 +232,7 @@ export default function AgentCardPage() {
           )}
           </div>
           {canSeeMoney && commissions.length > 0 && (
-            <DebtBox label={tx(lang, 'Aracı Hakedişi', 'Agent earnings due')} parts={due} clear={tx(lang, 'Ödenecek yok', 'Nothing due')} lines={[
-              ...(waiting.length ? [{ label: tx(lang, 'Müşteri ödeyince doğacak', 'Due once client pays'), value: partsText(waiting), tone: 'wait' as const }] : []),
-              ...(totals.some(([, g]) => g.paid > 0.004) ? [{ label: tx(lang, 'Bugüne kadar ödenen', 'Paid to date'), value: partsText(sumParts(totals.map(([c, g]) => [c, g.paid]))) }] : []),
-              { label: tx(lang, 'Toplam komisyon', 'Total commission'), value: partsText(sumParts(commissions.map(c => [c.cur, c.share]))) || '0' },
-            ]} />
+            <EarningsBox total={sumParts(commissions.map(c => [c.cur, c.share]))} paid={sumParts(commissions.map(c => [c.cur, c.part]))} ready={due} waiting={waiting} />
           )}
           </div>
         </div>
