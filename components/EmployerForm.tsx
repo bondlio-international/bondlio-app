@@ -135,11 +135,15 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.4)' }}>
       <div className="pop pop-wide w-full max-w-3xl">
-        <div className="pop-head">
-          <h3>
+        <div className="pop-head flex-wrap gap-y-3 sm:flex-nowrap">
+          <h3 className="order-1 !flex-none">
             {employer ? L.editTitle : L.newTitle}
           </h3>
-          <button type="button" onClick={onClose} aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={18} strokeWidth={1.5} color="var(--muted)" />
+          <div className="order-3 flex w-full gap-2 whitespace-nowrap [&>button:first-child]:w-[8.75rem] [&>button:last-child]:w-[10.25rem] sm:order-2 sm:ml-2 sm:w-auto">
+              <Toggle on={!!form.yellow_card} onChange={v => set('yellow_card', v)} icon={TriangleAlert} solid={YELLOW_TAG} label={form.yellow_card ? (lang === 'en' ? 'Yellow Card' : 'Sarı Kart') : (lang === 'en' ? 'No Yellow Card' : 'Sarı Kart Yok')} />
+              <Toggle on={!!form.blacklist} onChange={v => set('blacklist', v)} icon={AlertCircle} solid={BLACK_TAG} label={form.blacklist ? L.blacklist : L.notBlacklist} />
+          </div>
+          <button type="button" onClick={onClose} className="order-2 ml-auto shrink-0 sm:order-3" aria-label={lang === 'en' ? 'Close' : 'Kapat'}><X size={18} strokeWidth={1.5} color="var(--muted)" />
           </button>
         </div>
 
@@ -325,8 +329,6 @@ export function EmployerModal({ employer, lookups, onClose, onSave }: {
           <Section icon={<SlidersHorizontal {...ico} />} title={L.features}>
             <div className="flex flex-wrap gap-2">
               <Toggle on={!!form.private_room} onChange={v => set('private_room', v)} icon={DoorClosed} color="#8fbfe0" label={form.private_room ? L.privateRoom : L.noPrivateRoom} />
-              <Toggle on={!!form.yellow_card} onChange={v => set('yellow_card', v)} icon={TriangleAlert} solid={YELLOW_TAG} label={form.yellow_card ? (lang === 'en' ? 'Yellow Card' : 'Sarı Kart') : (lang === 'en' ? 'No Yellow Card' : 'Sarı Kart Yok')} />
-              <Toggle on={!!form.blacklist} onChange={v => set('blacklist', v)} icon={AlertCircle} solid={BLACK_TAG} label={form.blacklist ? L.blacklist : L.notBlacklist} />
             </div>
           </Section>
 
