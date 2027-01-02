@@ -325,7 +325,7 @@ export default function EmployersPage() {
   return (
     <div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid var(--line)' }}>
+      <div className="directory-filters rounded-2xl px-3 py-3 mb-3 flex flex-wrap items-center gap-2 sm:px-4">
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: 'var(--tx)' }}>
           {L.title} <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${rows.length}` : rows.length})</span>
         </h2>
@@ -339,7 +339,7 @@ export default function EmployersPage() {
         <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-52">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={globalFilter} onChange={e => setGlobalFilter(e.target.value)} placeholder={L.search}
-            className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none" style={inputStyle} />
+            className="directory-search w-full pl-9 pr-8 py-2 rounded-lg text-sm" />
           {globalFilter && (
             <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"
               className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100">

@@ -1,0 +1,291 @@
+.dashboard-shell {
+  --dashboard-base: #1a2728;
+  --dashboard-depth: #203638;
+  --dashboard-glow: rgba(125, 197, 207, 0.13);
+  --card: rgba(222, 243, 246, 0.075);
+  --bg2: rgba(222, 243, 246, 0.06);
+  --muted: #bac9cc;
+  --muted2: #cbdadd;
+  --nav-on: #ffd4be;
+  font-family: var(--font-overview), system-ui, sans-serif;
+  background:
+    radial-gradient(ellipse at 27% -10%, var(--dashboard-glow), transparent 60%),
+    radial-gradient(ellipse at 94% 85%, var(--dashboard-depth), transparent 52%),
+    var(--dashboard-base);
+}
+
+html.light .dashboard-shell {
+  --dashboard-base: #f8f3ed;
+  --dashboard-depth: #e9f1ef;
+  --dashboard-glow: rgba(125, 197, 207, 0.12);
+}
+
+.directory-filters {
+  --filter-text: #f2f1ef;
+  --filter-muted: #d1ced0;
+  --filter-accent: #ffc2a4;
+  --filter-edge: var(--overview-rim);
+  --filter-field: rgba(17, 23, 24, 0.36);
+  --filter-panel: var(--dashboard-glass);
+  --filter-menu: #263538;
+  --filter-selection: rgba(232, 121, 74, 0.19);
+  position: relative;
+  border: 1px solid var(--filter-edge);
+  background: var(--filter-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 236, 0.10), 0 4px 12px rgba(24, 15, 10, 0.12);
+  backdrop-filter: blur(14px);
+  font-family: var(--font-overview), system-ui, sans-serif;
+}
+
+html.light .directory-filters {
+  --filter-text: #323134;
+  --filter-muted: #615e60;
+  --filter-accent: #8b381e;
+  --filter-edge: rgba(74, 71, 73, 0.19);
+  --filter-field: rgba(255, 255, 255, 0.76);
+  --filter-panel: linear-gradient(135deg, rgba(255, 255, 255, 0.90), rgba(246, 244, 242, 0.78));
+  --filter-menu: #fdfcfa;
+  --filter-selection: rgba(232, 121, 74, 0.16);
+}
+
+.directory-filters:focus-within {
+  z-index: 25;
+}
+
+.directory-filters :is(.directory-search, .filter-combo-field, .filter-status-chip) {
+  border: 1px solid var(--filter-edge) !important;
+  background: var(--filter-field) !important;
+  color: var(--filter-text) !important;
+}
+
+.directory-filters :is(.filter-combo-field, .filter-status-chip) {
+  height: 2rem;
+}
+
+.directory-filters :is(.filter-combo-field[data-selected="true"], .filter-status-chip[aria-pressed="true"]) {
+  border-color: color-mix(in srgb, var(--filter-accent) 60%, transparent) !important;
+  background: var(--filter-selection) !important;
+  color: var(--filter-accent) !important;
+}
+
+.dashboard-shell .directory-filters input::placeholder {
+  color: var(--filter-muted) !important;
+  opacity: 1;
+}
+
+.directory-filters .filter-combo-field input {
+  color: inherit;
+  background: transparent;
+}
+
+.directory-filters :is(.directory-search:focus-visible, .filter-combo-field:focus-within, .filter-status-chip:focus-visible) {
+  outline: 2px solid var(--filter-accent);
+  outline-offset: 1px;
+}
+
+.directory-filters .filter-combo-menu {
+  background: var(--filter-menu) !important;
+  border-color: var(--filter-edge) !important;
+}
+
+.directory-filters .filter-combo-menu button {
+  color: var(--filter-text) !important;
+}
+
+.directory-filters .filter-combo-menu button[data-highlighted="true"] {
+  background: var(--filter-selection) !important;
+}
+
+.directory-filters .filter-combo-menu button[data-selected="true"] {
+  color: var(--filter-accent) !important;
+}
+
+.dashboard-shell {
+  --overview-base: var(--dashboard-base);
+  --overview-surface: 41, 56, 58;
+  --overview-rim: rgba(225, 246, 249, 0.18);
+  --overview-shine: rgba(229, 248, 251, 0.09);
+  --overview-shadow: rgba(8, 18, 20, 0.26);
+  --overview-accent: #ffc1a5;
+  --overview-chip: rgba(222, 243, 246, 0.07);
+  --overview-warm: color-mix(in srgb, var(--brand) 22%, transparent);
+  --dashboard-glass: linear-gradient(150deg, rgba(var(--overview-surface), 0.88), rgba(var(--overview-surface), 0.61));
+}
+
+html.light .dashboard-shell {
+  --overview-surface: 255, 253, 249;
+  --overview-rim: rgba(144, 105, 78, 0.17);
+  --overview-shine: rgba(255, 255, 255, 0.88);
+  --overview-shadow: rgba(100, 67, 45, 0.09);
+  --overview-accent: #943f24;
+  --overview-chip: rgba(130, 91, 67, 0.065);
+  --overview-warm: color-mix(in srgb, var(--brand) 24%, transparent);
+  --muted: #6b625a;
+  --muted2: #5b4e46;
+  --nav-on: #7c341e;
+  --card: #fffdfa;
+  --bg2: var(--overview-chip);
+}
+
+.bondlio-overview,
+.overview-finance {
+  container-type: inline-size;
+}
+
+.bondlio-overview :is(.overview-toolbar, .overview-panel, .overview-highlight, .overview-debtors),
+.dashboard-shell :is(.dashboard-sidebar, .dashboard-header) {
+  border: 1px solid var(--overview-rim);
+  background-image:
+    var(--overview-panel-gradient, linear-gradient(135deg, var(--panel-tint, transparent), transparent 70%)),
+    var(--dashboard-glass);
+  box-shadow: inset 0 1px 0 var(--overview-shine), 0 5px 16px var(--overview-shadow);
+}
+
+.overview-toolbar,
+.dashboard-shell :is(.dashboard-sidebar, .dashboard-header) {
+  backdrop-filter: blur(15px) saturate(115%);
+}
+
+.dashboard-shell :is(.dashboard-sidebar, .dashboard-header) {
+  background-color: transparent !important;
+  box-shadow: inset 0 1px 0 var(--overview-shine), 0 5px 16px var(--overview-shadow) !important;
+}
+
+@media (max-width: 767px) {
+  .dashboard-shell .dashboard-sidebar {
+    background-color: var(--overview-base) !important;
+  }
+}
+
+.overview-toolbar .overview-control {
+  border: 1px solid var(--overview-rim);
+  background: var(--overview-chip);
+}
+
+.overview-highlight {
+  --panel-tint: var(--overview-warm);
+}
+
+.bondlio-overview .overview-payables {
+  --overview-panel-gradient: linear-gradient(90deg, color-mix(in srgb, var(--ink-owe) 17%, transparent), transparent 80%);
+}
+
+.overview-icon {
+  display: inline-grid;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 0.55rem;
+  color: var(--overview-accent);
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
+}
+
+.overview-card-arrow {
+  display: inline-grid;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--overview-rim) 50%, transparent);
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--muted) 85%, transparent);
+  background: transparent;
+}
+
+.overview-card-arrow:is(:hover, :focus-visible) {
+  color: var(--overview-accent);
+  border-color: var(--overview-rim);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+
+.overview-debtor-rows {
+  scrollbar-gutter: stable;
+}
+
+.overview-debtor-rows li + li {
+  border-top: 1px solid var(--overview-rim);
+}
+
+.overview-payable-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: 0.5rem;
+}
+
+.overview-payable-rows > li,
+.overview-payable-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.overview-payable-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--tx) 12%, transparent);
+}
+
+.overview-payable-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--overview-accent) 70%, var(--brand));
+}
+
+.overview-debtor-row:hover {
+  background: var(--overview-chip);
+}
+
+.bondlio-overview :is(.font-bold, .font-semibold) {
+  font-weight: 500;
+}
+
+@container (min-width: 34rem) {
+  .overview-receivables {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-debtors {
+    grid-column: 1 / -1;
+  }
+
+}
+
+@container (min-width: 42rem) {
+  .overview-receivables {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.15fr);
+  }
+
+  .overview-debtors {
+    grid-column: auto;
+  }
+}
+
+@container (min-width: 40rem) {
+  .overview-gauges {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.overview-metrics > :last-child {
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 32rem) {
+  .overview-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .overview-metrics > :last-child {
+    grid-column: auto;
+  }
+}
+
+@container (min-width: 61rem) {
+  .overview-summary-finance {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 23%);
+  }
+}

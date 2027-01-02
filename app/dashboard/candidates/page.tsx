@@ -287,7 +287,7 @@ export default function CandidatesPage() {
         <div className="grid grid-cols-2 justify-items-center w-max ml-auto" onClick={e => e.stopPropagation()}>
 
           {/* Notlar */}
-          <NotesTip notes={row.original.notes} />
+          <NotesTip notes={row.original.notes} quiet />
 
           {/* Belgeler */}
           {row.original.documents_url ? (
@@ -375,7 +375,7 @@ export default function CandidatesPage() {
   return (
     <div>
 
-      <div className="bg-white rounded-2xl px-4 py-3 mb-3 flex flex-wrap items-center gap-2" style={{ border: '1px solid var(--line)' }}>
+      <div className="directory-filters rounded-2xl px-3 py-3 mb-3 flex flex-wrap items-center gap-2 sm:px-4">
         <h2 className="text-lg font-bold whitespace-nowrap" style={{ color: 'var(--tx)' }}>
           {L.title} <span className="text-sm font-semibold" style={{ color: 'var(--muted)' }}>({anyFilter || globalFilter ? `${table.getFilteredRowModel().rows.length} / ${candidates.length}` : candidates.length})</span>
         </h2>
@@ -392,8 +392,7 @@ export default function CandidatesPage() {
             value={globalFilter}
             onChange={e => setGlobalFilter(e.target.value)}
             placeholder={L.search}
-            className="w-full pl-9 pr-8 py-2 rounded-lg text-sm outline-none"
-            style={{ background: 'var(--bg2)', border: '1px solid var(--line)', color: 'var(--tx)' }}
+            className="directory-search w-full pl-9 pr-8 py-2 rounded-lg text-sm"
           />
           {globalFilter && (
             <button type="button" onClick={() => setGlobalFilter('')} aria-label="Temizle"

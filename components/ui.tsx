@@ -157,11 +157,14 @@ export function DateTimeCell({ at }: { at?: string | null }) {
 }
 
 /** "i" icon that shows notes on hover; faded when empty. */
-export function NotesTip({ notes }: { notes?: string | null }) {
+export function NotesTip({ notes, quiet = false }: { notes?: string | null; quiet?: boolean }) {
+  if (quiet && !notes?.trim()) return <span className="size-6" aria-hidden="true" />
   if (!notes?.trim()) return <span className="p-1.5 inline-flex"><Info size={15} color={C.faint} /></span>
   return (
     <Tip label={notes} wide end>
-      <span className="p-1.5 rounded-lg hover:bg-gray-100 inline-flex cursor-default"><Info size={15} color={C.text} /></span>
+      <span className={quiet ? 'inline-grid size-6 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--bg2)] hover:text-[var(--tx)]' : 'p-1.5 rounded-lg hover:bg-gray-100 inline-flex cursor-default'}>
+        <Info size={quiet ? 13 : 15} color={quiet ? 'currentColor' : C.text} />
+      </span>
     </Tip>
   )
 }

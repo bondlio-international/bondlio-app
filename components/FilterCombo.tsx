@@ -43,11 +43,11 @@ export function FilterCombo({ label, value, options, onChange, width = 'w-32' }:
 
   return (
     <div ref={box} className={`relative ${width}`}>
-      <div className="flex items-center rounded-full text-xs h-7 pl-2.5 pr-1"
+      <div className="filter-combo-field flex items-center rounded-full text-xs h-7 pl-2.5 pr-1" data-selected={!!value}
         style={value
           ? { background: 'rgba(255,241,235,0.13)', border: `1px solid ${C.brand}`, color: C.brand }
           : { background: C.bg, border: `1px solid ${C.border}`, color: C.text }}>
-        <input ref={input}
+        <input ref={input} aria-label={label}
           value={open ? q : chosen?.label ?? ''}
           placeholder={label}
           onFocus={() => { setOpen(true); setHi(0) }}
@@ -64,12 +64,12 @@ export function FilterCombo({ label, value, options, onChange, width = 'w-32' }:
           : <ChevronDown size={12} className="mr-1 text-gray-400 shrink-0" />}
       </div>
       {open && (
-        <div className="absolute z-30 mt-1 min-w-full w-max max-w-64 max-h-64 overflow-y-auto rounded-xl bg-white py-1 shadow-lg"
+        <div className="filter-combo-menu absolute z-30 mt-1 min-w-full w-max max-w-64 max-h-64 overflow-y-auto rounded-xl bg-white py-1 shadow-lg"
           style={{ border: `1px solid ${C.border}` }}>
           {list.length === 0 && <p className="px-3 py-1.5 text-xs" style={{ color: C.faint }}>—</p>}
           {list.map((o, i) => (
             <button key={o.value} type="button" onMouseDown={e => e.preventDefault()} onClick={() => pick(o.value)}
-              onMouseEnter={() => setHi(i)}
+              onMouseEnter={() => setHi(i)} data-highlighted={i === hi} data-selected={o.value === value}
               className="w-full flex items-center justify-between gap-3 px-3 py-1.5 text-left text-xs"
               style={{ background: i === hi ? 'rgba(255,246,241,0.13)' : undefined, color: o.value === value ? C.brand : C.text, fontWeight: o.value === value ? 600 : 400 }}>
               <span>{o.label}</span>
@@ -87,8 +87,8 @@ export function FilterChip({ on, label, count, color, tag, onClick }: {
   on: boolean; label: string; count?: number; color: string; /** Seçiliyken dolu renk (kara liste, sarı kart) */ tag?: { background: string; color: string; border: string }; onClick: () => void
 }) {
   return (
-    <button type="button" onClick={onClick}
-      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors"
+    <button type="button" onClick={onClick} aria-pressed={on}
+      className="filter-status-chip inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors"
       style={on && tag ? tag : on ? { background: color, color: '#fff', border: `1px solid ${color}` } : { background: `color-mix(in srgb, ${color} 8%, transparent)`, color, border: `1px solid color-mix(in srgb, ${color} 20%, transparent)` }}>
       {label}
       {count != null && <span className="text-[10px] font-bold opacity-80">{count}</span>}

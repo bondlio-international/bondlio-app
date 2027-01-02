@@ -3,6 +3,8 @@
 import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
+import { Manrope } from 'next/font/google'
+import './overview.css'
 import { createClient } from '@/lib/supabase/client'
 import {
   LayoutDashboard,
@@ -87,6 +89,7 @@ const ROLE_LABEL: Record<string, { tr: string; en: string; color: string }> = {
 }
 
 const HEADER_HEIGHT = 'h-16'
+const manrope = Manrope({ subsets: ['latin', 'latin-ext'], variable: '--font-overview' })
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -152,7 +155,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   const initials = (userName || 'B').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden" style={{ background: 'transparent' }}>
+    <div className={`dashboard-shell ${manrope.variable} flex h-screen w-screen overflow-hidden`}>
 
       {/* Mobile overlay */}
       {isMobile && sidebarOpen && (
@@ -164,7 +167,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <aside
-        className={`flex flex-col flex-shrink-0 transition-all duration-300 glass rounded-3xl ${isMobile ? "m-2" : "m-3 mr-0"} ${isMobile && !sidebarOpen ? "invisible border-0" : ""} ${!sidebarOpen ? "max-md:hidden" : ""}`}
+        className={`dashboard-sidebar flex flex-col flex-shrink-0 transition-all duration-300 glass rounded-3xl ${isMobile ? "m-2" : "m-3 mr-0"} ${isMobile && !sidebarOpen ? "invisible border-0" : ""} ${!sidebarOpen ? "max-md:hidden" : ""}`}
         style={{
           width: sidebarOpen ? '240px' : isMobile ? '0px' : '64px',
           minWidth: sidebarOpen ? '240px' : isMobile ? '0px' : '64px',
@@ -191,7 +194,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Menu */}
-        <nav className="flex-1 py-1 overflow-y-auto">
+        <nav className={`flex-1 overflow-y-auto pb-1 ${sidebarOpen ? 'pt-4' : 'pt-2'}`}>
           {/* usePathname() is dynamic on [id] routes, so the menu streams in behind a boundary. */}
           <Suspense fallback={null}>
             <NavGroups groups={visibleGroups} sidebarOpen={sidebarOpen} lang={lang} onNavigate={closeSidebar} roleReady={!!userRole} />
@@ -223,7 +226,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Header */}
         <header
-          className={`${HEADER_HEIGHT} glass relative z-30 mx-3 mt-3 rounded-2xl px-4 flex items-center gap-3 flex-shrink-0`}
+          className={`${HEADER_HEIGHT} dashboard-header glass relative z-30 mx-3 mt-3 rounded-2xl px-4 flex items-center gap-3 flex-shrink-0`}
         >
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -354,6 +357,7 @@ function NavGroups({ groups, sidebarOpen, lang, onNavigate, roleReady }: {
                 key={item.href}
                 href={item.href}
                 onClick={onNavigate}
+                aria-current={pathname === item.href ? 'page' : undefined}
                 title={sidebarOpen ? undefined : (lang === 'tr' ? item.labelTr : item.labelEn)}
                 className={`flex items-center px-2 mx-2 rounded-xl mb-0.5 transition-all ${foldable ? "ml-7 gap-2 py-0.5" : "gap-3 py-[3px]"}`}
                 style={isActive ? { background: 'rgba(240,150,110,0.22)', color: 'var(--nav-on)', border: '1px solid rgba(240,150,110,0.35)' } : { color: 'var(--muted2)', border: '1px solid transparent' }}

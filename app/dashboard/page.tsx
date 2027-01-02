@@ -6,7 +6,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import {
-  AlertTriangle, ArrowRight, Banknote, Bell, Briefcase, Building2, CreditCard, Flag, Globe, HandCoins, Megaphone, ReceiptText, RefreshCw, Scale, TrendingDown, TrendingUp, Users, Wallet,
+  AlertTriangle, ArrowRight, ArrowUpRight, Banknote, Bell, Briefcase, Building2, ClipboardList, CreditCard, Flag, Globe, HandCoins, LayoutDashboard, Megaphone, ReceiptText, RefreshCw, Scale, TrendingDown, TrendingUp, Users, Wallet,
 } from 'lucide-react'
 import { INVOICE } from '@/lib/invoice'
 import { useLang } from '@/lib/LangContext'
@@ -28,9 +28,9 @@ const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'w
   { key: 'Sunuldu', tr: 'Sunuldu', en: 'Presented', color: P.blue, group: 'wait' },
   { key: 'Görüşme', tr: 'Görüşme', en: 'Interview', color: P.sand, group: 'wait' },
   { key: 'Görüşme - Olumlu', tr: 'Görüşme - Olumlu', en: 'Interview - Positive', color: P.teal, group: 'good' },
-  { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: P.mauve, group: 'good' },
+  { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: P.clay, group: 'good' },
   { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: P.sage, group: 'good' },
-  { key: 'Görüşme - Olumsuz', tr: 'Görüşme - Olumsuz', en: 'Interview - Negative', color: P.mauve, group: 'bad' },
+  { key: 'Görüşme - Olumsuz', tr: 'Görüşme - Olumsuz', en: 'Interview - Negative', color: P.clay, group: 'bad' },
   { key: 'Reddedildi', tr: 'Reddedildi', en: 'Rejected', color: P.rose, group: 'bad' },
   { key: 'Vazgeçti', tr: 'Vazgeçti', en: 'Withdrew', color: P.peach, group: 'bad' },
   { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: P.slate, group: 'bad' },
@@ -38,7 +38,7 @@ const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'w
 const POOL = [
   { key: 'Havuzda', tr: 'Havuzda (müsait)', en: 'In pool (available)', color: P.sage },
   { key: 'Görüşme', tr: 'Görüşmede', en: 'Interviewing', color: P.sand },
-  { key: 'Eşleşti', tr: 'Eşleşti', en: 'Matched', color: P.mauve },
+  { key: 'Eşleşti', tr: 'Eşleşti', en: 'Matched', color: P.clay },
   { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: P.teal },
   { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: P.slate },
   { key: 'Elendi', tr: 'Elendi', en: 'Eliminated', color: P.rose },
@@ -261,27 +261,28 @@ export default function DashboardPage() {
   const pct = (v: number, all: number) => (all ? v / all : null)
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-bold" style={{ color: C.text }}>{t('Genel Bakış', 'Dashboard')}</h1>
+    <div className="bondlio-overview space-y-3">
+      <div className="overview-toolbar flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-3 py-2.5 sm:px-4">
+        <h1 className="mr-auto flex items-center gap-2.5 text-[22px] font-medium tracking-tight">
+          <span className="overview-icon"><LayoutDashboard size={18} aria-hidden="true" /></span>
+          {t('Genel Bakış', 'Dashboard')}
+        </h1>
+        <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
         {canSeeMoney && currencyChoices.length > 1 && (
-          <div className="flex rounded-xl bg-white p-1" style={{ border: `1px solid ${C.border}` }} role="group" aria-label={t('Para birimi', 'Currency')}>
+          <div className="overview-control flex max-w-full flex-wrap rounded-xl p-1" role="group" aria-label={t('Para birimi', 'Currency')}>
             {currencyChoices.map(c => (
               <button key={c} type="button" onClick={() => setTarget(c)} aria-pressed={target === c}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${target === c ? 'brand-soft' : ''}`} style={target === c ? undefined : { color: 'var(--muted2)' }}>{c}</button>
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${target === c ? 'brand-soft' : ''}`} style={target === c ? undefined : { color: 'var(--muted2)' }}>{c}</button>
             ))}
           </div>
         )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <PeriodPicker kind={kind} setKind={setKind} from={from} setFrom={setFrom} to={to} setTo={setTo} range={range} lang={lang} />
         {bulletin && (
           <a href="https://www.tcmb.gov.tr/kurlar/kurlar_tr.html" target="_blank" rel="noreferrer" title={t('TCMB döviz alış kuru', 'CBRT forex buying rate')}
-            className="flex flex-wrap items-center gap-1.5 rounded-xl bg-white px-2 py-1 sm:ml-auto" style={{ border: `1px solid ${C.border}` }}>
-            <span className="text-[10px] font-semibold leading-tight" style={{ color: C.muted }}>TCMB<br />{fmtDate(bulletin.date)}</span>
+            className="overview-control flex max-w-full flex-wrap items-center gap-1.5 rounded-xl px-2 py-1">
+            <span className="text-[10px] font-medium leading-tight" style={{ color: C.muted }}>TCMB<br />{fmtDate(bulletin.date)}</span>
             {bulletin.rates.map(r => (
               <span key={r.currency} className="rounded-lg px-2 py-0.5 text-center leading-tight" style={{ background: 'var(--bg2)' }}>
-                <span className="block text-[10px] font-semibold" style={{ color: C.muted }}>{r.currency}</span>
+                <span className="block text-[10px] font-medium" style={{ color: C.muted }}>{r.currency}</span>
                 <span className="block text-xs tabular-nums" style={{ color: C.text }}>{r.rate.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </span>
             ))}
@@ -293,87 +294,102 @@ export default function DashboardPage() {
 
       {base && (
         <>
-          <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-[minmax(0,1fr)_16rem]">
-            <div className="grid min-w-0 grid-cols-1 content-start gap-3">
+          <div className={`overview-summary grid grid-cols-1 items-start gap-3 ${canSeeMoney ? 'overview-summary-finance' : ''}`}>
+            {canSeeMoney && <div className="overview-finance grid min-w-0 grid-cols-1 content-start gap-3">
               {/* ── Alacaklar: en önemlisi, en üstte ── */}
-              {canSeeMoney && (
-                <section className="brick-card grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 rounded-2xl p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" style={{ color: 'var(--ink-owe)' }}>
-                  <div className="flex min-w-0 flex-col">
-                    <p className="flex items-center gap-2 text-[13px] font-normal"><HandCoins size={16} />{t('Alacaklarımız', 'Owed to us')}</p>
+                <div className="overview-receivables grid min-w-0 gap-3">
+                  <section className="overview-highlight flex min-w-0 flex-col rounded-2xl p-4" style={{ color: 'var(--ink-owe)' }}>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-2 text-sm font-medium"><span className="overview-icon"><HandCoins size={18} aria-hidden="true" /></span>{t('Alacaklarımız', 'Owed to us')}</h2>
+                      <CardArrow href="/dashboard/collections" label={t('Tahsilatları aç', 'Open collections')} />
+                    </div>
                     <Figure size="xl" color="var(--ink-owe)">{money ? fmt(toCollect) : '…'}</Figure>
                     <p className="text-[11px]">{t(`${debtors.length} müşteri borçlu · bugün itibarıyla`, `${debtors.length} clients owe · as of today`)}</p>
                     <div className="mt-3 flex h-1.5 gap-1" aria-hidden="true">
                       {late > 0.5 && <span className="rounded-full" style={{ flexGrow: late, background: 'var(--ink-late)' }} />}
                       {toCollect - late > 0.5 && <span className="rounded-full" style={{ flexGrow: toCollect - late, background: P.peach }} />}
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="mt-auto grid grid-cols-2 items-stretch gap-2 pt-3">
                       {([[t('Vadesi geçen', 'Overdue'), late, 'var(--ink-late)'], [t('Vadesi gelecek', 'Not due yet'), toCollect - late, undefined]] as const).map(([l, v, c]) => (
-                        <div key={l} className="min-w-0 rounded-xl px-3 py-1.5" style={{ background: 'color-mix(in srgb, var(--tx) 7%, transparent)' }}>
-                          <p className="text-[11px]">{l}</p><p className="truncate text-lg tabular-nums" style={{ fontWeight: 300, color: c }}>{fmt(v)}</p>
+                        <div key={l} className="min-w-0 rounded-xl px-2.5 py-2" style={{ background: c && v > 0 ? 'color-mix(in srgb, var(--ink-late) 12%, transparent)' : 'var(--overview-chip)' }}>
+                          <p className="text-[11px]" style={{ color: c && v > 0 ? c : C.muted }}>{l}</p>
+                          <p className="break-words text-lg font-normal tabular-nums" style={{ color: c && v > 0 ? c : C.text }}>{money ? fmt(v) : '…'}</p>
                         </div>
                       ))}
                     </div>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="mb-2 flex items-center text-[13px] font-normal">{t('Borçlu listesi', 'Debtors')}
-                      <Link href="/dashboard/collections" className="ml-auto inline-flex items-center gap-1 text-[11px] font-normal hover:underline">{t('Tahsilatlar', 'Collections')} <ArrowRight size={12} /></Link></p>
+                  </section>
+                  <Panel tone={P.clay} className="overview-payables" title={t('Borçlarımız', 'We owe')} icon={<Scale size={18} aria-hidden="true" />}
+                    side={<CardArrow href="/dashboard/cash" label={t('Kasa ve hesapları aç', 'Open cash and accounts')} />}>
+                      <Figure size="xl">{money ? fmt(owed) : '…'}</Figure>
+                      {money && <ul className="overview-payable-rows mt-auto pt-2">
+                        {([[t('Aracılara', 'Agents'), owedAgents, '/dashboard/agents'], [t('Kişilere', 'People'), owedPeople, '/dashboard/cash'], [t('Maaşlar', 'Salaries'), owedSalaries, '/dashboard/salaries']] as const).map(([l, v, href]) => (
+                          <li key={l}>
+                            <Link href={href} className="overview-payable-row py-1.5 text-[13px] hover:underline">
+                              <span>{l}</span>
+                              <span className="overview-payable-track" aria-hidden="true">
+                                <span style={{ width: `${owed > 0 ? Math.min(100, Math.max(0, v / owed * 100)) : 0}%` }} />
+                              </span>
+                              <span className="text-right font-medium tabular-nums">{fmt(v)}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>}
+                  </Panel>
+                  <section className="overview-debtors min-w-0 rounded-2xl p-4">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-2 text-sm font-medium"><span className="overview-icon"><ClipboardList size={17} aria-hidden="true" /></span>{t('Borçlu listesi', 'Debtors')}</h2>
+                      <CardArrow href="/dashboard/collections" label={t('Tahsilatlar', 'Collections')} />
+                    </div>
                     {!money ? <p className="text-xs">{t('Yükleniyor…', 'Loading…')}</p> : !debtors.length ? <p className="text-xs">{t('Alınacak para yok', 'Nothing to collect')}</p> : (
-                      <ul className="max-h-60 space-y-1 overflow-y-auto">{debtors.map(r => {
+                      <ul className="overview-debtor-rows max-h-44 overflow-y-auto" tabIndex={0} aria-label={t('Borçlu listesi', 'Debtors')}>{debtors.map(r => {
                         const days = daysUntil(r.due)
                         return <Row key={r.m.id} glass href={`/dashboard/employers/${r.m.employer_id}`} title={r.m.employers?.full_name} sub={r.m.candidates?.full_name}
                           value={fmt(r.left, r.cur)} noteTone={r.late > 0 ? 'var(--ink-late)' : undefined}
                           note={r.late > 0 ? t(`${fmt(r.late, r.cur)} gecikmiş`, `${fmt(r.late, r.cur)} overdue`) : r.due ? `${t('Vade', 'Due')} ${fmtDate(r.due)}${days != null && days <= 7 ? (days === 0 ? t(' (bugün)', ' (today)') : t(` (${days} gün)`, ` (${days} days)`)) : ''}` : t('Vade girilmemiş', 'No due date')} />
                       })}</ul>
                     )}
-                  </div>
-                </section>
-              )}
+                  </section>
+                </div>
 
-              {canSeeMoney && money && (
+              {money && (
                 <>
-                  {/* ── Gelir, gider, net, borçlarımız ── */}
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  {/* ── Gelir, gider ve net ── */}
+                  <div className="overview-metrics grid grid-cols-2 gap-3">
                     <MoneyCard tone={P.sage} href="/dashboard/collections" icon={<TrendingUp size={15} color={ink(P.sage)} />} label={t('Gelir', 'Income')} sub={t('tahsil edilen', 'collected')} value={fmt(income)}><Trend title={t('Aylara göre gelir', 'Income by month')} points={trend(m => m.a)} color={P.sage} fmt={fmt} /></MoneyCard>
                     <MoneyCard tone={P.rose} href="/dashboard/expenses" icon={<TrendingDown size={15} color={ink(P.rose)} />} label={t('Gider', 'Expenses')} sub={inPeriod} value={fmt(spent)}><Trend title={t('Aylara göre gider', 'Expenses by month')} points={trend(m => m.b)} color={P.rose} fmt={fmt} /></MoneyCard>
-                    <MoneyCard tone={P.blue} href="/dashboard/cash" icon={<Wallet size={15} color={ink(P.blue)} />} label={t('Net', 'Net')} sub={t('gelir − gider', 'income − expenses')} value={fmt(net)}><Trend title={t('Aylara göre net', 'Net by month')} points={trend(m => m.a - m.b)} color={P.blue} fmt={fmt} /></MoneyCard>
-                    <Panel tone={P.mauve}>
-                      <p className="flex items-center gap-1.5 text-[13px] font-normal" style={{ color: C.text }}><Scale size={15} color={ink(P.mauve)} />{t('Borçlarımız', 'We owe')}</p>
-                      <Figure>{fmt(owed)}</Figure>
-                      <ul className="mt-auto space-y-1 pt-2 text-[11px]">
-                        {([[t('Aracılara', 'Agents'), owedAgents, '/dashboard/agents'], [t('Kişilere', 'People'), owedPeople, '/dashboard/cash'], [t('Maaşlar', 'Salaries'), owedSalaries, '/dashboard/salaries']] as const).map(([l, v, href]) => (
-                          <li key={l}><Link href={href} className="flex items-baseline justify-between gap-2 hover:underline"><span style={{ color: C.muted }}>{l}</span><span className="text-[13px] tabular-nums" style={{ color: C.text }}>{fmt(v)}</span></Link></li>
-                        ))}
-                      </ul>
-                    </Panel>
+                    <MoneyCard tone={net < 0 ? P.rose : P.blue} href="/dashboard/cash" icon={<Wallet size={15} color={net < 0 ? 'var(--ink-late)' : ink(P.blue)} />} label={t('Net', 'Net')} sub={net < 0 ? t('Net zarar', 'Net loss') : t('gelir − gider', 'income − expenses')} value={fmt(net)} negative={net < 0}><Trend title={t('Aylara göre net', 'Net by month')} points={trend(m => m.a - m.b)} color={net < 0 ? 'var(--ink-late)' : P.blue} fmt={fmt} /></MoneyCard>
                   </div>
 
                   {/* ── İnce yaylar ── */}
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    <Panel title={t('Kâr / Gider', 'Profit / Expenses')} icon={<Wallet size={15} color={ink(P.peach)} />}>
+                  <div className="overview-gauges grid grid-cols-1 gap-3">
+                    <Panel title={t('Kâr / Gider', 'Profit / Expenses')} icon={<Wallet size={15} color={ink(P.peach)} />}
+                      side={<CardArrow href="/dashboard/expenses" label={t('Giderler', 'Expenses')} />}>
                       {net >= 0
                         ? <Gauge show={fmt} slices={[{ label: t('Net kâr', 'Net profit'), value: net }, { label: t('Gider', 'Expenses'), value: spent }]} share={pct(net, income)} />
                         : <Gauge show={fmt} slices={[{ label: t('Gelir', 'Income'), value: income }, { label: t('Gider', 'Expenses'), value: spent, color: P.rose }]} share={pct(income, spent)} label={t('karşılanan', 'covered')}
-                          message={t(`Gider gelirden ${fmt(-net)} fazla.`, `Expenses exceed income by ${fmt(-net)}.`)} />}
+                          message={<span style={{ color: 'var(--ink-late)' }}>{t(`Gider gelirden ${fmt(-net)} fazla.`, `Expenses exceed income by ${fmt(-net)}.`)}</span>} />}
                     </Panel>
-                    <Panel title={t('Ödenen / Ödenmeyen', 'Paid / Unpaid')} icon={<Banknote size={15} color={ink(P.sage)} />}>
+                    <Panel title={t('Ödenen / Ödenmeyen', 'Paid / Unpaid')} icon={<Banknote size={15} color={ink(P.sage)} />}
+                      side={<CardArrow href="/dashboard/collections" label={t('Tahsilatlar', 'Collections')} />}>
                       <Gauge show={fmt} color={P.sage} slices={[{ label: t('Ödenen', 'Paid'), value: feePaid }, { label: t('Ödenmeyen', 'Unpaid'), value: feeLeft, color: P.rose }]}
                         message={t(`Ciro ${fmt(revenue)} · ${sales} yerleşme`, `Revenue ${fmt(revenue)} · ${sales} placements`)} />
                     </Panel>
-                    <Panel title={t('Faturalı / Faturasız', 'Invoiced / Non-invoiced')} icon={<ReceiptText size={15} color={ink(P.mauve)} />}>
-                      <Gauge show={fmt} color={P.mauve} share={pct(invoice.faturali + invoice.tevkifatli, revenue - invoice.none)} label={t('Faturalı', 'Invoiced')}
-                        slices={[...INVOICE.map((i, n) => ({ label: t(i.tr, i.en), value: invoice[i.key], color: [P.mauve, P.blue, P.sand][n] })), ...(invoiceUnset ? [{ label: t('Seçilmedi', 'Not set'), value: invoice.none, color: P.slate }] : [])]}
+                    <Panel title={t('Faturalı / Faturasız', 'Invoiced / Non-invoiced')} icon={<ReceiptText size={15} color={ink(P.clay)} />}>
+                      <Gauge show={fmt} color={P.clay} share={pct(invoice.faturali + invoice.tevkifatli, revenue - invoice.none)} label={t('Faturalı', 'Invoiced')}
+                        slices={[...INVOICE.map((i, n) => ({ label: t(i.tr, i.en), value: invoice[i.key], color: [P.clay, P.blue, P.sand][n] })), ...(invoiceUnset ? [{ label: t('Seçilmedi', 'Not set'), value: invoice.none, color: P.slate }] : [])]}
                         message={invoiceUnset ? t(`${invoiceUnset} yerleşmede fatura seçilmedi`, `${invoiceUnset} placements without an invoice choice`) : undefined} />
                     </Panel>
-                    <Panel title={t('Banka / Nakit', 'Bank / Cash')} icon={<CreditCard size={15} color={ink(P.teal)} />}>
+                    <Panel title={t('Banka / Nakit', 'Bank / Cash')} icon={<CreditCard size={15} color={ink(P.teal)} />}
+                      side={<CardArrow href="/dashboard/cash" label={t('Kasa', 'Cash')} />}>
                       <Gauge show={fmt} color={P.teal} slices={[{ label: t('Banka', 'Bank'), value: bank }, { label: t('Nakit', 'Cash'), value: income - bank, color: P.sand }]} message={t('Tahsilat hangi hesaba girdi', 'Where collections were received')} />
                     </Panel>
                   </div>
                 </>
               )}
-            </div>
+            </div>}
 
             {/* ── Sağ sütun: istatistikler ── */}
-            <Panel tone={P.teal} strength={9} className="gap-4">
+            <Panel title={t('İşe yerleştirme', 'Hiring')} icon={<Users size={17} aria-hidden="true" />} className="overview-people gap-3">
               <Trio items={[[t('Müşteri', 'Clients'), employers.length, '/dashboard/employers'], [t('Aday', 'Applicants'), pool.length, '/dashboard/candidates'], [t('Aracı', 'Agents'), base.agents.filter(a => a.active !== false).length, '/dashboard/agents']]} />
               <div className="grid grid-cols-2 gap-2">
                 {([[working, t('çalışan yerleşme', 'ongoing placements')], [avgFill ?? '—', t('günde yerleşme (ort.)', 'days to place (avg.)')]] as const).map(([v, l]) => (
@@ -502,13 +518,19 @@ export default function DashboardPage() {
   )
 }
 
-function MoneyCard({ href, icon, label, sub, value, tone, children }: { tone: string; href: string; icon: ReactNode; label: string; sub: string; value: string; children: ReactNode }) {
+function CardArrow({ href, label }: { href: string; label: string }) {
+  return <Link href={href} className="overview-card-arrow" aria-label={label} title={label}>
+    <ArrowUpRight size={15} aria-hidden="true" />
+  </Link>
+}
+
+function MoneyCard({ href, icon, label, sub, value, tone, negative, children }: { tone: string; href: string; icon: ReactNode; label: string; sub: string; value: string; negative?: boolean; children: ReactNode }) {
   return (
     <Panel tone={tone}>
       <Link href={href} className="block min-w-0 hover:opacity-85">
         <p className="flex items-center gap-1.5 text-[13px] font-normal" style={{ color: C.text }}>{icon}{label}</p>
-        <Figure>{value}</Figure>
-        <p className="text-[11px]" style={{ color: C.muted }}>{sub}</p>
+        <Figure color={negative ? 'var(--ink-late)' : undefined}>{value}</Figure>
+        <p className="text-[11px]" style={{ color: negative ? 'var(--ink-late)' : C.muted }}>{sub}</p>
       </Link>
       {children}
     </Panel>
@@ -530,7 +552,7 @@ function Trio({ items }: { items: [label: string, value: number, href?: string][
 function Row({ href, title, sub, value, note, tone, noteTone, glass }: { href: string; title?: string | null; sub?: string | null; value: string; note?: string; tone?: string; noteTone?: string; glass?: boolean }) {
   return (
     <li>
-      <Link href={href} className="flex items-center gap-3 rounded-xl px-3 py-1.5 hover:bg-orange-50" style={{ background: glass ? 'color-mix(in srgb, var(--tx) 7%, transparent)' : 'var(--bg2)' }}>
+      <Link href={href} className={`flex items-center gap-3 py-1.5 ${glass ? 'overview-debtor-row px-0.5' : 'rounded-xl px-3 hover:bg-orange-50'}`} style={glass ? undefined : { background: 'var(--bg2)' }}>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px]" style={{ color: C.text }}>{title ?? '—'}</span>
           {sub && <span className="block truncate text-[11px]" style={{ color: glass ? undefined : C.muted, opacity: glass ? 0.85 : 1 }}>{sub}</span>}

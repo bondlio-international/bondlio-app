@@ -2,14 +2,14 @@
 
 // Anasayfanın ince grafikleri (Terapi app'teki gibi): açık yay, ince çubuk listesi, bölmeli çizgi, aylık çizgi
 
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { C } from '@/components/ui'
 import { useLang } from '@/lib/LangContext'
 
 export type Slice = { key?: string; label: string; value: number; color?: string; note?: ReactNode }
 
 /** Yumuşak pastel tonlar; grafiklerde bunların dışında renk yok. */
-export const P = { peach: '#efb79f', sage: '#a8cfb6', teal: '#9ccbcd', sand: '#e6d0a6', mauve: '#c6bade', rose: '#e0b3b5', slate: '#b3bec8', blue: '#abc4de' }
+export const P = { peach: '#efb79f', sage: '#a8cfb6', teal: '#9ccbcd', sand: '#e6d0a6', clay: '#ca9a7d', rose: '#e0b3b5', slate: '#b3bec8', blue: '#abc4de' }
 /** Yazı ve ikon için rengin temaya göre okunan tonu */
 export const ink = (color: string) => `color-mix(in srgb, ${color} 60%, var(--tx))`
 export const percent = (share: number, lang: string) => (lang === 'en' ? `${Math.round(share * 100)}%` : `%${Math.round(share * 100)}`)
@@ -19,12 +19,12 @@ const THIN = { fontWeight: 300, letterSpacing: '-0.035em' } as const
 /** Başlığı çizgisiz, sade kutu. `tone` verilirse zemini o pastel tona çalar. */
 export function Panel({ title, icon, side, children, className = '', tone, strength = 10 }: { tone?: string; strength?: number; title?: ReactNode; icon?: ReactNode; side?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-2xl p-4 ${tone ? '' : 'bg-white'} ${className}`} style={tone
-      ? { background: `linear-gradient(150deg, color-mix(in srgb, ${tone} ${strength * 1.6}%, var(--card)), color-mix(in srgb, ${tone} ${strength * 0.6}%, var(--card)))`, border: `1px solid color-mix(in srgb, ${tone} ${strength * 2}%, ${C.border})` }
-      : { border: `1px solid ${C.border}` }}>
+    <section className={`overview-panel flex min-w-0 flex-col rounded-2xl p-4 ${className}`} style={tone ? {
+      '--panel-tint': `color-mix(in srgb, ${tone} ${Math.min(strength, 20) / 2}%, transparent)`,
+    } as CSSProperties : undefined}>
       {title && (
-        <div className="mb-3 flex items-center gap-2">
-          {icon}<h2 className="min-w-0 flex-1 text-[13px] font-normal" style={{ color: C.text }}>{title}</h2>
+        <div className="mb-2 flex items-center gap-2">
+          {icon && <span className="overview-icon">{icon}</span>}<h2 className="min-w-0 flex-1 text-[13px] font-medium" style={{ color: C.text }}>{title}</h2>
           {side && <span className="shrink-0 text-[11px]" style={{ color: C.muted }}>{side}</span>}
         </div>
       )}
@@ -50,7 +50,7 @@ const Groove = ({ share, color }: { share: number; color: string }) => (
 const ARC = 'M 25.8 102.2 A 54 54 0 1 1 102.2 102.2'
 /** İlk dilimin payını ince yayla gösterir; yanında her dilim ince çubukla. */
 export function Gauge({ slices, share, label, show, message, color = P.peach }: {
-  slices: Slice[]; share?: number | null; label?: string; show?: (v: number) => string; message?: string; color?: string
+  slices: Slice[]; share?: number | null; label?: string; show?: (v: number) => string; message?: ReactNode; color?: string
 }) {
   const { lang } = useLang()
   const total = slices.reduce((s, x) => s + Math.max(0, x.value), 0)
@@ -58,12 +58,12 @@ export function Gauge({ slices, share, label, show, message, color = P.peach }: 
   return (
     <>
       <div className="flex flex-1 items-center gap-4">
-        <div className="relative grid size-28 shrink-0 place-items-center text-center">
-          <svg viewBox="0 0 128 128" className="absolute inset-0" aria-hidden="true" fill="none" strokeLinecap="round">
+        <div className="overview-gauge relative aspect-square w-[clamp(4.75rem,32%,7rem)] shrink-0 text-center">
+          <svg viewBox="0 0 128 128" className="absolute inset-0 block size-full" aria-hidden="true" fill="none" strokeLinecap="round">
             <path d={ARC} stroke={TRACK} strokeWidth="1.5" />
             {main != null && main > 0 && <path d={ARC} pathLength={100} strokeDasharray={`${Math.min(1, main) * 100} 200`} stroke={color} strokeWidth="3.5" />}
           </svg>
-          <div className="px-3">
+          <div className="absolute inset-0 flex flex-col items-center justify-center px-1">
             <p className="text-[26px] leading-tight tabular-nums" style={{ ...THIN, color: C.text }}>{main == null ? '—' : percent(main, lang)}</p>
             <p className="text-[11px] leading-tight" style={{ color: C.muted }}>{label ?? slices[0]?.label}</p>
           </div>
