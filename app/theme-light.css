@@ -683,6 +683,16 @@ table.row-cards :is(thead th, tbody td):first-child { border-top-left-radius: 1.
 table.row-cards :is(thead th, tbody td):last-child { border-top-right-radius: 1.25rem; border-bottom-right-radius: 1.25rem; padding-right: 0.75rem; }
 table.row-cards tbody tr.row-blacklist td:first-child::before { background: rgba(248,113,113,0.12); }
 table.row-cards tbody tr:hover td:first-child::before { background: var(--color-orange-50); border-color: var(--brand); }
+/* Safari: eski sürümler tr üzerinde position:relative tanımıyor; her satırın kutusu tüm sayfaya yayılıp üst üste biniyor ve
+   ekran yeşilimsi oluyordu. Safari'de kutu hücre hücre boyanır (koşulu yalnız Safari tanır, diğer tarayıcılar etkilenmez) */
+@supports (font: -apple-system-body) {
+  table.row-cards :is(thead th, tbody td):first-child::before { content: none; }
+  table.row-cards thead th { background: rgba(80,200,200,0.12); }
+  html.light table.row-cards thead th { background: #DFF4F3; }
+  table.row-cards tbody td { background: var(--row-card); box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+  table.row-cards tbody tr.row-blacklist td { background: rgba(248,113,113,0.12); }
+  table.row-cards tbody tr:hover td { background: var(--color-orange-50); box-shadow: inset 0 1px 0 var(--brand), inset 0 -1px 0 var(--brand); }
+}
 
 /* Satırlar sıkı: hücre boşluğu ve satır aralığı az */
 table.row-cards tbody td { padding-top: 0.4rem; padding-bottom: 0.4rem; line-height: 1.3; }

@@ -56,11 +56,28 @@ export const FUNNEL = [
   { name: 'Görüşme - Olumsuz', name_en: 'Interview - Negative', color: '#F87171' },
   { name: 'Seçildi', name_en: 'Selected', color: '#c5aefb' },
   { name: 'Yerleşti', name_en: 'Placed', color: '#8bd1a5' },
+  { name: 'Ayrıldı', name_en: 'Left the job', color: '#e0b48f' },
   { name: 'Reddedildi', name_en: 'Rejected', color: '#f7a2a2' },
+  { name: 'Enerjisi Uymadı', name_en: 'No Chemistry', color: '#ed93bb' },
+  { name: 'Tecrübesi Yetersiz', name_en: 'Not Experienced Enough', color: '#f7a2a2' },
+  { name: 'Dili Yetersiz', name_en: 'Language Not Enough', color: '#f7a2a2' },
+  { name: 'Maaşta Anlaşılamadı', name_en: 'No Salary Agreement', color: '#e8c98f' },
+  { name: 'Başka Aday Seçildi', name_en: 'Another Applicant Chosen', color: '#a9b8c0' },
   { name: 'Vazgeçti', name_en: 'Withdrew', color: 'var(--muted)' },
+  { name: 'Şartları Beğenmedi', name_en: 'Disliked the Conditions', color: '#e8c98f' },
+  { name: 'Başka İş Buldu', name_en: 'Found Another Job', color: '#87bac8' },
+  { name: 'Ulaşılamadı', name_en: 'Could Not Reach', color: '#a9b8c0' },
   { name: 'Müsait Değil', name_en: 'Unavailable', color: 'var(--muted2)' },
 ]
-export const FUNNEL_LOST = ['Görüşme - Olumsuz', 'Reddedildi', 'Vazgeçti', 'Müsait Değil']
+const EMPLOYER_NO = ['Reddedildi', 'Enerjisi Uymadı', 'Tecrübesi Yetersiz', 'Dili Yetersiz', 'Maaşta Anlaşılamadı', 'Başka Aday Seçildi']
+const APPLICANT_NO = ['Vazgeçti', 'Şartları Beğenmedi', 'Başka İş Buldu', 'Ulaşılamadı', 'Müsait Değil']
+export const FUNNEL_LOST = ['Görüşme - Olumsuz', 'Ayrıldı', ...EMPLOYER_NO, ...APPLICANT_NO]
+/** Açılır listedeki başlıklar */
+const FUNNEL_GROUPS: { tr: string; en: string; has: (name: string) => boolean }[] = [
+  { tr: 'Süreç', en: 'Progress', has: n => !EMPLOYER_NO.includes(n) && !APPLICANT_NO.includes(n) },
+  { tr: 'İşveren tarafında olmadı', en: 'Not chosen', has: n => EMPLOYER_NO.includes(n) },
+  { tr: 'Aday tarafında olmadı', en: 'Applicant said no', has: n => APPLICANT_NO.includes(n) },
+]
 // Aday durumu → işin aşaması (ileri gider, geri gitmez) ve adayın genel durumu
 const JOB_STAGE_FOR: Record<string, string> = { 'Önerildi': 'Aday Aranıyor', 'Sunuldu': 'Adaylar Sunuldu', 'Görüşme': 'Görüşme Yapıldı', 'Görüşme - Olumlu': 'Görüşme Yapıldı', 'Görüşme - Olumsuz': 'Görüşme Yapıldı', 'Seçildi': 'Aday Seçildi', 'Yerleşti': 'Yerleşti' }
 // 'Müsait Değil' seçilirse aday her yerde müsait değil olur (veritabanı kuralı diğer taleplerdeki açık satırları da çevirir)
@@ -144,6 +161,7 @@ export function JobCard({
   const [noteText, setNoteText] = useState('')
   const [placing, setPlacing] = useState<number | null>(null)   // candidate id being placed
   const [editPlacement, setEditPlacement] = useState<Placement | null>(null)
+  const [leaving, setLeaving] = useState(false)   // form "Ayrıldı" seçilince açıldı
   const [swapTo, setSwapTo] = useState<number | null>(null)   // ayrılanın yerine gelen aday
   const [busy, setBusy] = useState(false)
 
@@ -190,16 +208,19 @@ export function JobCard({
   }
 
   async function setStatus(row: FunnelRow, status: string) {
+    // Hâlâ çalışıyor görünen kişi ayrıldıysa önce yerleşme kapatılır: tarih, neden ve ücret orada sorulur
+    if (status === 'Ayrıldı' && placement?.is_active && placement.candidate_id === row.candidate_id) { setLeaving(true); setEditPlacement(placement); return }
     if (status === 'Yerleşti' && !placement) { setPlacing(row.candidate_id); return }
     if (status === 'Yerleşti' && placement && placement.candidate_id !== row.candidate_id && !past.some(p => p.candidate_id === row.candidate_id)) { setSwapTo(row.candidate_id); return }
     setBusy(true)
-    await supabase.from('request_candidates').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id)
+    const { error } = await supabase.from('request_candidates').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id)
+    if (error) { setBusy(false); return notify(error.message) }
     if (JOB_STAGE_FOR[status]) await advanceJob(JOB_STAGE_FOR[status])
     const cand = candidates.get(row.candidate_id)
     if (CAND_AVAIL_FOR[status]) {
       await supabase.from('candidates').update({ availability: CAND_AVAIL_FOR[status] }).eq('id', row.candidate_id)
     } else if (FUNNEL_LOST.includes(status) && cand && ['Görüşme', 'Eşleşti'].includes(cand.availability ?? '')) {
-      await supabase.from('candidates').update({ availability: 'Havuzda' }).eq('id', row.candidate_id)
+      await supabase.from('candidates').update({ availability: 'Havuzda' }).eq('id', row.candidate_id).in('availability', ['Görüşme', 'Eşleşti'])
     }
     setBusy(false); onChanged()
   }
@@ -340,11 +361,11 @@ export function JobCard({
           {/* ---------- Yerleşme ---------- */}
           {placement && (
             <div className="p-3 sm:p-4">
-             <div className="rounded-2xl p-3 sm:p-4" style={{ background: `color-mix(in srgb, ${C.green} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${C.green} 38%, transparent)` }}>
+             <div className="rounded-2xl p-3 sm:p-4" style={{ background: `color-mix(in srgb, ${placement.is_active ? C.green : '#e0b48f'} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${placement.is_active ? C.green : '#e0b48f'} 38%, transparent)` }}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Initials name={placedCand?.full_name} tone="green" strong />
                 <div className="flex-1 min-w-[180px]">
-                  <p className="text-[11px]" style={{ color: 'var(--ink-ok)' }}>{tx(lang, 'Yerleşen aday', 'Placed applicant')}</p>
+                  <p className="text-[11px]" style={{ color: placement.is_active ? 'var(--ink-ok)' : 'var(--ink-owe)' }}>{placement.is_active ? tx(lang, 'Yerleşen aday', 'Placed applicant') : tx(lang, 'Ayrılan aday', 'Applicant who left')}</p>
                   <Link href={`/dashboard/candidates/${placement.candidate_id}`} className="text-base font-semibold leading-tight hover:underline" style={{ color: C.text }}>{placedCand?.full_name ?? '—'}</Link>
                   <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>
                     {fmtDate(placement.start_date) || '—'} → {fmtDate(placement.end_date) || '…'}
@@ -531,7 +552,16 @@ export function JobCard({
                       <select value={row.status} onChange={e => setStatus(row, e.target.value)} disabled={busy || (!canSeeMoney && row.status === 'Yerleşti')}
                         className="w-auto md:w-full ml-auto md:ml-0 px-2 py-1 rounded-full text-[11px] font-semibold outline-none cursor-pointer"
                         style={tinted(funnelColor(row.status))}>
-                        {FUNNEL.filter(f => canSeeMoney || f.name !== 'Yerleşti' || row.status === f.name).map(f => <option key={f.name} value={f.name}>{lang === 'en' ? f.name_en : f.name}</option>)}
+                        {FUNNEL_GROUPS.map(g => (
+                          <optgroup key={g.tr} label={tx(lang, g.tr, g.en)}>
+                            {FUNNEL.filter(f => g.has(f.name) && (
+                              row.status === f.name ||
+                              (f.name === 'Ayrıldı'
+                                ? canSeeMoney && (placement?.candidate_id === row.candidate_id || past.some(p => p.candidate_id === row.candidate_id))
+                                : canSeeMoney || f.name !== 'Yerleşti')
+                            )).map(f => <option key={f.name} value={f.name}>{lang === 'en' ? f.name_en : f.name}</option>)}
+                          </optgroup>
+                        ))}
                       </select>
                       {!canSeeMoney && row.status === 'Yerleşti' ? <span /> : <button onClick={() => removeRow(row)} className="p-1 rounded hover:bg-red-50 justify-self-end" title={tx(lang, 'Çıkar', 'Remove')}><X size={14} color={C.muted} /></button>}
                     </div>
@@ -556,6 +586,7 @@ export function JobCard({
         <PlacementForm
           job={job}
           placement={editPlacement}
+          leaving={leaving}
           collected={editPlacement ? placementMoney(editPlacement, allInstallments.filter(i => i.match_id === editPlacement.id)).paid : 0}
           candidateId={placing ?? editPlacement?.candidate_id ?? null}
           candidate={candidates.get(placing ?? editPlacement?.candidate_id ?? -1)}
@@ -564,7 +595,7 @@ export function JobCard({
           lookups={lookups}
           lang={lang}
           canSeeMoney={canSeeMoney}
-          onClose={() => { setPlacing(null); setEditPlacement(null) }}
+          onClose={() => { setPlacing(null); setEditPlacement(null); setLeaving(false) }}
           onSaved={async () => {
             if (placing != null) {
               const row = funnel.find(f => f.candidate_id === placing)
@@ -572,7 +603,7 @@ export function JobCard({
               await supabase.from('candidates').update({ availability: 'Yerleşti' }).eq('id', placing)
               await supabase.from('requests').update({ stage: 'Yerleşti' }).eq('id', job.id)
             }
-            setPlacing(null); setEditPlacement(null); onChanged()
+            setPlacing(null); setEditPlacement(null); setLeaving(false); onChanged()
           }}
         />
       )}
@@ -939,8 +970,10 @@ export function Installments({ placement, installments, fee, feeCur, remaining, 
 
 /* ====================================================================== */
 
-function PlacementForm({ job, placement, candidateId, collected, candidate, agents, employerAgentId, lookups, lang, canSeeMoney, onClose, onSaved }: {
+function PlacementForm({ job, placement, leaving, candidateId, collected, candidate, agents, employerAgentId, lookups, lang, canSeeMoney, onClose, onSaved }: {
   job: JobRow; placement: Placement | null; candidateId: number | null; candidate?: MatchCandidate
+  /** Kişi ayrıldı: form pasif ve bugünün bitiş tarihiyle açılır */
+  leaving?: boolean
   /** Bu yerleşmede müşteriden alınmış para, ücretin para biriminde */
   collected: number
   employerAgentId: number | null
@@ -951,11 +984,11 @@ function PlacementForm({ job, placement, candidateId, collected, candidate, agen
   const candidateAgentId = candidate?.agent_id ?? null
   const [f, setF] = useState({
     start_date: placement?.start_date ?? today(),
-    end_date: placement?.end_date ?? '',
+    end_date: placement?.end_date ?? (leaving ? today() : ''),
     salary: String((placement ? placement.salary : (job.max_salary ?? job.min_salary)) ?? ''),
     salary_currency: (placement ? placement.salary_currency : job.salary_currency) ?? 'USD',
     status: placement?.status ?? 'Devam Ediyor',
-    is_active: placement?.is_active ?? true,
+    is_active: leaving ? false : placement?.is_active ?? true,
     replacement_requested: placement?.replacement_requested ?? false,
     replacement_requested_on: placement?.replacement_requested_on ?? '',
     bondlio_fee: placement ? String(placement.bondlio_fee ?? '') : null,
@@ -981,6 +1014,13 @@ function PlacementForm({ job, placement, candidateId, collected, candidate, agen
   const canDrop = !!placement && placement.fee_waived_amount == null && feeCurrency === (placement.fee_currency ?? 'USD') && left > 0
 
   async function save() {
+    const leavingNow = !!placement?.is_active && !f.is_active   // bu kayıtla ayrılıyor
+    if (leavingNow && (!f.status || ['Devam Ediyor', 'Tehlike Çanları'].includes(f.status))) {
+      return notify(tx(lang, 'Durum kısmından ayrılma nedenini seçin.', 'Choose the leaving reason under Status.'))
+    }
+    if (leavingNow && (!f.end_date || f.end_date < f.start_date)) {
+      return notify(tx(lang, 'Başlangıçtan önce olmayan bir bitiş tarihi girin.', 'Enter an end date on or after the start date.'))
+    }
     const dropping = canDrop && drop
     if (dropping) {
       if (!dropReason.trim()) return notify(tx(lang, 'Kalanı neden almadığınızı yazın.', 'Enter why the rest is not collected.'))
@@ -1005,6 +1045,18 @@ function PlacementForm({ job, placement, candidateId, collected, candidate, agen
         ...base, ...money, request_id: job.id, employer_id: job.employer_id, candidate_id: candidateId,
         service_type: job.service, work_type: job.work_type,
       })
+    if (!error && leavingNow && placement.candidate_id != null) {
+      // Aday boşa çıkar: talepte "Ayrıldı" yazar, başka yerde çalışmıyorsa havuza döner
+      const cid = placement.candidate_id
+      const [row, other] = await Promise.all([
+        supabase.from('request_candidates').update({ status: 'Ayrıldı', updated_at: new Date().toISOString() }).eq('request_id', job.id).eq('candidate_id', cid).in('status', ['Yerleşti', 'Seçildi']),
+        supabase.from('matches').select('id').eq('candidate_id', cid).eq('is_active', true).limit(1),
+      ])
+      const pool = !other.error && !other.data.length
+        ? await supabase.from('candidates').update({ availability: 'Havuzda' }).eq('id', cid).in('availability', ['Yerleşti', 'Eşleşti']) : null
+      const failed = row.error ?? other.error ?? pool?.error
+      if (failed) notify(failed.message)
+    }
     if (!error && dropping) {
       const { data: waived, error: dropError } = await supabase.rpc('waive_placement_balance', { p_match_id: placement!.id })
       if (dropError) { setSaving(false); return notify(dropError.message) }

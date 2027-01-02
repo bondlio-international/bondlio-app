@@ -13,7 +13,7 @@ import { notify } from '@/components/Dialogs'
 import { showName } from '@/lib/i18n'
 import type { useLookups } from '@/lib/useLookups'
 
-const LEFT_WORKER = 'Ayrıldı - Çalışan Kaynaklı', LEFT_MUTUAL = 'Ayrıldı - Karşılıklı Anlaşma'
+const LEFT_WORKER = 'Ayrıldı - Çalışan Kaynaklı'
 
 export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, onSaved }: {
   old: { id: number; candidateId: number | null; name: string; start: string | null; before: { end_date: string | null; is_active: boolean | null; status: string | null; replacement_requested: boolean | null; replacement_requested_on: string | null } }
@@ -49,14 +49,17 @@ export function SwapPlacement({ old, next, job, rowOf, lookups, lang, onClose, o
     }
     const { error: moving } = await sb.rpc('move_open_fee', { p_from: old.id, p_to: made.id })
     const oldRow = rowOf(old.candidateId), newRow = rowOf(next.id)
+    const activeElsewhere = old.candidateId == null ? null
+      : await sb.from('matches').select('id').eq('candidate_id', old.candidateId).eq('is_active', true).limit(1)
+    const returnToPool = old.candidateId != null && activeElsewhere && !activeElsewhere.error && activeElsewhere.data.length === 0
     const results = await Promise.all([
-      ...(oldRow ? [sb.from('request_candidates').update({ status: status === LEFT_WORKER || status === LEFT_MUTUAL ? 'Vazgeçti' : 'Reddedildi', updated_at: now }).eq('id', oldRow)] : []),
+      ...(oldRow ? [sb.from('request_candidates').update({ status: 'Ayrıldı', updated_at: now }).eq('id', oldRow)] : []),
       ...(newRow ? [sb.from('request_candidates').update({ status: 'Yerleşti', updated_at: now }).eq('id', newRow)] : []),
-      ...(old.candidateId ? [sb.from('candidates').update({ availability: 'Havuzda' }).eq('id', old.candidateId)] : []),
+      ...(returnToPool ? [sb.from('candidates').update({ availability: 'Havuzda' }).eq('id', old.candidateId).in('availability', ['Yerleşti', 'Eşleşti'])] : []),
       sb.from('candidates').update({ availability: 'Yerleşti' }).eq('id', next.id),
     ])
     setBusy(false)
-    const failed = moving ?? results.find(r => r.error)?.error
+    const failed = moving ?? activeElsewhere?.error ?? results.find(r => r.error)?.error
     if (failed) await notify(failed.message)
     onSaved()
   }

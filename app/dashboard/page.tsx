@@ -23,7 +23,7 @@ import { C, PASSIVE, Card, Empty, clientResult, daysUntil, fmtDate, isOpenReques
 
 
 // Taleplerdeki aday durumları: bekleyen / olumlu / olumsuz
-const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'wait' | 'good' | 'bad' }[] = [
+const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'wait' | 'good' | 'bad' | 'left' }[] = [
   { key: 'Önerildi', tr: 'Önerildi', en: 'Suggested', color: P.slate, group: 'wait' },
   { key: 'Sunuldu', tr: 'Sunuldu', en: 'Presented', color: P.blue, group: 'wait' },
   { key: 'Görüşme', tr: 'Görüşme', en: 'Interview', color: P.sand, group: 'wait' },
@@ -31,8 +31,17 @@ const RC_STATUS: { key: string; tr: string; en: string; color: string; group: 'w
   { key: 'Seçildi', tr: 'Seçildi', en: 'Selected', color: P.clay, group: 'good' },
   { key: 'Yerleşti', tr: 'Yerleşti', en: 'Placed', color: P.sage, group: 'good' },
   { key: 'Görüşme - Olumsuz', tr: 'Görüşme - Olumsuz', en: 'Interview - Negative', color: P.clay, group: 'bad' },
+  { key: 'Ayrıldı', tr: 'Ayrıldı', en: 'Left the job', color: P.sand, group: 'left' },
   { key: 'Reddedildi', tr: 'Reddedildi', en: 'Rejected', color: P.rose, group: 'bad' },
+  { key: 'Enerjisi Uymadı', tr: 'Enerjisi uymadı', en: 'No chemistry', color: P.clay, group: 'bad' },
+  { key: 'Tecrübesi Yetersiz', tr: 'Tecrübesi yetersiz', en: 'Not experienced enough', color: P.rose, group: 'bad' },
+  { key: 'Dili Yetersiz', tr: 'Dili yetersiz', en: 'Language not enough', color: P.peach, group: 'bad' },
+  { key: 'Maaşta Anlaşılamadı', tr: 'Maaşta anlaşılamadı', en: 'No salary agreement', color: P.sand, group: 'bad' },
+  { key: 'Başka Aday Seçildi', tr: 'Başka aday seçildi', en: 'Another applicant chosen', color: P.slate, group: 'bad' },
   { key: 'Vazgeçti', tr: 'Vazgeçti', en: 'Withdrew', color: P.peach, group: 'bad' },
+  { key: 'Şartları Beğenmedi', tr: 'Şartları beğenmedi', en: 'Disliked the conditions', color: P.sand, group: 'bad' },
+  { key: 'Başka İş Buldu', tr: 'Başka iş buldu', en: 'Found another job', color: P.blue, group: 'bad' },
+  { key: 'Ulaşılamadı', tr: 'Ulaşılamadı', en: 'Could not reach', color: P.slate, group: 'bad' },
   { key: 'Müsait Değil', tr: 'Müsait değil', en: 'Unavailable', color: P.slate, group: 'bad' },
 ]
 const POOL = [
@@ -444,7 +453,7 @@ export default function DashboardPage() {
               <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
                 {([
                   [t('Talebi kaybettiğimiz yer', 'Where the order was lost'), lostOrders.length, t('talep · kaybedilen + pasif', 'orders · lost + passive'), (Object.keys(LOST_LABEL) as LostAt[]).map(k => ({ label: t(...LOST_LABEL[k]), value: lostCount(k) })), P.rose],
-                  [t('Adayı kaybettiğimiz yer', 'Where the applicant was lost'), groupCount('bad'), t('aday', 'applicants'), rcRows('bad').map(r => ({ ...r, color: undefined })).sort((a, b) => b.value - a.value), P.peach],
+                  [t('Adayı kaybettiğimiz yer', 'Where the applicant was lost'), groupCount('bad'), t('aday', 'applicants'), rcRows('bad').filter(r => r.value > 0).map(r => ({ ...r, color: undefined })).sort((a, b) => b.value - a.value), P.peach],
                 ] as const).map(([title, n, unit, rows, color]) => (
                   <div key={title}>
                     <p className="text-xs" style={{ color: C.text }}>{title}</p>
@@ -469,6 +478,7 @@ export default function DashboardPage() {
             </Panel>
             <Panel title={t('Taleplerdeki aday durumları', 'Applicants in orders')} icon={<Users size={15} color={ink(P.teal)} />} side={t(`${rcs.length} aday`, `${rcs.length} applicants`)}>
               <Trio items={[[t('Bekleyen', 'Waiting'), groupCount('wait')], [t('Olumlu', 'Positive'), groupCount('good')], [t('Düşen', 'Dropped'), groupCount('bad')]]} />
+              {groupCount('left') > 0 && <p className="mt-2 text-xs" style={{ color: C.muted }}>{t('Yerleşme sonrası ayrılan', 'Left after placement')}: <span className="tabular-nums" style={{ color: C.text }}>{groupCount('left')}</span></p>}
               <div className="mt-3"><Segments rows={rcRows()} /></div>
               <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
                 {rcRows().filter(r => r.value > 0).map(r => (
