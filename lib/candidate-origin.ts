@@ -1,8 +1,10 @@
 const nationalityByCountry: Record<string, string> = {
   Bangladeş: 'Bangladeşli',
+  Cezayir: 'Cezayirli',
   Diğer: 'Diğer',
   Endonezya: 'Endonezyalı',
   Filipinler: 'Filipinli',
+  Gürcistan: 'Gürcü',
   Katar: 'Katarlı',
   Kenya: 'Kenyalı',
   Kırgızistan: 'Kırgız',
