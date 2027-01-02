@@ -8,6 +8,8 @@ export type Lead = {
   created_at: string
   who: 'baby' | 'child' | 'elderly' | 'cleaning'
   arrangement: string | null
+  work_start: string | null
+  work_end: string | null
   condition: string | null
   frequency: string | null
   timing: string | null
@@ -20,6 +22,7 @@ export type Lead = {
   main_tasks: string[] | null
   extra_services: string[] | null
   private_room: boolean | null
+  pets: string[] | null
   no_smoking: boolean | null
   no_alcohol: boolean | null
   no_tattoo: boolean | null
@@ -127,6 +130,28 @@ export const CAREGIVER_HISTORY_KEYS = ['never', '0', '1', '2', '3', '4', '5+']
 /** Evde şu an başka bakıcı var mı; sorulmadıysa null */
 export const otherCaregiverText = (v: boolean | null | undefined): Txt | null =>
   v == null ? null : v ? { tr: 'Evde başka bakıcı var', en: 'Another caregiver at home' } : { tr: 'Evde başka bakıcı yok', en: 'No other caregiver at home' }
+
+/** Gündüzlü çalışma saatleri: 06:00 - 23:30, yarım saat arayla */
+export const WORK_HOURS = Array.from({ length: 36 }, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
+/** "09:00–18:00"; gündüzlü değilse ya da saat yoksa null */
+export const hoursText = (l: Pick<Lead, 'arrangement' | 'work_start' | 'work_end'>) =>
+  l.arrangement === 'daytime' && l.work_start && l.work_end ? `${l.work_start}–${l.work_end}` : null
+
+const PET: Record<string, Txt> = {
+  cat: { tr: 'Kedi', en: 'Cat' },
+  dog: { tr: 'Köpek', en: 'Dog' },
+  other: { tr: 'Diğer', en: 'Other' },
+}
+export const PET_KEYS = ['none', ...Object.keys(PET)]
+/** Evde evcil hayvan var mı; sorulmadıysa null */
+export const hasPet = (l: Pick<Lead, 'pets'>) => (l.pets?.length ? l.pets.some(p => p !== 'none') : null)
+export const petText = (l: Pick<Lead, 'pets'>): Txt | null => {
+  const has = hasPet(l)
+  if (has == null) return null
+  if (!has) return { tr: 'Evcil hayvan yok', en: 'No pets' }
+  const names = (k: keyof Txt) => l.pets!.filter(p => PET[p]).map(p => PET[p][k]).join(', ')
+  return { tr: `Evcil hayvan: ${names('tr')}`, en: `Pets: ${names('en')}` }
+}
 
 export const PROGRAM_HOME_TYPES = ['1+1', '2+1', '3+1', '4+1', '5+1']
 export const ANY = 'Fark etmez'

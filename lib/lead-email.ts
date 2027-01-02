@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer'
-import { type Lead, WHO, OPTION, TASK, waLink, redLines, budgetText, CAREGIVER_HISTORY } from '@/lib/web-leads'
+import { type Lead, WHO, OPTION, TASK, waLink, redLines, budgetText, CAREGIVER_HISTORY, petText, hoursText } from '@/lib/web-leads'
 import { type Application, appRows, LANG_LABEL } from '@/lib/web-applications'
 
 /**
@@ -63,6 +63,7 @@ export function leadEmail(l: Lead) {
     ['Kim için', WHO[l.who].tr],
     ['Yaşlının durumu', o(l.condition)],
     ['Düzen', o(l.arrangement)],
+    ['Çalışma saatleri', hoursText(l)],
     ['Sıklık', o(l.frequency)],
     ['Ne zaman', o(l.timing)],
     ['Maks. bütçe (aylık)', budgetText(l)],
@@ -72,6 +73,7 @@ export function leadEmail(l: Lead) {
     ['Asıl görev', l.main_tasks?.length ? l.main_tasks.map(t => TASK[t]?.tr ?? t).join(', ') : null],
     ['Ek işler', l.extra_services?.length ? l.extra_services.join(', ') : null],
     ['Özel oda', l.private_room == null ? null : l.private_room ? 'Var' : 'Yok'],
+    ['Evcil hayvan', petText(l)?.tr.replace(/^Evcil hayvan:? /, '').replace(/^yok$/, 'Yok') ?? null],
     ['Uyruk tercihi', l.nationality_pref?.length ? l.nationality_pref.join(', ') : null],
     ['Bilmesi gereken dil', l.language_pref?.length ? l.language_pref.join(', ') : null],
     ['Kırmızı çizgiler', redLines(l).length ? redLines(l).join(', ') : null],

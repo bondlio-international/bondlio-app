@@ -19,7 +19,7 @@ import { FilterCombo, FilterChip, type ComboOption } from '@/components/FilterCo
 import { ContactLine } from '@/components/ContactLine'
 import { MobileCards } from '@/components/MobileCards'
 import { WebRecordEdit, type EditField } from '@/components/WebRecordEdit'
-import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming, CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS, otherCaregiverText } from '@/lib/web-leads'
+import { type Status, type Lead, type Txt, WHO, OPTION, TASK, STATUS, PROGRAM_HOME_TYPES, ANY, redLines, budgetText, BUDGET_CURRENCIES, leadPage, startFromTiming, CAREGIVER_HISTORY, CAREGIVER_HISTORY_KEYS, otherCaregiverText, hasPet, petText, hoursText, WORK_HOURS } from '@/lib/web-leads'
 
 /** Talebin işveren notuna yazılacak Türkçe özeti: ilk satır geldiği adres, ikinci satır virgülle ayrılmış bilgiler */
 function leadSummary(l: Lead) {
@@ -28,10 +28,11 @@ function leadSummary(l: Lead) {
   const ref = `web talebi #${l.id}, ${new Date(l.created_at).toLocaleDateString('tr-TR')}`
   const details = [
     `Kim için: ${WHO[l.who].tr}`,
-    o(l.condition), o(l.arrangement), o(l.frequency), o(l.timing),
+    o(l.condition), o(l.arrangement), hoursText(l), o(l.frequency), o(l.timing),
     l.main_tasks?.length ? `Asıl görev: ${l.main_tasks.map(t => TASK[t]?.tr ?? t).join(', ')}` : null,
     l.extra_services?.length ? `Ek işler: ${l.extra_services.join(', ')}` : null,
     l.home_type ? `Konut: ${[l.home_type, l.home_rooms].filter(Boolean).join(' ')}` : null,
+    petText(l)?.tr,
     redLines(l).length ? `Kırmızı çizgiler: ${redLines(l).join(', ')}` : null,
     l.message ? `Müşteri notu: ${l.message.replace(/\s+/g, ' ').trim()}` : null,
   ].filter(Boolean).join(', ')
@@ -87,6 +88,8 @@ export default function LeadsPage() {
     { key: 'city', label: tx(lang, 'Şehir', 'City'), required: true, max: 40 },
     { key: 'district', label: tx(lang, 'İlçe', 'District'), max: 60 },
     { key: 'arrangement', label: tx(lang, 'Çalışma düzeni', 'Arrangement'), type: 'select', options: pick(['live_in', 'daytime', 'undecided']) },
+    { key: 'work_start', label: tx(lang, 'Gündüzlü: başlangıç saati', 'Live-out: start time'), type: 'select', options: WORK_HOURS.map(h => [h, h] as [string, string]) },
+    { key: 'work_end', label: tx(lang, 'Gündüzlü: bitiş saati', 'Live-out: end time'), type: 'select', options: WORK_HOURS.map(h => [h, h] as [string, string]) },
     { key: 'condition', label: tx(lang, 'Yaşlının durumu', 'Condition'), type: 'select', options: pick(['independent', 'partial', 'full']) },
     { key: 'frequency', label: tx(lang, 'Temizlik sıklığı', 'Cleaning frequency'), type: 'select', options: pick(['weekly', 'few_days', 'daily']) },
     { key: 'timing', label: tx(lang, 'Ne zaman', 'Timing'), type: 'select', options: pick(['asap', 'within_month', 'one_three_months', 'researching']) },
@@ -150,9 +153,12 @@ export default function LeadsPage() {
       stage: 'Yeni Talep',
       service,
       work_type: workType,
+      work_start: workType === 'Gündüzlü' ? lead.work_start : null,
+      work_end: workType === 'Gündüzlü' ? lead.work_end : null,
       city,
       home_type: homeType,
       other_help: lead.other_caregiver,
+      has_pet: hasPet(lead) ?? false,
       desired_start: startFromTiming(lead),
       private_room: lead.private_room ?? false,
       max_salary: lead.max_budget,
@@ -237,6 +243,7 @@ export default function LeadsPage() {
         return (
           <div className="min-w-[100px]">
             <p className="text-sm" style={{ color: C.text }}>{main.join(' · ') || '—'}</p>
+            {hoursText(r) && <p className="text-xs font-semibold" style={{ color: C.text }}>{hoursText(r)}</p>}
             {r.max_budget != null && (
               <p className="text-xs font-semibold" style={{ color: '#8bd1a5' }}>{tx(lang, 'Bütçe', 'Budget')}: {budgetText(r)}</p>
             )}
@@ -245,6 +252,7 @@ export default function LeadsPage() {
               <p className="text-xs" style={{ color: C.text }}>{t(CAREGIVER_HISTORY[r.caregiver_history])}</p>
             )}
             {r.other_caregiver && <p className="text-xs" style={{ color: C.text }}>{t(otherCaregiverText(true)!)}</p>}
+            {petText(r) && <p className="text-xs" style={{ color: hasPet(r) ? C.text : C.muted }}>{t(petText(r)!)}</p>}
             {r.extra_services?.length ? <p className="text-xs" style={{ color: C.muted }}>+ {r.extra_services.join(', ')}</p> : null}
           </div>
         )

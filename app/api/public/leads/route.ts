@@ -1,7 +1,7 @@
 import { after } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase/admin'
 import { sendLeadEmail } from '@/lib/lead-email'
-import { type Lead, CAREGIVER_HISTORY_KEYS } from '@/lib/web-leads'
+import { type Lead, CAREGIVER_HISTORY_KEYS, PET_KEYS, WORK_HOURS } from '@/lib/web-leads'
 import { reply, preflight, isAllowedOrigin, pick, text, bool, fromList, clientIp, ipHashOf, verifyTurnstile } from '@/lib/public-api'
 
 /**
@@ -98,6 +98,8 @@ export async function POST(request: Request) {
   const { data: lead, error } = await db.from('web_leads').insert({
     who,
     arrangement: pick(body.arrangement, ARRANGEMENT),
+    work_start: body.arrangement === 'daytime' ? pick(body.work_start, WORK_HOURS) : null,
+    work_end: body.arrangement === 'daytime' ? pick(body.work_end, WORK_HOURS) : null,
     condition: pick(body.condition, CONDITION),
     frequency: pick(body.frequency, FREQUENCY),
     timing: pick(body.timing, TIMING),
@@ -111,6 +113,7 @@ export async function POST(request: Request) {
     main_tasks: fromList(body.main_tasks, new Set(MAIN_TASKS[who])),
     extra_services: fromList(body.extra_services, services),
     private_room: bool(body.private_room),
+    pets: fromList(body.pets, new Set(PET_KEYS)),
     no_smoking: bool(body.no_smoking),
     no_alcohol: bool(body.no_alcohol),
     no_tattoo: bool(body.no_tattoo),
