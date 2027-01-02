@@ -287,7 +287,7 @@ export default function CandidatesPage() {
         <div className="grid grid-cols-2 justify-items-center w-max ml-auto" onClick={e => e.stopPropagation()}>
 
           {/* Notlar */}
-          <NotesTip notes={row.original.notes} quiet />
+          <NotesTip notes={row.original.notes} />
 
           {/* Belgeler */}
           {row.original.documents_url ? (

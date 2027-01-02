@@ -195,7 +195,11 @@ export default function CandidateCardPage() {
             </span>
           )}
         </div>
-        {cand.notes?.trim() && <div className="px-4 pb-3 pt-1"><JobNote text={cand.notes} lang={lang} boxed /></div>}
+        {cand.notes?.trim() && (
+          <div className="candidate-profile-note mx-4 mb-3 rounded-lg px-2.5 py-1.5">
+            <JobNote text={cand.notes} lang={lang} />
+          </div>
+        )}
       </div>
 
       {/* ---------- Sekmeler ---------- */}
