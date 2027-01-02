@@ -196,7 +196,7 @@ export default function CandidateCardPage() {
           )}
         </div>
         {cand.notes?.trim() && (
-          <div className="candidate-profile-note mx-4 mb-3 rounded-lg px-2.5 py-1.5">
+          <div className="px-4 pb-3">
             <JobNote text={cand.notes} lang={lang} />
           </div>
         )}

@@ -336,7 +336,7 @@ export function JobCard({
               ))}
             </div>
           )}
-          <JobNote text={job.notes} lang={lang} boxed />
+          <JobNote text={job.notes} lang={lang} />
         </div>
         <StageProgress stages={lookups.requestStages} current={job.stage} lost={REQ_LOST} lang={lang} />
         <div className="flex items-center gap-1">
@@ -615,23 +615,18 @@ export function JobCard({
 
 type BoxKey = 'followup_1' | 'followup_2' | 'followup_3' | 'alert' | 'desired_start'
 
-/** Talep notu (formdaki Notlar alanı): uzunsa ilk 3 satır görünür, tıklayınca tamamı açılır. boxed: dikkat çeken amber kutu. */
-export function JobNote({ text, lang, boxed }: { text: string | null; lang: string; boxed?: boolean }) {
+/** Talep notu (formdaki Notlar alanı): uzunsa ilk 3 satır görünür, tıklayınca tamamı açılır. Aday, işveren ve talepte aynı sakin kutu. */
+export function JobNote({ text, lang }: { text: string | null; lang: string }) {
   const [full, setFull] = useState(false)
   const note = text?.trim()
   if (!note) return null
   const long = note.length > 280 || note.split('\n').length > 3
   return (
-    <div className={boxed ? 'flex items-start gap-2 w-fit max-w-full rounded-xl px-3 py-2' : 'flex items-start gap-1.5 pt-0.5'}
-      style={boxed ? {
-        background: 'color-mix(in srgb, #F59E0B 18%, transparent)',
-        border: '1px solid color-mix(in srgb, #F59E0B 55%, transparent)',
-        borderLeft: '4px solid #F59E0B',
-      } : undefined}>
-      <StickyNote size={boxed ? 16 : 14} color={boxed ? '#F59E0B' : C.amber} className="flex-shrink-0 mt-0.5" />
+    <div className="mt-1.5 flex w-fit max-w-full items-start gap-1.5 rounded-lg px-2.5 py-1.5" style={{ background: 'var(--bg2)' }}>
+      <StickyNote size={14} color="var(--muted)" className="flex-shrink-0 mt-0.5" />
       <div className="min-w-0 text-[13px]" style={{ color: C.text }}>
         <p className={`whitespace-pre-wrap break-words ${long && !full ? 'line-clamp-3' : ''}`}>
-          <span className={boxed ? 'font-bold' : 'font-semibold'} style={boxed ? { color: 'color-mix(in srgb, #F59E0B 65%, var(--tx))' } : undefined}>{tx(lang, 'Notlar', 'Notes')}: </span>{note}
+          <span className="font-medium" style={{ color: 'var(--muted)' }}>{tx(lang, 'Notlar', 'Notes')}: </span>{note}
         </p>
         {long && (
           <button type="button" onClick={() => setFull(v => !v)} className="mt-0.5 text-xs font-semibold hover:underline" style={{ color: C.brand }}>
